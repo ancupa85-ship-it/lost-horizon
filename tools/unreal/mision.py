@@ -115,7 +115,9 @@ def aplicar(director=None):
     gcls = unreal.load_class(None, '/Script/PruebaLumen.TarsisGuard')
     gs = aj.get('guardias', {})
     for a in actores:
-        if not gcls or a.get_class() != gcls:
+        # tanda U: también los guardias de Blueprint (BP_GuardiaGASP, hijos de TarsisGuard). Con la comparación exacta de
+        # clase, desde la migración al GASP no se les ponían estos ajustes: los focos de las torres no tenían recorrido
+        if not gcls or not (a.get_class() == gcls or (hasattr(unreal, 'TarsisGuard') and isinstance(a, unreal.TarsisGuard))):
             continue
         ajustar(a, gs.get('*', {}))
         ajustar(a, gs.get(str(a.get_editor_property('guard_name')), {}))

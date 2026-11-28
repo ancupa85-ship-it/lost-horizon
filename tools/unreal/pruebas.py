@@ -1047,8 +1047,10 @@ def prueba_perimetro():
     d = director()
     w = mundo()
     quietos('Lobato', 'Sanz', 'Carmona')
+    # lo que pone relleno.py en el anillo (las dianas del oeste, el camión del desguace del este) no es el muro
+    relleno = [a for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.StaticMeshActor) if a.get_actor_label().startswith('Relleno_')]
     def traza(a, b):
-        h = unreal.SystemLibrary.line_trace_single(w, a, b, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [jugador()], unreal.DrawDebugTrace.NONE, True)
+        h = unreal.SystemLibrary.line_trace_single(w, a, b, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [jugador()] + relleno, unreal.DrawDebugTrace.NONE, True)
         return h.to_tuple()[4].x if h else None
     # desde la franja nueva (dentro del muro nuevo), hacia fuera: el muro está 20 m más allá del antiguo
     xo = traza(V(-1000, 2800, 150), V(-4000, 2800, 150))
@@ -1069,7 +1071,7 @@ def prueba_perimetro():
     check('el portillo sin Ramos está cerrado', 'PORTILLO DE LA MARISMA' in str(d.get_editor_property('message')), str(d.get_editor_property('message'))[:40])
     # la partida sigue empezando donde siempre
     ps = unreal.GameplayStatics.get_all_actors_of_class(w, unreal.PlayerStart)
-    check('el jugador empieza junto a la brecha del muro norte (tanda 40)', ps and dist2d(ps[0].get_actor_location(), V(2120, -1640, 0)) < 150, [ps[0].get_actor_location() if ps else None])
+    check('el jugador empieza fuera, frente a la brecha del muro norte (tanda U)', ps and dist2d(ps[0].get_actor_location(), V(2100, -4200, 0)) < 150, [ps[0].get_actor_location() if ps else None])
     aparte()
 
 
@@ -1516,7 +1518,7 @@ def prueba_linternas():
     g.hold(60.0)
     # a oscuras: un punto del anillo norte lejos de toda farola y fuera del recorrido de los focos
     oscuro = None
-    for x, y in ((4500, -1200), (3000, -1300), (5500, -1300), (1500, -1300), (7500, 3500)):
+    for x, y in ((4500, -1200), (3000, -1300), (5500, -1300), (1500, -1300), (7500, 3300)):
         if unreal.TarsisGuard.ambient_at(mundo(), V(x, y, 140)) < 0.2:
             oscuro = V(x, y, 100); break
     check('hay un sitio a oscuras en el anillo', oscuro is not None, oscuro)
@@ -2759,6 +2761,62 @@ def prueba_equipo():
     aparte()
     check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
 
+def prueba_exterior_u(b, ext):
+    """Tanda U (Andres, 2026-11-28). Se empieza fuera: franja de tierra delante de la brecha, con coberturas y límites; la
+    cizalla en la obra de la brecha, del lado en que se empieza (se llega sin cruzar ninguna valla); las vallas, sin huecos
+    para pasar agachado; la enfermería junto a la capilla."""
+    w = mundo(); d = director()
+    traza = lambda a, c: unreal.SystemLibrary.line_trace_single(w, a, c, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [jugador()], unreal.DrawDebugTrace.NONE, True)
+    base = json.load(open(os.path.join(ROOT, 'assets', 'unreal', 'base.json'), encoding='utf-8'))
+    huecos = sum(f.count('h') for f in base['map'])
+    check('ninguna valla tiene hueco para pasar agachado (tanda U)', huecos == 0, huecos)
+    ex = ext.get('exterior')
+    check('hay franja exterior delante de la brecha (30-40 m)', ex and 30 <= -19.45 - ex['y0'] <= 40 and ex['x0'] < b['pos'][0] < ex['x1'], ex and [ex['x0'], ex['x1'], ex['y0']])
+    if not ex:
+        return
+    # suelo de verdad en la franja (y no la marisma), con montones para cubrirse
+    sin = [(x, y) for x, y in ((0, -2500), (2100, -4200), (4300, -5300), (500, -5300), (4300, -2300))
+           if not (traza(V(x, y, 300), V(x, y, -200)) and abs(traza(V(x, y, 300), V(x, y, -200)).to_tuple()[4].z) < 140)]
+    check('la franja de fuera tiene suelo', not sin, sin)
+    altos = [m for m in ex['montones'] if traza(V(m[0] * 100, m[1] * 100, 400), V(m[0] * 100, m[1] * 100, -100)) and traza(V(m[0] * 100, m[1] * 100, 400), V(m[0] * 100, m[1] * 100, -100)).to_tuple()[4].z > 90]
+    check('montones de la obra para cubrirse agachado (más de 90 cm)', len(altos) >= 6, '%d de %d' % (len(altos), len(ex['montones'])))
+    # los límites: no se rodea la base por la marisma
+    for nombre, (x, y, vx, vy) in (('oeste', (-300, -3500, -600, 0)), ('este', (4500, -3500, 600, 0)), ('norte', (2100, -5400, 0, -600))):
+        tp(x, y, 0); yield 0.2
+        for _ in range(20):
+            jugador().launch_character(V(vx, vy, 0), True, False); yield 0.12
+        q = jugador().get_actor_location()
+        # llega al borde (pasa del final de la tierra, al talud) y se para en la pared invisible (a 1,6-2,2 m del borde)
+        llega = {'oeste': q.x < ex['x0'] * 100 - 40, 'este': q.x > ex['x1'] * 100 + 40, 'norte': q.y < ex['y0'] * 100 - 100}[nombre]
+        dentro = ex['x0'] * 100 - 200 < q.x < ex['x1'] * 100 + 200 and q.y > ex['y0'] * 100 - 260
+        check('por el %s se llega al borde y no se sale a la marisma' % nombre, llega and dentro, (round(q.x), round(q.y)))
+    # la cizalla, fuera y a la vista del inicio, sin vallas por medio
+    pt = [q for q in MISION['puntos'] if q['id'] == 'cizalla'][0]
+    cx, cy = pt['pos'][0], pt['pos'][1]
+    inicio = V(b['inicio'][0] * 100, b['inicio'][1] * 100, 0)
+    check('la cizalla está fuera del muro, del lado en que se empieza', cy < -1945 and dist2d(V(cx, cy, 0), inicio) < 2500, (cx, cy))
+    hs = unreal.SystemLibrary.sphere_trace_multi(w, V(inicio.x, inicio.y, 60), V(cx, cy - 90, 60), 34, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False,
+                                                 [jugador()] + list(guardias()), unreal.DrawDebugTrace.NONE, True)
+    vallas = sorted({h.to_tuple()[9].get_actor_label() for h in hs or [] if h.to_tuple()[9] and h.to_tuple()[9].get_actor_label().lower().startswith('valla')})
+    check('del inicio a la cizalla no hay ninguna valla', not vallas, vallas)
+    tp(cx, cy - 90, 90); yield 0.4
+    check('en la obra sale el aviso de la cizalla', 'CIZALLA' in str(d.interact_prompt()), str(d.interact_prompt()))
+    piezas = [a for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.StaticMeshActor) if a.actor_has_tag('recoger_obj_cizalla')]
+    bc = piezas[0].get_actor_bounds(False)[0] if piezas else None
+    check('la cizalla está encima del banco de la obra', bc is not None and dist2d(bc, V(cx, cy, 0)) < 150 and bc.z > 30, bc)
+    # los textos
+    intro = str(d.get_editor_property('texts')['intro']) if 'intro' in d.get_editor_property('texts') else ''
+    check('la intro ya no habla de huecos en las vallas y nombra la cizalla', 'huecos' not in intro and 'cizalla' in intro, intro[:90])
+    # la enfermería, junto a la capilla
+    ids = {q['id']: q for q in MISION['puntos']}
+    enf = [i for i in ('fichas_medicas', 'camara_fria', 'somnifero', 'espejo') if not (6950 <= ids[i]['pos'][0] <= 8150 and -1750 <= ids[i]['pos'][1] <= -900)]
+    check('los puntos de la enfermería, en su sitio nuevo (junto a la capilla)', not enf, enf)
+    muro = [a for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.StaticMeshActor) if a.get_actor_label() == 'Relleno_Enfermeria_muros']
+    bb = muro[0].get_actor_bounds(False) if muro else None
+    check('el edificio de la enfermería está junto a la capilla', bb and 6900 < bb[0].x - bb[1].x < 7000 and -1800 < bb[0].y - bb[1].y < -1700, bb and (bb[0], bb[1]))
+    yield 0.1
+
+
 def prueba_hangar():
     """Tanda 40. Se empieza junto a la brecha del muro norte; hay un hangar en la franja sur; el camión pasa control al
     entrar, para un rato ante el hangar y sigue al control de salida; la caja de cartón (X) te esconde quieto y en la
@@ -2773,15 +2831,15 @@ def prueba_hangar():
     ext = json.load(open(os.path.join(ROOT, 'assets', 'unreal', 'base.json'), encoding='utf-8'))['ext']
     b, hg = ext['brecha'], ext['hangar']
     ps = unreal.GameplayStatics.get_all_actors_of_class(w, unreal.PlayerStart)
-    check('se empieza junto a la brecha', ps and dist2d(ps[0].get_actor_location(), V(b['inicio'][0] * 100, b['inicio'][1] * 100, 0)) < 60, [ps[0].get_actor_location() if ps else None])
+    check('se empieza fuera, frente a la brecha', ps and dist2d(ps[0].get_actor_location(), V(b['inicio'][0] * 100, b['inicio'][1] * 100, 0)) < 60, [ps[0].get_actor_location() if ps else None])
     check('la brecha es un boquete en el muro (a 1 m del suelo se ve el otro lado)', traza(V(b['pos'][0] * 100, b['pos'][1] * 100 + 150, 125), V(b['pos'][0] * 100, b['pos'][1] * 100 - 150, 125)) is None)
     check('y a su lado el muro sigue entero', traza(V(b['pos'][0] * 100 + 300, b['pos'][1] * 100 + 150, 125), V(b['pos'][0] * 100 + 300, b['pos'][1] * 100 - 150, 125)) is not None)
-    tp(b['pos'][0] * 100, b['pos'][1] * 100 + 110, -90); yield 0.2
-    jugador().crouch(); yield 0.3
-    for _ in range(8):
-        jugador().launch_character(V(0, -300, 0), True, False); yield 0.15
-    check('por el boquete no se vuelve a salir (el cascote lo ciega)', jugador().get_actor_location().y > b['pos'][1] * 100 - 20, jugador().get_actor_location().y)
-    jugador().un_crouch(); yield 0.2
+    check('y a 1,9 m también: el paso es de pie (tanda U)', traza(V(b['pos'][0] * 100, b['pos'][1] * 100 + 150, 190), V(b['pos'][0] * 100, b['pos'][1] * 100 - 150, 190)) is None)
+    tp(b['pos'][0] * 100, b['pos'][1] * 100 - 130, 90); yield 0.2
+    for _ in range(16):
+        jugador().launch_character(V(0, 600, 0), True, False); yield 0.12
+    check('por la brecha se entra de pie desde fuera (tanda U)', jugador().get_actor_location().y > b['pos'][1] * 100 + 60, jugador().get_actor_location().y)
+    yield from prueba_exterior_u(b, ext)
     # el hangar
     cxh, cyh = (hg['x0'] + hg['x1']) * 50, (hg['y0'] + hg['y1']) * 50
     h = traza(V(cxh, cyh, 1200), V(cxh + 150, cyh + 150, 100))
@@ -4465,9 +4523,9 @@ def prueba_relleno():
     check('del portón a la trampilla, libre', not camino, camino)
     caja = barrido((4900, 6500), (5500, 6520)) + barrido((5500, 6520), (5500, 6960))   # rodeando el Santana por el este
     check('y hasta la caja de cartón', not caja, caja)
-    entrar = barrido((7560, 3800), (7560, 3350), 34) + barrido((7560, 3350), (8020, 3105), 34)
+    entrar = barrido((7210, -650), (7210, -1100), 34) + barrido((7210, -1100), (7670, -1345), 34)   # tanda U: junto a la capilla
     check('a la enfermería se entra por la puerta y se llega a la cámara fría', not entrar, entrar)
-    pared = barrido((7900, 3800), (7900, 3300), 34)
+    pared = barrido((7550, -650), (7550, -1150), 34)
     check('y no se atraviesa el muro', 'Relleno_Enfermeria_muros' in pared, pared)
     plaza = barrido((6800, 4100), (8450, 4100)) + barrido((6800, 4250), (7800, 4250))   # entre las filas de sacos
     check('la plaza de armas se cruza (pasillos entre los sacos)', not plaza, plaza)
@@ -4894,7 +4952,7 @@ def prueba_objetos():
     hit = None
     for x in range(-1500, -150, 50):
         r = unreal.SystemLibrary.line_trace_single(w, V(x, 1800, 110), V(x, 2400, 110), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [], unreal.DrawDebugTrace.NONE, True)
-        if r and r.to_tuple()[9] and r.to_tuple()[9].get_actor_label().startswith('valla') and abs(x + 450) > 150:
+        if r and r.to_tuple()[9] and r.to_tuple()[9].get_actor_label().startswith('valla'):
             hit = r.to_tuple()[4]; break
     check('hay malla de valla donde probar', hit is not None)
     if hit:
@@ -4987,7 +5045,7 @@ def prueba_pulido():
     hit = None
     for x in range(-1500, -150, 50):
         r = unreal.SystemLibrary.line_trace_single(w, V(x, 1800, 110), V(x, 2400, 110), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [], unreal.DrawDebugTrace.NONE, True)
-        if r and r.to_tuple()[9] and r.to_tuple()[9].get_actor_label().startswith('valla') and abs(x + 450) > 150:
+        if r and r.to_tuple()[9] and r.to_tuple()[9].get_actor_label().startswith('valla'):
             hit = r.to_tuple()[4]; break
     check('hay malla donde cortar', hit is not None)
     if hit:

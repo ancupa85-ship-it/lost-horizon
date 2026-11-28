@@ -375,23 +375,70 @@ def desgaste_camino(X0, X1, ya, yb, CAUSE):
     EXT_OUT['desgaste'] = {'juntas': [round(v, 2) for v in xs if X0 < v < X1], 'grietas': grietas, 'parches': [list(q) for q in parches]}
 
 def brecha(x, y):
-    """Tanda 40 (Andres, 2026-11-18): la misión empieza en el borde de la base, recién colado por una brecha pequeña del muro.
-    El tramo del muro queda roto: dos muñones, el dintel que aguanta y un boquete bajo medio cegado por el cascote (por él
-    no se vuelve a salir: quedan 55 cm libres). Cascotes a los dos lados y una laja apoyada."""
-    p = wpos(x, y); g = T * 0.45; R = random.Random(4040)
+    """Tanda 40 (Andres, 2026-11-18): un tramo del muro norte roto, con dos muñones, el dintel que aguanta y el canto
+    desconchado. Tanda U (Andres, 2026-11-28): se empieza fuera, así que la brecha ya no está cegada: el cascote se ha
+    apartado a los lados y queda un paso de 1,15 m de ancho (95 cm entre los desconchones) y 2,2 m libres de alto, de pie
+    (la cápsula de pie llega a 1,92-1,96 m).
+    Cascotes a los dos lados, fuera del paso, y una laja apoyada."""
+    p = wpos(x, y); g = T * 0.45; R = random.Random(4040); DIN = 2.35
     box('muro', (0.45, g, HW), p + Vector((-0.775, 0, HW / 2))); box('muro', (0.4, g, HW), p + Vector((0.8, 0, HW / 2)))
-    box('muro', (1.15, g, HW - 1.5), p + Vector((0.025, 0, 1.5 + (HW - 1.5) / 2)))
-    for dx, w, h in ((-0.47, 0.18, 1.2), (0.52, 0.16, 0.9), (-0.38, 0.12, 0.5), (0.4, 0.2, 0.35)):   # canto roto del boquete
-        box('muro', (w, g * 0.8, h), p + Vector((dx, 0, 1.5 - h / 2)), rotz=R.uniform(-0.08, 0.08))
-    for k in range(7):                                                                                # el cascote que lo ciega
-        w, d, h = R.uniform(0.3, 0.6), R.uniform(0.4, 0.9), R.uniform(0.25, 0.5)
-        box('muro', (w, d, h), p + Vector((R.uniform(-0.38, 0.4), R.uniform(-0.25, 0.25), 0.12 + k * 0.115)), rot=Matrix.Rotation(R.uniform(-0.5, 0.5), 4, 'Z') @ Matrix.Rotation(R.uniform(-0.25, 0.25), 4, 'X'))
-    for k in range(16):                                                                               # desparramado dentro y fuera
+    box('muro', (1.15, g, HW - DIN), p + Vector((0.025, 0, DIN + (HW - DIN) / 2)))
+    for dx, w, h in ((-0.3, 0.3, 0.1), (0.2, 0.26, 0.14), (0.45, 0.18, 0.15)):                       # desconchones del dintel (lo más bajo, a 2,2 m)
+        box('muro', (w, g * 0.8, h), p + Vector((dx, 0, DIN - h / 2)), rotz=R.uniform(-0.08, 0.08))
+    for dx, w, h in ((-0.5, 0.1, 1.3), (0.55, 0.1, 0.9)):                                             # y de los muñones
+        box('muro', (w, g * 0.8, h), p + Vector((dx, 0, h / 2)), rotz=R.uniform(-0.08, 0.08))
+    for k in range(7):                                                                                # el cascote, apartado a los lados
+        w, d, h = R.uniform(0.3, 0.6), R.uniform(0.4, 0.9), R.uniform(0.25, 0.45)
+        s = -1 if k % 2 else 1
+        box('muro', (w, d, h), p + Vector((s * R.uniform(1.25, 1.6), R.uniform(0.5, 1.6) * (1 if k < 4 else -1), h * 0.4)),
+            rot=Matrix.Rotation(R.uniform(-0.5, 0.5), 4, 'Z') @ Matrix.Rotation(R.uniform(-0.25, 0.25), 4, 'X'))
+    for k in range(16):                                                                               # desparramado dentro y fuera, fuera del paso
         s = -1 if k % 4 else 1; q = R.uniform(0.6, 2.4)
         w = R.uniform(0.12, 0.42) * (1.2 - q / 4)
-        box('muro', (w, w * R.uniform(0.6, 1.3), w * R.uniform(0.4, 0.8)), p + Vector((R.uniform(-1.3, 1.3), s * q, w * 0.25)), rot=Matrix.Rotation(R.uniform(0, 3.1), 4, 'Z') @ Matrix.Rotation(R.uniform(-0.4, 0.4), 4, 'Y'))
+        lado = -1 if k % 2 else 1
+        box('muro', (w, w * R.uniform(0.6, 1.3), w * R.uniform(0.4, 0.8)), p + Vector((lado * R.uniform(0.75, 1.5), s * q, w * 0.25)), rot=Matrix.Rotation(R.uniform(0, 3.1), 4, 'Z') @ Matrix.Rotation(R.uniform(-0.4, 0.4), 4, 'Y'))
     box('muro', (0.7, 0.12, 0.95), p + Vector((1.45, -0.8, 0.4)), rot=Matrix.Rotation(0.3, 4, 'Z') @ Matrix.Rotation(-0.5, 4, 'X'))   # laja caída contra el muro
-    EXT_OUT['brecha'] = {'pos': [round(p.x, 2), round(-p.y, 2)], 'inicio': [round(p.x + 0.2, 2), round(-p.y + 2.6, 2)], 'giro': 90}
+    EXT_OUT['brecha'] = {'pos': [round(p.x, 2), round(-p.y, 2)], 'paso': [round(p.x - 0.45, 2), round(p.x + 0.5, 2), round(DIN - 0.15, 2)], 'inicio': [round(p.x, 2), -42.0], 'giro': 90}
+
+def monton(mat, cx, cy, rx, ry, h, rs, n=12):
+    """Tanda U: montón de tierra (o de escombro) de contorno irregular: cima, un anillo a media altura y la base."""
+    bm = bm_of(mat); top = bm.verts.new(Mp(cx, cy, h)); mid = []; low = []
+    for k in range(n):
+        a = 2 * math.pi * k / n; r = rs.uniform(0.75, 1.0)
+        mid.append(bm.verts.new(Mp(cx + math.cos(a) * rx * r * 0.55, cy + math.sin(a) * ry * r * 0.55, h * rs.uniform(0.65, 0.8))))
+        low.append(bm.verts.new(Mp(cx + math.cos(a) * rx * r, cy + math.sin(a) * ry * r, -0.06)))
+    for k in range(n):
+        j = (k + 1) % n
+        for vs in ((top, mid[k], mid[j]), (mid[k], low[k], low[j], mid[j])):
+            f = bm.faces.new(vs); f.normal_update()
+            if f.normal.z < 0: f.normal_flip()
+
+def exterior_norte(bx):
+    """Tanda U (Andres, 2026-11-28): se empieza fuera de la base. Delante de la brecha del muro norte, una franja de tierra
+    de 52 x 36 m (x -5..47, y -56..-19,5 en metros del plano) sobre la marisma, con montones de la obra (tierra), cascotes del
+    muro y dos tubos de hormigón para cubrirse. Los bordes bajan en talud a la marisma; los juncos y los límites invisibles
+    los pone relleno.py (exterior_norte). Barato: el material de la tierra del anillo y ninguna textura nueva."""
+    x0, x1, y0, y1 = -5.0, 47.0, -56.0, -19.8
+    box('tierra', (x1 - x0, y1 - y0, 0.4), Mp((x0 + x1) / 2, (y0 + y1) / 2, -0.2))
+    box('tierra', (x1 - x0 + 3.0, 3.2, 0.3), Mp((x0 + x1) / 2, y0 - 1.45, -0.33), rot=Matrix.Rotation(-0.14, 4, 'X'))      # taludes
+    box('tierra', (3.2, y1 - y0, 0.3), Mp(x0 - 1.45, (y0 + y1) / 2, -0.33), rot=Matrix.Rotation(-0.14, 4, 'Y'))
+    box('tierra', (3.2, y1 - y0, 0.3), Mp(x1 + 1.45, (y0 + y1) / 2, -0.33), rot=Matrix.Rotation(0.14, 4, 'Y'))
+    rs = random.Random(1983)
+    montones = [(9.0, -36.0, 3.2, 2.2, 1.25), (31.0, -38.0, 3.5, 2.4, 1.3), (14.5, -27.0, 2.6, 1.8, 1.1), (36.0, -27.5, 2.8, 2.0, 1.15),
+                (4.0, -46.0, 3.0, 2.4, 1.2), (26.5, -48.5, 3.2, 2.2, 1.25), (42.0, -44.0, 2.6, 2.0, 1.1), (-1.0, -30.0, 2.4, 2.0, 1.05)]
+    for cx, cy, rx, ry, h in montones:
+        monton('tierra', cx, cy, rx, ry, h, rs)
+    for cx, cy in ((17.0, -22.6), (29.5, -23.5), (7.5, -24.5)):                       # escombro del muro, en montoncitos
+        monton('muro', cx, cy, 1.3, 0.9, 0.55, rs, 8)
+        for k in range(5):
+            w = rs.uniform(0.25, 0.5)
+            box('muro', (w, w * rs.uniform(0.6, 1.2), w * 0.6), Mp(cx + rs.uniform(-1.2, 1.2), cy + rs.uniform(-0.8, 0.8), 0.15),
+                rot=Matrix.Rotation(rs.uniform(0, 3.1), 4, 'Z') @ Matrix.Rotation(rs.uniform(-0.4, 0.4), 4, 'Y'))
+    tubos = [(28.0, -33.0, 0.1), (28.4, -34.25, -0.06), (11.0, -41.5, 1.4)]           # tubos de hormigón tumbados (1,1 m)
+    for cx, cy, gz in tubos:
+        cyl('hormigon', 0.55, 2.0, Mp(cx, cy, 0.55), rot=Matrix.Rotation(-gz, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'Y'), seg=14)
+    EXT_OUT['exterior'] = {'x0': x0, 'x1': x1, 'y0': y0, 'y1': -19.45, 'brecha_x': round(wpos(bx, 0).x, 2),
+                           'montones': [[m[0], m[1], m[4]] for m in montones], 'tubos': [[t[0], t[1]] for t in tubos]}
 
 def hangar():
     """Tanda 40: hangar de suministros en la franja sur, entre el camino y el muro, que era lo más vacío de la base. Nave de
@@ -511,6 +558,7 @@ def build_exterior():
         for y in (-EXT, ROWS + EXT - 1):
             if x == BX and y == -EXT: brecha(x, y); continue
             tramo(x, y, (T, T * 0.45, HW))
+    exterior_norte(BX)   # tanda U: se empieza fuera, delante de la brecha
     hangar(); cocina()
     for y in range(-EXT + 1, ROWS + EXT - 1):
         if y in GR: continue

@@ -130,10 +130,10 @@ def pasos():
             b.light_component.set_visibility(True)
         recoger()
     if 'enfermeria' in ESCENAS:
-        yield from toma('enfermeria_fuera', (7560, 4150, 100), (7560, 3550, 150), 'la puerta y el rótulo')
-        yield from toma('enfermeria_dentro', (7520, 3420, 100), (7700, 2850, 60), 'camillas, biombo, fluorescentes')
-        yield from toma('enfermeria_mesa', (7650, 3250, 100), (7800, 3420, 75), 'mesa con las fichas')
-        yield from toma('puerta_fria', (7880, 3160, 100), (8140, 3105, 100), 'cámara frigorífica con candado y escarcha')
+        yield from toma('enfermeria_fuera', (7210, -300, 100), (7210, -900, 150), 'la puerta y el rótulo')
+        yield from toma('enfermeria_dentro', (7170, -1030, 100), (7350, -1600, 60), 'camillas, biombo, fluorescentes')
+        yield from toma('enfermeria_mesa', (7300, -1200, 100), (7450, -1030, 75), 'mesa con las fichas')
+        yield from toma('puerta_fria', (7530, -1290, 100), (7790, -1345, 100), 'cámara frigorífica con candado y escarcha')
         recoger()
     if 'plaza' in ESCENAS:
         yield from toma('plaza_noche', (6950, 3700, 100), (8000, 4300, 250), 'mástil, sacos, camión')

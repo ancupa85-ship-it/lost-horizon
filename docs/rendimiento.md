@@ -354,3 +354,17 @@ Misma medida: de noche (07:49), con el editor recién abierto y descartando la p
 | Barracón oeste | 36,4 / 32,9 (37,6) | 3211 |
 
 Lectura: no cuesta. La raíz de la pareja y el corte de cámara solo trabajan en el remate. La VRAM queda por debajo de 3,7 GB.
+
+## Tanda U: se empieza fuera, enfermería junto a la capilla y vallas sin huecos
+
+Misma medida: de noche (19:08), con el editor recién abierto (tras montar la base nueva) y descartando la primera pasada. La ventana del PIE medía 1743×1105.
+
+| Sitio | fps medio / peor 1 % (media de la T2) | VRAM (MB) |
+|---|---|---|
+| Entrada | 40,6 / 34,2 (42,1) | 3164 |
+| Patio central | 39,6 / 33,7 (39,3) | 3196 |
+| Barracón oeste | 37,2 / 32,4 (36,4) | 3196 |
+
+Lectura: dentro del ruido. La franja de fuera usa el material de la tierra del anillo y ninguna textura nueva. Los juncos son tres mallas pequeñas, sin colisión ni sombra propia. La VRAM queda por debajo de 3,7 GB.
+
+La segunda pasada no cuenta (39,7 / 38,8 / 37,4 fps, 3546-3578 MB): empezó con el PIE de la primera aún abierto, porque la primera acabó con el error conocido al escribir su propio informe, y esa VRAM incluye los dos mundos. La de la tabla es la tercera, con el PIE cerrado antes.

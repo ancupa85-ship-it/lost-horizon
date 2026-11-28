@@ -22,8 +22,15 @@ glb0 = os.path.join(tmp, 'base.glb')
 # camino y portillo; ver build_exterior en escena_base.py). El plano y todo lo de dentro quedan en las mismas coordenadas.
 EXT = int(os.environ.get('LH_EXT', '10'))
 env = dict(os.environ, LH_GLB=glb0, LH_NOPH='1', LH_NOTEX='1', LH_EXT=str(EXT))
-subprocess.run([sys.executable, os.path.join(R, 'tools', 'blender', 'escena_base.py')], env=env, check=True,
-               stdout=subprocess.DEVNULL)
+if os.environ.get('LH_ESCENA_GLB'):
+    # tanda U: sin el módulo bpy en un Python normal, se puede hacer con Blender en dos pasos (la escena primero):
+    #   LH_GLB=<tmp>/base.glb LH_NOPH=1 LH_NOTEX=1 LH_EXT=10 blender -b --python tools/blender/escena_base.py
+    #   LH_ESCENA_GLB=<tmp>/base.glb blender -b --python tools/unreal/exportar_base.py
+    shutil.copy(os.environ['LH_ESCENA_GLB'], glb0)
+    shutil.copy(os.path.splitext(os.environ['LH_ESCENA_GLB'])[0] + '.json', os.path.splitext(glb0)[0] + '.json')
+else:
+    subprocess.run([sys.executable, os.path.join(R, 'tools', 'blender', 'escena_base.py')], env=env, check=True,
+                   stdout=subprocess.DEVNULL)
 
 import bpy
 from mathutils import Vector, Matrix
@@ -294,6 +301,9 @@ for a, b, t in re.findall(r"put\((\d+),(\d+),'([fhm]+)'\)", pre):
 for k in KONT:
     for i in range(k[3]):
         put(k[0] + (i if k[2] else 0), k[1] + (0 if k[2] else i), 'm')
+# tanda U (Andres, 2026-11-28): sin huecos para pasar agachado; las vallas se cruzan cortando con la cizalla (que se coge
+# fuera, junto a la brecha) o por las puertas. En el visor web siguen los huecos
+MAP = [r.replace('h', 'f') for r in MAP]
 
 def mat_rgb(nombre, rgb, rough, metal):
     m = bpy.data.materials.get(nombre) or bpy.data.materials.new(nombre)
@@ -316,12 +326,12 @@ if JEXT:
     for x0, y0, x1, y1 in JEXT.get('tabiques', []):
         for y in range(y0, y1 + 1):
             ANILLO[(x0, y)] = '#'
-    # vallas que antes morían en el muro y ahora cruzan el anillo hasta el muro nuevo, cada una con su hueco para pasar agachado:
+    # vallas que antes morían en el muro y ahora cruzan el anillo hasta el muro nuevo (hasta la tanda U, con un hueco para pasar agachado):
     # así el anillo no sirve de atajo entre zonas. [fila, primera columna, última columna, columna del hueco]
     VALLAS_ANILLO = [(10, -E + 1, -1, -5), (12, COLS - 1, COLS + E - 2, COLS + 4), (23, COLS - 1, COLS + E - 2, COLS + 3)]
     for fila, c0, c1, hueco in VALLAS_ANILLO:
         for x in range(c0, c1 + 1):
-            ANILLO[(x, fila)] = 'h' if x == hueco else 'f'
+            ANILLO[(x, fila)] = 'f'   # tanda U: enteras (la cuarta columna, la del hueco de antes, ya no se usa)
     JEXT['vallas'] = [list(v) for v in VALLAS_ANILLO]
 def ch(x, y):
     if (x, y) in ANILLO:
@@ -510,6 +520,17 @@ def hierbajos():
         for gx0, gy0, gx1, gy1 in JEXT['desgaste']['grietas']:
             if X0 + 2 < gx1 < X1 - 2 and rs.random() < 0.5 and abs(gy1 - cam['y']) > 1.3:
                 mata(gx1, gy1, zl, rs.uniform(0.32, 0.46), rs.choice((1, 3)))
+        # 6) tanda U: la franja de fuera, delante de la brecha. Al pie del muro (menos en el paso y en la obra, que va de la
+        # brecha hacia el este), alrededor de los montones y de los tubos, y sueltas por la tierra
+        ex = JEXT.get('exterior')
+        if ex:
+            bx = JEXT['brecha']['pos'][0]; obra = (bx + 1.5, bx + 8.0, ex['y1'] - 4.5)
+            linea(ex['x0'], ex['y1'] - 0.12, ex['x1'], ex['y1'] - 0.12, 0, -1, 0.3, saltos=((bx - 1.6 - ex['x0'], obra[1] - ex['x0']),))
+            for mx, my, _ in ex['montones']: corro(mx, my, 2.0, 3.2, rs.randint(5, 9), 1.1)
+            for tx, ty in ex['tubos']: corro(tx, ty, 0.9, 1.4, rs.randint(2, 4))
+            for _ in range(160):
+                px, py = rs.uniform(ex['x0'] + 0.5, ex['x1'] - 0.5), rs.uniform(ex['y0'] + 0.5, ex['y1'] - 1.0)
+                if not (bx - 1.6 < px < obra[1] and py > obra[2]): mata(px, py, 0.0, rs.uniform(0.8, 1.2))
     me = bpy.data.meshes.new('hierbajos'); me.from_pydata(V, [], F)
     uvl = me.uv_layers.new(name='UVMap')
     for poly in me.polygons:

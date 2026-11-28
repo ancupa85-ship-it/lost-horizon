@@ -3622,8 +3622,8 @@
    "nombre": "e1enf_camilla_0",
    "modelo": "old_bed_frame",
    "pos": [
-    7380,
-    2830,
+    7030,
+    -1620,
     150
    ],
    "giro": 0
@@ -3632,8 +3632,8 @@
    "nombre": "e1enf_camilla_1",
    "modelo": "old_bed_frame",
    "pos": [
-    7530,
-    2830,
+    7180,
+    -1620,
     150
    ],
    "giro": 0
@@ -3642,8 +3642,8 @@
    "nombre": "e1enf_camilla_2",
    "modelo": "old_bed_frame",
    "pos": [
-    7680,
-    2830,
+    7330,
+    -1620,
     150
    ],
    "giro": 0
@@ -3652,8 +3652,8 @@
    "nombre": "e1enf_vitrina",
    "modelo": "vintage_cabinet_01",
    "pos": [
-    7360,
-    3250,
+    7010,
+    -1200,
     150
    ],
    "giro": 90
@@ -3662,8 +3662,8 @@
    "nombre": "e1enf_mesa",
    "modelo": "metal_office_desk",
    "pos": [
-    7800,
-    3420,
+    7450,
+    -1030,
     150
    ],
    "giro": 0
@@ -3672,8 +3672,8 @@
    "nombre": "e1enf_fichas",
    "modelo": "papeles",
    "pos": [
-    7760,
-    3415,
+    7410,
+    -1035,
     150
    ],
    "giro": 8,
@@ -3683,8 +3683,8 @@
    "nombre": "e1enf_carpeta",
    "modelo": "clipboard",
    "pos": [
-    7860,
-    3400,
+    7510,
+    -1050,
     150
    ],
    "giro": -12,
@@ -3694,8 +3694,8 @@
    "nombre": "e1enf_botiquin",
    "modelo": "medical_box",
    "pos": [
-    7720,
-    3440,
+    7370,
+    -1010,
     150
    ],
    "giro": 5,
@@ -3705,8 +3705,8 @@
    "nombre": "e1enf_flexo",
    "modelo": "desk_lamp_arm_01",
    "pos": [
-    7885,
-    3455,
+    7535,
+    -995,
     150
    ],
    "giro": 160,
@@ -3716,8 +3716,8 @@
    "nombre": "e1enf_taburete",
    "modelo": "metal_stool_01",
    "pos": [
-    7800,
-    3330,
+    7450,
+    -1120,
     150
    ],
    "giro": 0
@@ -3726,8 +3726,8 @@
    "nombre": "e1enf_archivador",
    "modelo": "drawer_cabinet",
    "pos": [
-    8115,
-    3400,
+    7765,
+    -1050,
     150
    ],
    "giro": 90
@@ -3736,8 +3736,8 @@
    "nombre": "e1enf_silla_ruedas",
    "modelo": "wheelchair_01",
    "pos": [
-    7990,
-    2810,
+    7640,
+    -1640,
     150
    ],
    "giro": 200
@@ -3746,8 +3746,8 @@
    "nombre": "e1enf_muletas",
    "modelo": "vintage_crutches_01",
    "pos": [
-    8120,
-    2760,
+    7770,
+    -1690,
     150
    ],
    "giro": 0,
@@ -3757,8 +3757,8 @@
    "nombre": "e1enf_fluor_1",
    "modelo": "mounted_fluorescent_lights",
    "pos": [
-    7560,
-    3120,
+    7210,
+    -1330,
     304
    ],
    "giro": 0,
@@ -3770,8 +3770,8 @@
    "nombre": "e1enf_fluor_2",
    "modelo": "mounted_fluorescent_lights",
    "pos": [
-    7900,
-    2950,
+    7550,
+    -1500,
     304
    ],
    "giro": 0,
@@ -3783,12 +3783,72 @@
    "nombre": "e1enf_cubo",
    "modelo": "wooden_bucket_02",
    "pos": [
-    7355,
-    2890,
+    7005,
+    -1560,
     150
    ],
    "giro": 0,
    "pequeno": true
+  },
+  {
+   "nombre": "e1u_patio_caja_0",
+   "modelo": "wooden_crate_02",
+   "pos": [
+    7600,
+    3000,
+    150
+   ],
+   "giro": 8
+  },
+  {
+   "nombre": "e1u_patio_caja_1",
+   "modelo": "wooden_crate_02",
+   "pos": [
+    7600,
+    3000,
+    120
+   ],
+   "giro": -6
+  },
+  {
+   "nombre": "e1u_patio_caja_2",
+   "modelo": "wooden_crate_02",
+   "pos": [
+    7680,
+    3060,
+    150
+   ],
+   "giro": 30
+  },
+  {
+   "nombre": "e1u_patio_caja_3",
+   "modelo": "old_military_crate",
+   "pos": [
+    8050,
+    3250,
+    150
+   ],
+   "giro": 90
+  },
+  {
+   "nombre": "e1u_patio_caja_4",
+   "modelo": "wooden_crate_02",
+   "pos": [
+    8130,
+    3120,
+    150
+   ],
+   "giro": 15
+  },
+  {
+   "nombre": "e1u_patio_caja_5",
+   "modelo": "wooden_crate_02",
+   "pos": [
+    8130,
+    3120,
+    120
+   ],
+   "giro": 40
   },
   {
    "nombre": "e1pla_vehiculo_0",
@@ -4003,6 +4063,151 @@
    ],
    "giro": 0,
    "pequeno": true
+  },
+  {
+   "nombre": "u_obra_cemento_0",
+   "modelo": "cement_bag",
+   "pos": [
+    2640,
+    -2290,
+    150
+   ],
+   "giro": 5,
+   "pequeno": true
+  },
+  {
+   "nombre": "u_obra_cemento_1",
+   "modelo": "cement_bag",
+   "pos": [
+    2700,
+    -2295,
+    150
+   ],
+   "giro": -8,
+   "pequeno": true
+  },
+  {
+   "nombre": "u_obra_cemento_2",
+   "modelo": "cement_bag",
+   "pos": [
+    2668,
+    -2292,
+    120
+   ],
+   "giro": 84,
+   "pequeno": true
+  },
+  {
+   "nombre": "u_obra_cemento_3",
+   "modelo": "cement_bag",
+   "pos": [
+    2760,
+    -2240,
+    150
+   ],
+   "giro": 30,
+   "pequeno": true
+  },
+  {
+   "nombre": "u_obra_bidon",
+   "modelo": "barrel_03",
+   "pos": [
+    2800,
+    -2180,
+    150
+   ],
+   "giro": 0
+  },
+  {
+   "nombre": "u_obra_cubo",
+   "modelo": "wooden_bucket_02",
+   "pos": [
+    2580,
+    -2330,
+    150
+   ],
+   "giro": 0,
+   "pequeno": true
+  },
+  {
+   "nombre": "u_ext_barrera_0",
+   "modelo": "concrete_road_barrier_02",
+   "pos": [
+    1600,
+    -3100,
+    150
+   ],
+   "giro": 20
+  },
+  {
+   "nombre": "u_ext_barrera_1",
+   "modelo": "concrete_road_barrier_02",
+   "pos": [
+    3300,
+    -2950,
+    150
+   ],
+   "giro": -15
+  },
+  {
+   "nombre": "u_ext_barrera_2",
+   "modelo": "concrete_road_barrier_02",
+   "pos": [
+    2350,
+    -3750,
+    150
+   ],
+   "giro": 80
+  },
+  {
+   "nombre": "u_ext_neumatico_0",
+   "modelo": "old_tyre",
+   "pos": [
+    700,
+    -4000,
+    150
+   ],
+   "giro": 0
+  },
+  {
+   "nombre": "u_ext_neumatico_1",
+   "modelo": "old_tyre",
+   "pos": [
+    3900,
+    -4700,
+    150
+   ],
+   "giro": 40
+  },
+  {
+   "nombre": "u_ext_neumatico_2",
+   "modelo": "old_tyre",
+   "pos": [
+    3920,
+    -4650,
+    120
+   ],
+   "giro": 70
+  },
+  {
+   "nombre": "u_ext_bidon_0",
+   "modelo": "barrel_03",
+   "pos": [
+    1050,
+    -2350,
+    150
+   ],
+   "giro": 0
+  },
+  {
+   "nombre": "u_ext_bidon_1",
+   "modelo": "barrel_03",
+   "pos": [
+    1120,
+    -2400,
+    150
+   ],
+   "giro": 0
   }
  ],
  "vaciar": {

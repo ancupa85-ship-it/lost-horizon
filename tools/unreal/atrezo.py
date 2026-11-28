@@ -149,7 +149,9 @@ def vaciar():
         return b
     total = 0
     for a in eas.get_all_level_actors():
-        if not isinstance(a, unreal.StaticMeshActor) or str(a.get_folder_path()) == 'Atrezo':
+        # tanda U: ni lo de relleno.py (son piezas hechas a propósito: el tabaco de la mesa del barracón, que cae en la
+        # caja «barracon_oeste», se quedaba en 0 triángulos cada vez que se ponía el atrezo después del relleno)
+        if not isinstance(a, unreal.StaticMeshActor) or str(a.get_folder_path()) in ('Atrezo', 'Relleno'):
             continue
         o, e = a.get_actor_bounds(False)
         if not any(o.x + e.x >= c[0] and o.x - e.x <= c[3] and o.y + e.y >= c[1] and o.y - e.y <= c[4] and o.z - e.z <= c[5] for c in cajas):

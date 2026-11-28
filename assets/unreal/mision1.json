@@ -524,8 +524,8 @@
    "id": "fichas_medicas",
    "nota": "fichas de la mesa de la enfermeria (tanda E1): LH-04 Vidal y LH-08 en blanco",
    "pos": [
-    7790,
-    3360,
+    7440,
+    -1090,
     0
    ],
    "radio": 150,
@@ -540,8 +540,8 @@
    "id": "camara_fria",
    "nota": "puerta de la camara frigorifica de la enfermeria (tanda E1): candado, no se abre",
    "pos": [
-    8080,
-    3105,
+    7730,
+    -1345,
     0
    ],
    "radio": 140,
@@ -604,8 +604,8 @@
    "id": "somnifero",
    "nota": "tanda I: frasco de somnifero en la vitrina de la enfermeria",
    "pos": [
-    7430,
-    3250,
+    7080,
+    -1200,
     0
    ],
    "radio": 120,
@@ -619,8 +619,8 @@
    "id": "espejo",
    "nota": "tanda I: espejo de mano junto al lavabo de la enfermeria",
    "pos": [
-    7400,
-    2950,
+    7050,
+    -1500,
     0
    ],
    "radio": 120,
@@ -632,10 +632,10 @@
   },
   {
    "id": "cizalla",
-   "nota": "tanda I: cizalla en el banco del taller del hangar",
+   "nota": "tanda U: cizalla en la caja de herramientas de la obra de la brecha, fuera del muro norte (del lado en que se empieza; antes, tanda I, en el banco del taller del hangar)",
    "pos": [
-    4140,
-    6950,
+    2450,
+    -2250,
     0
    ],
    "radio": 120,
@@ -662,10 +662,10 @@
   }
  ],
  "textos": {
-  "intro": "TARSIS, DE NOCHE\nHas entrado por una brecha del muro norte. Busca la sombra. Agachado ({0}) te ven menos y por los huecos de las vallas se pasa agachado.\nEl expediente LH-07 esta en el archivo de la jefatura. La llave la lleva el sargento Ibarra.\n{1} lanza una piedra para distraer. {2} prismaticos: marca a los guardias que mires.\nTus pasos se oyen: corriendo ({3}) y sobre la gravilla mas que dentro. Agachado, nada.\nP: pausa, opciones, controles y cargar el ultimo punto de control.",
+  "intro": "TARSIS, DE NOCHE\nEstas fuera del muro norte, frente a la brecha. En la obra de la brecha hay una cizalla: con ella se cortan las vallas.\nBusca la sombra. Agachado ({0}) te ven menos.\nEl expediente LH-07 esta en el archivo de la jefatura. La llave la lleva el sargento Ibarra.\n{1} lanza una piedra para distraer. {2} prismaticos: marca a los guardias que mires.\nTus pasos se oyen: corriendo ({3}) y sobre la gravilla mas que dentro. Agachado, nada.\nP: pausa, opciones, controles y cargar el ultimo punto de control.",
   "calabozo": "CALABOZO\nDespiertas tras la reja. Al otro lado, el cabo Vidal hace guardia y reza en voz baja.\nHabla con el por la reja: no amenaces ni compres, escuchale.",
   "cogido_punto": "TE HAN COGIDO\nVuelves al ultimo punto de control: {0}.",
-  "cogido_entrada": "TE HAN COGIDO\nVuelves a la brecha del muro.",
+  "cogido_entrada": "TE HAN COGIDO\nVuelves fuera del muro, frente a la brecha.",
   "celda_abierta": "CELDA ABIERTA\nVidal abre, se aparta al rincon y se queda rezando de cara a la pared. No dara la alarma.\nTus cosas las tiene Peris: sala de guardia, al norte por el pasillo.",
   "ensena_derribo": "{0} DERRIBADO\nDespertara en un rato. Si otro guardia lo ve en el suelo, dara la alarma.",
   "ramos_radio": "RAMOS, POR RADIO\n\"Ya lo tiene? Le espero en el portillo de la marisma, en el muro sur, junto al agua.\"",

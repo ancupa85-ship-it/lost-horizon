@@ -152,7 +152,7 @@ void ATarsisDirector::SetupPlayer()
 void ATarsisDirector::IntroText()
 {
 	auto K = [this](int32 I) { return ActionKeys[I].GetDisplayName().ToString(); };
-	ShowMessage(Tx(TEXT("intro"), TEXT("TARSIS, DE NOCHE\nBusca la sombra. Agachado ({0}) te ven menos y por los huecos de las vallas se pasa agachado.\nEl expediente LH-07 esta en el archivo de la jefatura. La llave la lleva el sargento Ibarra.\n{1} lanza una piedra para distraer. {2} prismaticos: marca a los guardias que mires.\nTus pasos se oyen: corriendo ({3}) y sobre la gravilla mas que dentro. Agachado, nada.\nP: pausa, opciones, controles y cargar el ultimo punto de control."),
+	ShowMessage(Tx(TEXT("intro"), TEXT("TARSIS, DE NOCHE\nEstas fuera del muro norte, frente a la brecha. En la obra de la brecha hay una cizalla: con ella se cortan las vallas.\nBusca la sombra. Agachado ({0}) te ven menos.\nEl expediente LH-07 esta en el archivo de la jefatura. La llave la lleva el sargento Ibarra.\n{1} lanza una piedra para distraer. {2} prismaticos: marca a los guardias que mires.\nTus pasos se oyen: corriendo ({3}) y sobre la gravilla mas que dentro. Agachado, nada.\nP: pausa, opciones, controles y cargar el ultimo punto de control."),
 		{ K(0), K(2), K(3), K(4) }), 11.0f);
 	// Control llama al empezar (no al cargar un punto de control). No para el juego: se coge con la R
 	if (bCodecCalls && MissionTime < 5.0f && !CodecTaken.Contains(TEXT("inicio")))

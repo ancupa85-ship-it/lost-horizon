@@ -9,8 +9,8 @@ Los materiales son instancias del maestro M_LH (proyección por coordenadas de m
 
 Uso (en el editor, nivel Tarsis abierto): py tools/unreal/relleno.py   y después atrezo.py (los muebles se apoyan
 en el suelo de la enfermería). Todo va a la carpeta «Relleno» del nivel y se quita y se vuelve a poner cada vez.
-Planta (cm): enfermería x 7300-8500, y 2700-3550 (al este de la cocina, en un hueco libre sin rondas); plaza de
-armas x 6900-9000, y 3600-4650 (entre la enfermería y el muro de y 4700); hangar x 4000-5800, y 6300-7360.
+Planta (cm): enfermería x 6950-8150, y -1750..-900 (tanda U: junto a la capilla, contra el muro norte del anillo;
+antes en x 7300-8500, y 2700-3550, donde ahora hay un patio con cajas); plaza de armas x 6900-9000, y 3600-4650; hangar x 4000-5800, y 6300-7360.
 """
 import math, os, random, sys
 import unreal
@@ -27,11 +27,14 @@ mel = unreal.MaterialEditingLibrary
 GS = unreal
 
 # enfermería
-EX0, EX1, EY0, EY1 = 7300.0, 8500.0, 2700.0, 3550.0
+# tanda U (Andres, 2026-11-28): la enfermería se muda junto a la capilla, al este de ella y pegada al muro norte del
+# anillo; todo se traslada igual (DX, DY) desde su sitio de antes (x 7300-8500, y 2700-3550), con la puerta hacia dentro
+DX, DY = -350.0, -4450.0
+EX0, EX1, EY0, EY1 = 7300.0 + DX, 8500.0 + DX, 2700.0 + DY, 3550.0 + DY
 EXT, EH = 20.0, 300.0                  # grosor y alto de los muros
-EXP = 8150.0                           # tabique de la cámara frigorífica (x)
-PUERTA = (7500.0, 7620.0)              # hueco de la puerta, muro norte
-FRIA = (3050.0, 3160.0)                # hueco de la cámara, en el tabique (y)
+EXP = 8150.0 + DX                      # tabique de la cámara frigorífica (x)
+PUERTA = (7500.0 + DX, 7620.0 + DX)    # hueco de la puerta, muro de y máxima (hacia dentro de la base)
+FRIA = (3050.0 + DY, 3160.0 + DY)      # hueco de la cámara, en el tabique (y)
 # plaza de armas
 MASTIL = V(7900, 4200, 0)
 MASTIL_ALTO = 900.0
@@ -347,20 +350,20 @@ def enfermeria(M):
     mancha('Escarcha_suelo', V(EXP - 60, (f0 + f1) / 2, z0 + 2), 110, 130, 0.45, (0.58, 0.64, 0.7))
 
     # lavabo y báscula, en el muro oeste
-    la = Malla().caja(EX0 + t + 22, 2950, 82, 44, 56, 18).caja(EX0 + t + 6, 2950, 40, 12, 12, 80)
-    la.caja(EX0 + t + 4, 2950, 102, 6, 4, 14)          # grifo
+    la = Malla().caja(EX0 + t + 22, 2950 + DY, 82, 44, 56, 18).caja(EX0 + t + 6, 2950 + DY, 40, 12, 12, 80)
+    la.caja(EX0 + t + 4, 2950 + DY, 102, 6, 4, 14)          # grifo
     colocar_malla(la.biselar(0.8).asset('SM_Lavabo', M['loza'], 'caja'), 'Lavabo', V(0, 0, z0))
-    ba = Malla().caja(EX0 + t + 30, 3070, 4, 38, 38, 8).caja(EX0 + t + 14, 3070, 58, 5, 5, 104).caja(EX0 + t + 16, 3070, 116, 10, 26, 22)
+    ba = Malla().caja(EX0 + t + 30, 3070 + DY, 4, 38, 38, 8).caja(EX0 + t + 14, 3070 + DY, 58, 5, 5, 104).caja(EX0 + t + 16, 3070 + DY, 116, 10, 26, 22)
     colocar_malla(ba.asset('SM_Bascula', M['hierro'], 'caja'), 'Bascula', V(0, 0, z0))
     # biombo de tres hojas: tubo y tela
     bi = Malla()
     for k in range(3):
-        cx = 7790 + k * 52
-        bi.caja(cx, 2980 + k * 10, 95, 50, 2.5, 150)
+        cx = 7790 + DX + k * 52
+        bi.caja(cx, 2980 + DY + k * 10, 95, 50, 2.5, 150)
     colocar_malla(bi.asset('SM_Biombo_tela', M['blanco'], 'caja'), 'Biombo', V(0, 0, z0))
     bt = Malla()
     for k in range(4):
-        bt.cilindro(7764 + k * 52, 2975 + k * 10, 0, 1.4, 175, 8)
+        bt.cilindro(7764 + DX + k * 52, 2975 + DY + k * 10, 0, 1.4, 175, 8)
     colocar_malla(bt.asset('SM_Biombo_tubo', M['hierro'], 'ninguna'), 'Biombo_tubo', V(0, 0, z0), colision=False)
 
     # cartel de la puerta: placa blanca con la cruz roja y el rótulo
@@ -371,8 +374,8 @@ def enfermeria(M):
     rotulo('Rotulo_enfermeria', 'ENFERMERIA', V((p0 + p1) / 2 + 14, EY1 + 6, z0 + 250), 90, 15)
 
     # fluorescentes fríos (el de la camilla titila) y el zumbido
-    luz('Fluorescente_1', V(7560, 3120, z0 + 285), 320, 620, (205, 225, 255), True, ('electrico',))
-    luz('Fluorescente_2', V(7900, 2950, z0 + 285), 260, 560, (200, 222, 255), True, ('parpadeo', 'electrico'))
+    luz('Fluorescente_1', V(7560 + DX, 3120 + DY, z0 + 285), 320, 620, (205, 225, 255), True, ('electrico',))
+    luz('Fluorescente_2', V(7900 + DX, 2950 + DY, z0 + 285), 260, 560, (200, 222, 255), True, ('parpadeo', 'electrico'))
     log('enfermería en x %d-%d, y %d-%d (suelo a %.0f)' % (EX0, EX1, EY0, EY1, z0))
     return z0
 
@@ -778,16 +781,17 @@ def objetos_tandaI(M):
         ta.caja(350 + dx, 2520 + dy, 1.2 + i * 2.3, 8.5, 5.5, 2.2, g)
     piezas.append((ta, 'SM_Obj_tabaco', mi('MI_obj_tabaco', 'MI_pared', (0.62, 0.55, 0.4), Suciedad=0.3), z, 'obj_tabaco'))
     # somnifero: un frasco ambar en la vitrina de la enfermeria
-    z = sobre(7360, 3250)
-    so = Malla().cilindro(7385, 3245, 0, 3.0, 9, 10).cilindro(7385, 3245, 9, 1.4, 2.5, 8)
+    z = sobre(7360 + DX, 3250 + DY)
+    so = Malla().cilindro(7385 + DX, 3245 + DY, 0, 3.0, 9, 10).cilindro(7385 + DX, 3245 + DY, 9, 1.4, 2.5, 8)
     piezas.append((so, 'SM_Obj_somnifero', mi('MI_obj_frasco', 'MI_pared', (0.35, 0.16, 0.04), Suciedad=0.1), z, 'obj_somnifero'))
     # espejo de mano: en la repisa del lavabo
-    z = sobre(7342, 2950)
-    es = Malla().cilindro(7345, 2975, 0.5, 6.5, 0.8, 16).caja(7345, 2986, 0.9, 2.2, 10, 1.4)
+    z = sobre(7342 + DX, 2950 + DY)
+    es = Malla().cilindro(7345 + DX, 2975 + DY, 0.5, 6.5, 0.8, 16).caja(7345 + DX, 2986 + DY, 0.9, 2.2, 10, 1.4)
     piezas.append((es, 'SM_Obj_espejo', M['hierro'], z, 'obj_espejo'))
-    # cizalla: en el banco del taller del hangar
-    z = sobre(4083, 6950)
-    ci = Malla().caja(4090, 6945, 1.5, 6, 40, 2.5, 8).caja(4096, 6968, 1.5, 3, 22, 2.5, 25).caja(4084, 6968, 1.5, 3, 22, 2.5, -10)
+    # cizalla: tanda U, en el banco de la obra de la brecha, fuera del muro norte (antes, en el banco del taller del hangar)
+    cx, cy = OBRA[0] + 40, OBRA[1]
+    z = sobre(cx - 7, cy)
+    ci = Malla().caja(cx, cy - 5, 1.5, 6, 40, 2.5, 8).caja(cx + 6, cy + 18, 1.5, 3, 22, 2.5, 25).caja(cx - 6, cy + 18, 1.5, 3, 22, 2.5, -10)
     piezas.append((ci, 'SM_Obj_cizalla', M['oxido'], z, 'obj_cizalla'))
     # plano: una hoja grande desplegada en la mesa de la jefatura
     z = sobre(330, 3450)
@@ -841,6 +845,102 @@ def capilla(M):
     log('capilla en x %d..%d, y %d..%d (anillo norte; la puerta al sur)' % CAPILLA)
 
 
+# ---------------------------------------------------------------- tanda U: fuera del muro norte
+
+# franja de tierra de fuera (escena_base.py, exterior_norte): x -500..4700, y -5600..-1980; la brecha en x 2100, y -1900
+EXTERIOR = (-500.0, 4700.0, -5600.0, -1980.0)
+OBRA = (2450.0, -2250.0)          # el banco de la obra, con la caja de herramientas y la cizalla (punto «cizalla» de mision1.json)
+
+
+def obra_brecha(M):
+    """Tanda U (Andres, 2026-11-28): la cizalla está fuera, del lado en que se empieza. La brecha del muro norte la estaban
+    reparando: andamio contra el muro, un banco de tablón sobre sacos con la caja de herramientas (y la cizalla), sacos
+    de cemento y un cartel. El paso de la brecha (x 2055-2150) queda libre."""
+    ox, oy = OBRA
+    z0 = suelo(ox, oy, 400)
+    # andamio de tubo contra el muro (cara de fuera en y -1945): dos cuerpos de 2 m, con una plataforma de tablones a 2 m
+    an = Malla()
+    xs, ys = (2330.0, 2530.0, 2730.0), (-1975.0, -2095.0)
+    for x in xs:
+        for y in ys:
+            tubo(an, V(x, y, 0), V(x, y, 320), 2.4)
+    for z in (100.0, 200.0, 300.0):
+        for y in ys:
+            tubo(an, V(xs[0], y, z), V(xs[-1], y, z), 2.0)
+        for x in xs:
+            tubo(an, V(x, ys[0], z), V(x, ys[1], z), 2.0)
+    for k in range(2):                                    # cruces de San Andrés en la cara de fuera
+        tubo(an, V(xs[k], ys[1], 0), V(xs[k + 1], ys[1], 200), 1.6)
+    colocar_malla(an.asset('SM_Obra_andamio', M['hierro'], 'ninguna'), 'Obra_andamio', V(0, 0, z0), colision=False)
+    pl = Malla()
+    for k in range(4):
+        pl.caja((xs[0] + xs[-1]) / 2 + (k % 2) * 6, -1990 - k * 28, 204, xs[-1] - xs[0] + 20, 26, 4)
+    colocar_malla(pl.asset('SM_Obra_tablones', M['madera'], 'caja'), 'Obra_tablones', V(0, 0, z0))
+    # banco: un tablón sobre dos pilas de sacos, y encima la caja de herramientas (la cizalla la pone objetos_tandaI)
+    sa = fila_sacos('SM_Sacos_obra', M['saco'], 3, 3, 2, 83)
+    for dx in (0.0,):
+        colocar_malla(sa, 'Obra_sacos', V(ox + dx, oy, z0))
+    ban = Malla().caja(ox, oy, 48, 190, 42, 4).biselar(0.4)
+    colocar_malla(ban.asset('SM_Obra_banco', M['madera'], 'caja'), 'Obra_banco', V(0, 0, z0))
+    ca = Malla().caja(ox - 50, oy - 4, 50 + 11, 50, 22, 22).biselar(0.6).caja(ox - 50, oy - 4, 50 + 25, 30, 3, 4)
+    colocar_malla(ca.asset('SM_Obra_caja_herramientas', M['oliva'], 'caja'), 'Obra_caja_herramientas', V(0, 0, z0))
+    # cartel de la obra, de cara a quien llega desde fuera
+    ct = Malla().caja(2250, -2330, 75, 6, 6, 150).caja(2250, -2333, 135, 90, 2.5, 45).biselar(0.3)
+    colocar_malla(ct.asset('SM_Obra_cartel', M['blanco'], 'caja'), 'Obra_cartel', V(0, 0, z0))
+    rotulo('Rotulo_obra', 'OBRA - PROHIBIDO EL PASO', V(2250, -2336, z0 + 140), -90, 7, (120, 20, 15))
+    rotulo('Rotulo_obra_2', 'COMANDANCIA DE OBRAS', V(2250, -2336, z0 + 124), -90, 5)
+    # un farol de obra en el andamio, bajo y sin sombra: lo justo para ver el banco
+    luz('Farol_obra', V(ox - 120, oy + 120, z0 + 210), 45, 420, (255, 196, 130), False)
+    log('tanda U: obra de la brecha en (%d, %d), suelo a %.0f' % (ox, oy, z0))
+
+
+def juncos_dm(semilla):
+    """Una mata de juncos: hojas finas y largas, algo inclinadas, alrededor de su centro."""
+    m = Malla()
+    rs = random.Random(semilla)
+    for k in range(16):
+        a = rs.uniform(0, 2 * math.pi)
+        r = rs.uniform(0, 28)
+        x, y = math.cos(a) * r, math.sin(a) * r
+        alto = rs.uniform(110, 210)
+        inc = rs.uniform(4, 16)
+        tubo(m, V(x, y, 0), V(x + math.cos(a) * inc * 2.5, y + math.sin(a) * inc * 2.5, alto), rs.uniform(0.7, 1.3), 4)
+    return m
+
+
+def exterior_norte(M):
+    """Tanda U: juncos a lo largo de los bordes de la franja de fuera (y unas matas sueltas dentro, que tapan de lejos) y
+    los límites del sitio: cajas invisibles en los bordes de la marisma, para no rodear la base por fuera."""
+    x0, x1, y0, y1 = EXTERIOR
+    verde = mi('MI_juncos', 'MI_lona_camion', (0.11, 0.12, 0.06), Suciedad=0.6)
+    matas = [juncos_dm(30 + k).asset('SM_Juncos_%d' % k, verde, 'ninguna') for k in range(3)]
+    rs = random.Random(1983)
+    sitios = []
+    for k in range(int((x1 - x0) / 140)):                  # borde norte
+        sitios.append((x0 + 70 + k * 140 + rs.uniform(-40, 40), y0 + rs.uniform(-120, 90)))
+    for x in (x0, x1):                                     # bordes oeste y este
+        for k in range(int((y1 - y0 - 300) / 150)):
+            sitios.append((x + rs.uniform(-110, 90) * (1 if x == x0 else -1), y0 + 80 + k * 150 + rs.uniform(-40, 40)))
+    for (cx, cy, n) in ((600, -2700, 4), (3900, -2600, 4), (1300, -4900, 3), (3500, -5100, 3), (200, -3900, 3), (4300, -3700, 3)):
+        for k in range(n):                                 # matas sueltas dentro, en corrillos
+            sitios.append((cx + rs.uniform(-120, 120), cy + rs.uniform(-120, 120)))
+    for i, (x, y) in enumerate(sitios):
+        z = suelo(x, y, 400)
+        colocar_malla(matas[i % 3], 'Juncos_%d' % i, V(x, y, z - 4), rs.uniform(0, 360), colision=False)
+    # límites: tres paredes invisibles de 6 m (oeste, este y norte), un poco más allá de los juncos
+    lim = Malla()
+    lim.caja(x0 - 160, (y0 + y1) / 2 - 105, 300, 40, y1 - y0 + 330, 900)
+    lim.caja(x1 + 160, (y0 + y1) / 2 - 105, 300, 40, y1 - y0 + 330, 900)
+    lim.caja((x0 + x1) / 2, y0 - 220, 300, x1 - x0 + 360, 40, 900)
+    sm = lim.asset('SM_Limite_exterior', M['hormigon'], 'compleja')
+    a = colocar_malla(sm, 'Limite_exterior', V(0, 0, 0), tags=('limite_exterior',))
+    if a:
+        a.set_actor_hidden_in_game(True)
+        a.static_mesh_component.set_editor_property('cast_shadow', False)
+        a.static_mesh_component.set_visibility(False, False)
+    log('tanda U: exterior con %d matas de juncos y sus límites' % len(sitios))
+
+
 def montar():
     limpiar()
     sacos_sin_ingles()
@@ -853,6 +953,8 @@ def montar():
     hangar(M)
     vehiculos()
     anillo_norte(M)
+    obra_brecha(M)        # tanda U: antes que objetos_tandaI (la cizalla se apoya en su banco)
+    exterior_norte(M)
     anillo_oeste(M)
     anillo_este(M)
     capilla(M)

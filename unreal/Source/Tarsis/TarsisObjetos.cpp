@@ -31,7 +31,7 @@ namespace
 	struct FZone { const TCHAR* Name; float X, Y; };
 	const FZone PlanZones[] = {
 		{ TEXT("patio central"), 4300.0f, 3950.0f }, { TEXT("barracon oeste"), 1500.0f, 2600.0f }, { TEXT("jefatura"), 700.0f, 3500.0f },
-		{ TEXT("hangar"), 4900.0f, 6800.0f }, { TEXT("cocina"), 6200.0f, 3500.0f }, { TEXT("enfermeria"), 7900.0f, 3100.0f },
+		{ TEXT("hangar"), 4900.0f, 6800.0f }, { TEXT("cocina"), 6200.0f, 3500.0f }, { TEXT("enfermeria"), 7550.0f, -1350.0f },
 		{ TEXT("plaza de armas"), 7900.0f, 4200.0f }, { TEXT("porton de entrada"), -1900.0f, 5700.0f }, { TEXT("anillo norte"), 3000.0f, -1100.0f },
 		{ TEXT("anillo oeste"), -1000.0f, 2500.0f }, { TEXT("anillo este"), 8500.0f, 1500.0f }, { TEXT("capilla"), 6400.0f, -1250.0f },
 		{ TEXT("transmisiones"), 6275.0f, 2000.0f }, { TEXT("camino del sur"), 3600.0f, 5770.0f } };
