@@ -642,6 +642,13 @@ void ATarsisGuard::EndErrand()
 void ATarsisGuard::HearNoise(const FVector& Where)
 {
 	if (bTowerSentry || bAlly || State == ETarsisGuardState::Alert || State == ETarsisGuardState::Down) return;
+	// tanda «Charlas y moral»: con la moral baja tarda en decidirse a ir a mirar (el ruido se atiende al rato)
+	if (!bNoiseDeferring && GMoraleLow > 0.0f && Morale < GMoraleLow && LowMoraleNoiseDelay > 0.0f)
+	{
+		if (PendingNoiseT <= 0.0f) { PendingNoiseT = LowMoraleNoiseDelay; ++NoisesDelayed; }
+		PendingNoise = Where;
+		return;
+	}
 	if (bRepairing)
 	{
 		// el primer ruido: gira la linterna hacia él unos segundos y sigue con el generador.
@@ -1656,6 +1663,11 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 	BatonTick(DeltaSeconds);
 	FootTick(DeltaSeconds);
 	PetTick(DeltaSeconds);
+	if (PendingNoiseT > 0.0f)
+	{
+		PendingNoiseT -= DeltaSeconds;
+		if (PendingNoiseT <= 0.0f) { bNoiseDeferring = true; HearNoise(PendingNoise); bNoiseDeferring = false; }
+	}
 	// aturdido por un empujón: tambaleándose, no ve ni anda; al rehacerse va a por ti
 	if (StunT > 0.0f)
 	{

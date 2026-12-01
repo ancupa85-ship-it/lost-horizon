@@ -309,6 +309,7 @@ FString ATarsisDirector::KillPromptSuffix(const ATarsisGuard* G) const
 
 void ATarsisDirector::BodyReported(ATarsisGuard* Body)
 {
+	if (Body) MoraleShock(Body->GetActorLocation(), MoraleBody, MoraleBody);   // tanda «Charlas y moral»
 	if (!Body) return;
 	if (!Body->bDead)
 	{
@@ -457,6 +458,9 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	GearTick(DeltaSeconds);
 	BoxTick(DeltaSeconds);
 	TalkTick(DeltaSeconds);
+	CharlasTick(DeltaSeconds);    // tanda «Charlas y moral»: las ocho charlas nuevas y lo que abren
+	MoraleTick(DeltaSeconds);
+	HoldUpTick(DeltaSeconds);
 	FlareTick(DeltaSeconds);
 	TacticsTick(DeltaSeconds);
 	DogTick(DeltaSeconds);
@@ -598,6 +602,7 @@ FString ATarsisDirector::InteractPrompt() const
 	if (bCellPuzzle && InCell()) return CellPrompt();
 	{ const FString DP = DogPrompt(); if (!DP.IsEmpty()) return DP; }
 	{ const FString SP = SabotagePrompt(); if (!SP.IsEmpty()) return SP; }   // tanda F
+	{ const FString CH = CharlasPrompt(); if (!CH.IsEmpty()) return CH; }     // tanda «Charlas y moral»
 	// puertas, notas y objetos de la misión (mision1.json)
 	if (const FTarsisPoint* Pt = PointNear())
 	{
@@ -694,6 +699,7 @@ void ATarsisDirector::Interact()
 	if (CellInteract()) return;
 	if (DogInteract()) return;
 	if (SabotageInteract()) return;   // tanda F
+	if (CharlasInteract()) return;    // tanda «Charlas y moral»
 	// puertas, notas y objetos de la misión (mision1.json)
 	if (const FTarsisPoint* Pt = PointNear()) { UsePoint(*Pt); return; }
 	if (!bVaultOpen && NearPlayer(Cell(6, 17), 190.0f))
@@ -2336,6 +2342,7 @@ void ATarsisDirector::AnswerRadio(int32 Option)
 
 void ATarsisDirector::CutPower()
 {
+	if (!bPowerOff) MoraleShock(FVector::ZeroVector, MoraleBlackout, 0.0f);   // tanda «Charlas y moral»: el apagon asusta a todos
 	bPowerOff = true;
 	bPowerCutOnce = true;
 	// el guardia de suelo más cercano se queja: «¿y la luz?»
@@ -4380,6 +4387,12 @@ void ATarsisDirector::UsePoint(const FTarsisPoint& PtRef)
 	}
 	SetFlag(Pt.Sets);
 	SetFlag(Pt.AlsoSets);
+	// tanda «Charlas y moral»: lo que se lee en un papel queda confirmado (dato_<id> -> conf_<id>)
+	for (const FName& F : { Pt.Sets, Pt.AlsoSets })
+	{
+		const FString S = F.ToString();
+		if (S.StartsWith(TEXT("dato_"))) ConfirmFact(FName(*S.RightChop(5)));
+	}
 	if (Pt.Darts > 0) Darts = FMath::Max(Darts, Pt.Darts);
 	if (!Pt.RemoveBlock.IsNone()) RemoveBlockNamed(Pt.RemoveBlock);
 	if (Pt.bChange) AddChange(Where, TEXT("puerta"));

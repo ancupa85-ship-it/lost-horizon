@@ -477,9 +477,9 @@ def sacos_sin_ingles():
 PACK = '/Game/OvergrownFactoryENV/Meshes/Props/'
 
 
-def del_pack(nombre, max_tex=1024):
-    """Malla del pack de Fab «Post-Apocalyptic Factory» (Andres lo añadió en la tanda E1). Sus texturas, a 1K como
-    mucho: la tarjeta tiene 4 GB y la VRAM ya iba por 3,5."""
+def del_pack(nombre, max_tex=2048):
+    """Malla del pack de Fab «Post-Apocalyptic Factory» (Andres lo añadió en la tanda E1). Sus texturas, a 2K como
+    mucho (en el PC viejo, con 4 GB, iban a 1K; el nuevo tiene 12 GB: tanda «Charlas y moral + arte»)."""
     m = unreal.load_asset(PACK + nombre)
     if not m:
         log('AVISO: falta del pack', nombre)
@@ -701,10 +701,8 @@ def anillo_este(M):
     huerto(M)
     # desguace: el camión del pack abandonado, neumáticos, bidones y una bobina
     z0 = suelo(8600, 1900, 600)
-    t = del_pack('SM_LightTruck_01')
-    if t:
-        a = colocar_malla(t, 'Desguace_camion', V(8650, 1800, z0), 8.0)
-        a.set_actor_rotation(R(2.5, -1.5, 8.0), False)    # algo ladeado: sin una rueda
+    # tanda «Charlas y moral + arte»: el camión del pack (cabina moderna) ya no; ver desguace_vehiculo()
+    desguace_vehiculo(z0)
     ne = del_pack('SM_Tyres_01')
     if ne:
         for i, (x, y, z) in enumerate(((8350, 2250, 10), (8350, 2250, 30), (8420, 2290, 10), (8880, 1300, 46))):
@@ -730,42 +728,125 @@ def caballon_dm(largo, ancho, alto, semilla):
     return dm
 
 
-def huerto(M):
-    """Tanda F: el huerto de la tropa, de tierra labrada (marrón, en lomos redondeados con su surco) y no de losas grises;
-    con coles y matas de hoja (esferas aplastadas y alisadas) y las estacas de las tomateras."""
-    tierra = mi('MI_tierra_huerto', 'MI_tierra', (0.07, 0.045, 0.028), Suciedad=1.0, Tamano=90.0)
-    hoja = mi('MI_hoja_huerto', 'MI_lona_camion', (0.05, 0.085, 0.03), Suciedad=0.6)
-    z0 = suelo(7850, 1500, 600)
-    hu, es, pl = unreal.DynamicMesh(), Malla(), unreal.DynamicMesh()
-    rs = random.Random(1983)
-    # la base: la tierra suelta bajo todo el huerto (asoma en los surcos)
-    GS.GeometryScript_Primitives.append_box(hu, unreal.GeometryScriptPrimitiveOptions(), unreal.Transform(V(7850, 1525, -2), R(0, 0, 0), V(1, 1, 1)),
-                                            740, 680, 6, 0, 0, 0, unreal.GeometryScriptPrimitiveOriginMode.BASE)
-    hoja_dm = unreal.DynamicMesh()
-    GS.GeometryScript_Primitives.append_sphere_lat_long(hoja_dm, unreal.GeometryScriptPrimitiveOptions(), unreal.Transform(), 1.0, 8, 10,
+def surcos_dm(cx, cy, largo, ancho, periodo, alto, semilla):
+    """Tanda «Charlas y moral + arte»: la tierra del huerto en una sola pieza: una rejilla fina levantada en lomos
+    (caballones) a lo largo de X, con el surco hundido entre uno y otro, terrones de ruido y los bordes que bajan al
+    suelo. Antes eran un cilindro aplastado por fila sobre una caja: de noche se leían losas grises."""
+    rs = random.Random(semilla)
+    dm = unreal.DynamicMesh()
+    nx, ny = int(largo / 8), int(ancho / 5)
+    GS.GeometryScript_Primitives.append_rectangle_xy(dm, unreal.GeometryScriptPrimitiveOptions(), unreal.Transform(V(cx, cy, 0), R(0, 0, 0), V(1, 1, 1)),
+                                                     largo, ancho, nx, ny)
+    ruido = {}
+    def terron(x, y):
+        k = (int(x // 18), int(y // 18))
+        if k not in ruido:
+            ruido[k] = rs.uniform(-1.6, 1.6)
+        return ruido[k]
+    n = GS.GeometryScript_MeshQueries.get_vertex_count(dm)
+    for vid in range(n):
+        r = GS.GeometryScript_MeshQueries.get_vertex_position(dm, vid)
+        p = r[0] if isinstance(r, tuple) else r
+        u = (p.y - (cy - ancho / 2.0)) / periodo
+        lomo = max(0.0, math.cos(2.0 * math.pi * (u - 0.5))) ** 0.7
+        z = alto * lomo - 4.0 + terron(p.x, p.y) * (0.4 + 0.6 * lomo)
+        borde = min(p.x - (cx - largo / 2.0), (cx + largo / 2.0) - p.x, p.y - (cy - ancho / 2.0), (cy + ancho / 2.0) - p.y)
+        z *= min(1.0, max(0.0, borde / 35.0))
+        GS.GeometryScript_MeshEdits.set_vertex_position(dm, vid, V(p.x, p.y, z + 1.0), True)
+    return dm
+
+
+def hoja_dm():
+    d = unreal.DynamicMesh()
+    GS.GeometryScript_Primitives.append_sphere_lat_long(d, unreal.GeometryScriptPrimitiveOptions(), unreal.Transform(), 1.0, 6, 8,
                                                         unreal.GeometryScriptPrimitiveOriginMode.CENTER)
-    for k in range(6):
-        y = 1250 + k * 110
-        GS.GeometryScript_MeshEdits.append_mesh(hu, caballon_dm(700, 62, 20, k), unreal.Transform(V(7850, y + rs.uniform(-3, 3), 0), R(0, 0, rs.uniform(-0.6, 0.6)), V(1, 1, 1)))
-        if k % 3 == 2:
-            for j in range(5):
-                es.cilindro(7550 + j * 150, y, 0, 1.5, 80, 4)
-            continue
-        # coles en las filas de verdura; dejan claros (se han cogido)
-        x = 7530.0
-        while x < 8170:
-            x += rs.uniform(42, 70)
-            if rs.random() < 0.18:
-                continue
-            r = rs.uniform(9, 16) if k % 3 == 0 else rs.uniform(6, 10)
-            t = unreal.Transform(V(x, y + rs.uniform(-6, 6), 18 + r * 0.35), R(rs.uniform(-8, 8), rs.uniform(-8, 8), rs.uniform(0, 360)),
-                                 V(r * rs.uniform(0.9, 1.15), r * rs.uniform(0.9, 1.15), r * rs.uniform(0.5, 0.7)))
-            GS.GeometryScript_MeshEdits.append_mesh(pl, hoja_dm, t)
-    m = Malla(); m.dm = hu
+    return d
+
+
+def huerto(M):
+    """Tanda F, rehecho en la tanda «Charlas y moral + arte»: el huerto de la tropa se lee como huerto. Tierra labrada en
+    caballones con su surco (una sola malla, de tierra oscura), coles y lechugas de hojas abiertas (no bolas), dos filas
+    de tomateras atadas a estacas de 1,2 m con su cordel, y una fila recién cavada sin nada."""
+    tierra = mi('MI_tierra_huerto', 'MI_tierra', (0.055, 0.035, 0.022), Suciedad=1.0, Tamano=60.0)
+    verde = mi('MI_hoja_huerto', 'MI_lona_camion', (0.045, 0.09, 0.028), Suciedad=0.5)
+    cordel = mi('MI_cordel', 'MI_lona_camion', (0.32, 0.27, 0.18), Suciedad=0.6)
+    cx, cy, largo, ancho, periodo = 7850.0, 1525.0, 740.0, 680.0, 110.0
+    z0 = suelo(cx, cy, 600)
+    rs = random.Random(1983)
+    m = Malla(); m.dm = surcos_dm(cx, cy, largo, ancho, periodo, 15.0, 1983)
     colocar_malla(m.asset('SM_Huerto', tierra, 'ninguna'), 'Huerto', V(0, 0, z0), colision=False)
+    hd = hoja_dm()
+    pl, es, co = unreal.DynamicMesh(), Malla(), Malla()
+    filas = int(ancho // periodo)
+    x0, x1 = cx - largo / 2.0 + 40, cx + largo / 2.0 - 40
+    def poner_hoja(x, y, z, largo_h, ancho_h, giro, caida):
+        t = unreal.Transform(V(x, y, z), R(caida, 0, giro), V(largo_h, ancho_h, largo_h * 0.12))
+        GS.GeometryScript_MeshEdits.append_mesh(pl, hd, t)
+    for k in range(filas):
+        y = cy - ancho / 2.0 + (k + 0.5) * periodo
+        zl = 15.0   # lo alto del lomo
+        tipo = ('col', 'lechuga', 'tomate', 'col', 'tomate', 'cavada')[k % 6]
+        if tipo == 'cavada':
+            continue
+        if tipo == 'tomate':
+            # estacas cada 55 cm, cordel a 55 y 100 cm, y la mata subiendo por la estaca
+            xs = [x0 + 20 + i * 55 for i in range(int((x1 - x0 - 40) // 55) + 1)]
+            for x in xs:
+                h = rs.uniform(112, 126)
+                es.cilindro(x, y + rs.uniform(-3, 3), zl - 10, 1.6, h, 5)
+                for j in range(9):
+                    zz = zl + 8 + j * rs.uniform(9, 12)
+                    if zz > zl + h - 12:
+                        break
+                    poner_hoja(x + rs.uniform(-7, 7), y + rs.uniform(-9, 9), zz, rs.uniform(6, 9), rs.uniform(3.5, 5), rs.uniform(0, 360), rs.uniform(-25, 25))
+            for zc in (55.0, 100.0):
+                co.caja((xs[0] + xs[-1]) / 2.0, y, zl + zc, xs[-1] - xs[0], 0.5, 0.5)
+            continue
+        # coles y lechugas: una roseta de hojas abiertas y caídas hacia fuera, con el cogollo en medio; algún claro
+        x = x0
+        while x < x1:
+            x += rs.uniform(38, 52) if tipo == 'lechuga' else rs.uniform(48, 64)
+            if rs.random() < 0.12:
+                continue
+            r = rs.uniform(11, 16) if tipo == 'col' else rs.uniform(8, 11)
+            yy = y + rs.uniform(-5, 5)
+            n = rs.randint(7, 10)
+            for i in range(n):
+                g = i * 360.0 / n + rs.uniform(-12, 12)
+                dx, dy = math.cos(math.radians(g)) * r * 0.55, math.sin(math.radians(g)) * r * 0.55
+                poner_hoja(x + dx, yy + dy, zl + r * 0.25, r * 0.75, r * 0.45, g, rs.uniform(-35, -18))
+            GS.GeometryScript_MeshEdits.append_mesh(pl, hd, unreal.Transform(V(x, yy, zl + r * 0.35), R(0, 0, rs.uniform(0, 360)), V(r * 0.45, r * 0.45, r * 0.4)))
     m = Malla(); m.dm = pl
-    colocar_malla(m.asset('SM_Huerto_matas', hoja, 'ninguna'), 'Huerto_matas', V(0, 0, z0), colision=False)
+    colocar_malla(m.asset('SM_Huerto_matas', verde, 'ninguna'), 'Huerto_matas', V(0, 0, z0), colision=False)
     colocar_malla(es.asset('SM_Huerto_estacas', M['madera'], 'ninguna'), 'Huerto_estacas', V(0, 0, z0), colision=False)
+    colocar_malla(co.asset('SM_Huerto_cordel', cordel, 'ninguna'), 'Huerto_cordel', V(0, 0, z0), colision=False)
+
+
+def rehacer_huerto():
+    """Solo el huerto: quita sus piezas del nivel, lo vuelve a montar y guarda el nivel (sin tocar lo demás del relleno)."""
+    for a in eas().get_all_level_actors():
+        if a.get_actor_label() in ('Relleno_Huerto', 'Relleno_Huerto_matas', 'Relleno_Huerto_estacas', 'Relleno_Huerto_cordel'):
+            eas().destroy_actor(a)
+    huerto(materiales())
+    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+    log('huerto rehecho')
+
+
+def cambiar_camion():
+    """El camión del pack (cabina moderna) fuera del desguace: hasta tener un vehículo de época, otro coche bajo lona."""
+    for a in eas().get_all_level_actors():
+        if a.get_actor_label() in ('Relleno_Desguace_camion', 'Relleno_Desguace_coche_lona'):
+            eas().destroy_actor(a)
+    z0 = suelo(8600, 1900, 600)
+    desguace_vehiculo(z0)
+    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+
+
+def desguace_vehiculo(z0):
+    c = unreal.load_asset('/Game/Tarsis/Atrezo/covered_car/SM_covered_car')
+    if c:
+        a = colocar_malla(c, 'Desguace_coche_lona', V(8650, 1800, z0), 8.0)
+        a.set_actor_rotation(R(1.5, -1.0, 8.0), False)    # algo ladeado: le falta una rueda
 
 
 def objetos_tandaI(M):

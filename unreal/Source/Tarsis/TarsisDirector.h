@@ -2181,6 +2181,178 @@ public:
 	bool AtEmisora() const;
 	float TalkCrossT = 0.0f;
 
+	// ---- tanda «Charlas y moral» (TarsisMoral.cpp). Cada dato se OYE (charla: bandera dato_<id>) y luego se CONFIRMA
+	// (bandera conf_<id>: lo ves pasar, lo lees o lo sacas interrogando). Las dos se guardan con el punto de control.
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Charlas")
+	bool FactConfirmed(FName Id) const;
+	/** Confirma un dato (si no lo tenias ni oido, lo apunta tambien). Devuelve si ha cambiado algo. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Charlas")
+	bool ConfirmFact(FName Id);
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	int32 FactsConfirmedN = 0;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Charlas")
+	int32 FactsConfirmedCount() const;
+	/** Lo que abren las ocho charlas (termo, Alarcon, pase, capilla, foco SO, Vidal, trampilla). Las pruebas lo apagan fuera de las suyas. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	bool bCharlasRule = true;
+	/** Pruebas: pone el reloj de la mision (segundos desde las 01:30). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	void SetMissionClock(float Seconds) { MissionTime = Seconds; }
+	FString CharlasPrompt() const;
+	bool CharlasInteract();
+	void CharlasTick(float DeltaSeconds);
+	void CharlasSetup();
+	bool bCharlasReady = false;
+
+	/** 1) Termo de cafe del centinela de la torre NE: con el dato y somnifero, al pie de la escalera se le echa; se duerme a ThermoDelay s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	FVector ThermoLoc = FVector(8700.0f, -1250.0f, 0.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float ThermoDelay = 150.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float ThermoSleep = 240.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	bool bThermoDrugged = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float ThermoT = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	int32 ThermoSleeps = 0;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Charlas")
+	class ATarsisGuard* ThermoSentry() const;
+
+	/** 2) Antena cortada: Alarcon deja la jefatura AlarconAwaySeconds para ir a revisarla (la puerta queda abierta). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float AlarconAwaySeconds = 180.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float AlarconT = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	int32 AlarconOuts = 0;
+	bool bAlarconOpened = false;
+	bool bAlarconUsed = false;
+
+	/** 3) Pase azul + sello de Sanz: con uniforme y pase sellado, el control de salida te deja pasar. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	FVector SelloLoc = FVector(8300.0f, 5050.0f, 0.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	FVector ControlLoc = FVector(8300.0f, 5300.0f, 0.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float ControlRadius = 1100.0f;
+	/** Con el pase sellado y el uniforme, en el control no te miran mas que a esta distancia (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float PassFarLimit = 90.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	int32 PassShown = 0;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Charlas")
+	bool PassActive() const;
+
+	/** 4) Moya reza en la capilla de 02:00 a 02:10 (segundos de mision desde las 01:30). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	FVector ChapelPew = FVector(6570.0f, -1130.0f, 0.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float ChapelFrom = 1800.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float ChapelTo = 2400.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	bool bMoyaPraying = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	int32 MoyaPrayers = 0;
+
+	/** 5) El foco de la torre SO falla: se apaga SpotFailSeconds cada SpotFailEvery. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	bool bSpotFailRule = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float SpotFailEvery = 38.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float SpotFailSeconds = 4.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	FString SpotFailTower = TEXT("torre 4");
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	bool bSpotOff = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	int32 SpotFails = 0;
+	float SpotFailT = 0.0f;
+	void SpotFailSet(bool bOff);
+
+	/** 6) Vidal grita en el calabozo (golpeas la puerta): la sala de guardia se vacia VidalEmptySeconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float VidalEmptySeconds = 40.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float GuardRoomRadius = 1400.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	float VidalT = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	int32 VidalShouts = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	int32 VidalPulled = 0;
+	float VidalCoolT = 0.0f;
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Charlas")
+	void VidalShout();
+
+	/** 7) A las 02:00 sacan los cubos de la cocina y la trampilla del hangar queda abierta HatchSeconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float BucketsFrom = 1800.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	float HatchSeconds = 300.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	FVector HatchLoc = FVector(4480.0f, 6880.0f, 0.0f);
+	/** Donde sales al bajar por la trampilla abierta (sin medir: dentro del hangar, junto al tablon). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Charlas")
+	FVector HatchExit = FVector(4100.0f, 6560.0f, 0.0f);
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	int32 HatchUses = 0;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Charlas")
+	bool HatchOpen() const;
+
+	// ---- moral por guardia (0-100). Enfoque del mod de moral de 0 A.D. (azayrahmad/0AD-Morale-System, MIT): cada
+	// golpe le quita moral a todos y mas a los que estan cerca, y se recupera despacio con calma
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	bool bMoraleRule = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float MoraleLow = 40.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float MoraleBreak = 20.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float MoraleRecoverPerSecond = 0.12f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float MoraleNearDist = 2500.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float MoraleDownAll = 4.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float MoraleDownNear = 12.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float MoraleBody = 15.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float MoraleAlarm = 10.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float MoraleShot = 6.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float MoraleBlackout = 12.0f;
+	/** Encañonar: a menos de esto (cm), apuntando de cerca y con el punto de mira encima, los que pueden se rinden. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float HoldUpDist = 650.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float HoldUpSeconds = 45.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Moral")
+	int32 HoldUps = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Moral")
+	int32 MoraleShocks = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Moral")
+	int32 MoralePairs = 0;
+	/** Quita moral: All a todos, y Near mas a los que esten a menos de NearDist de Where (0: MoraleNearDist). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Moral")
+	void MoraleShock(FVector Where, float All, float Near, float NearDist = 0.0f);
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Moral")
+	bool CanHoldUp(const class ATarsisGuard* G) const;
+	/** Pruebas: encañona a G como si le apuntaras (devuelve si se rinde). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Moral")
+	bool TryHoldUp(class ATarsisGuard* G);
+	void MoraleTick(float DeltaSeconds);
+	void HoldUpTick(float DeltaSeconds);
+	float MoraleT = 0.0f;
+	int32 MoraleLastBase = 0;
+	TSet<FString> MoraleDown;
+	bool bMoraleInit = false;
+
 	// ---- tanda 47: cuerpo de Cuttlas y tercera persona (TarsisTercera.cpp). La G alterna
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Tercera")
 	bool bThirdRule = true;

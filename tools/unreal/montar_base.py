@@ -488,7 +488,10 @@ if moviles.get('camionmovil') and ext.get('camino'):
 # plano) y la 25f (-0,5: creíble, pero lo que no alumbra una farola se quedaba otra vez sin leer). Medio paso sube toda la
 # imagen un 41 % sin tocar el reparto de luz: la noche sigue con contraste y con dirección. La luz ambiente sube un
 # poco (2,0 a 2,2) para que las sombras cercanas tengan algo dentro. Farolas, halos y luna, igual. Solo es imagen
-EXPO = {'ev': 0.0, 'luna': 0.8, 'cielo': 2.2}
+# Tanda «Charlas y moral + arte» (PC nuevo, Lumen por hardware): la luz ambiente baja de 2,2 a 0,8 (era el relleno que
+# aclaraba toda la noche) y la luna sube de 0,8 a 1,1 y algo más fría: la luz tiene dirección y las sombras se leen.
+# Para volver: {'ev': 0.0, 'luna': 0.8, 'cielo': 2.2}
+EXPO = {'ev': 0.0, 'luna': 1.1, 'cielo': 0.8}
 # tanda 25: las luces fuertes de fuera se pintan diez veces más flojas de lo que cuentan para el sigilo (etiqueta
 # «luz_fuerte»; ATarsisGuard::LightAt multiplica por 10). Con 3000 lm bajo cada farola el suelo salía blanco quemado y a
 # cinco metros negro: 140 veces más luz que la de la luna, cuando una imagen aguanta unas 20. Ahora el suelo devuelve

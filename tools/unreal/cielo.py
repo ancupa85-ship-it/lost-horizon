@@ -68,7 +68,9 @@ DIRECTOR = {'strong_spot_scattering': 1.0}
 # Ajuste 25b: el primer halo era una bola opaca de metro y medio colgada de cada farola (y otra tapándole la cabeza al
 # centinela de la torre). Ahora en seco es un destello corto pegado a la lámpara (M_Halo, Caida 12: se apaga a un
 # palmo) y solo con el aire húmedo se abre en un velo ancho y flojo (Niebla)
-LUMINARIAS = {'farola': (170.0, 0.6, 250.0), 'foco_torreta': (40.0, 1.0, 0.0), 'aplique': (70.0, 0.5, 0.0),
+# Tanda «Charlas y moral + arte»: sin resplandor de relleno en las farolas (Andres: noche oscura con contraste y luz con
+# dirección; con Lumen por hardware el rebote de la farola ya lo pone el motor). Para volver: 250.0 en la farola
+LUMINARIAS = {'farola': (170.0, 0.6, 0.0), 'foco_torreta': (40.0, 1.0, 0.0), 'aplique': (70.0, 0.5, 0.0),
               'Luz_PuertaNorte': (70.0, 0.5, 0.0)}
 RELLENO_RADIO = 2400.0
 

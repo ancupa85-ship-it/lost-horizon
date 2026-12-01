@@ -176,6 +176,42 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Estado")
 	bool bAlly = false;
 
+	// ---- tanda «Charlas y moral» (TarsisMoral.cpp)
+	/** Moral 0-100. Empieza en MoraleBase (mision1.json, ajustes por guardia: morale_base). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float Morale = 70.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float MoraleBase = 70.0f;
+	/** Encañonado: 0 nunca se rinde; 1 solo con la moral rota; 2 con el dato de su charla siempre (Lobato). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	int32 SurrenderRule = 0;
+	/** El dato que, sabido, hace que se rinda siempre (SurrenderRule 2). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	FName SurrenderFact;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Moral")
+	bool bSurrendered = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Moral")
+	bool bPaired = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Moral")
+	int32 Freezes = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Moral")
+	int32 NoisesDelayed = 0;
+	/** Con la moral baja tarda esto (s) en ir a mirar un ruido, y al verte de cerca se queda helado FreezeSeconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float LowMoraleNoiseDelay = 3.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Moral")
+	float FreezeSeconds = 2.5f;
+	bool bFrozeThisAlert = false;
+	bool bNoiseDeferring = false;
+	float PendingNoiseT = 0.0f;
+	FVector PendingNoise = FVector::ZeroVector;
+	TArray<FVector> SavedPatrol;
+	/** Cambia la ronda (y empieza por el primer punto). */
+	void SetPatrolRoute(const TArray<FVector>& Points);
+	float SurrenderT = 0.0f;
+	/** Umbral de moral baja del director (-1: regla apagada). */
+	static float GMoraleLow;
+
 	/** Tanda 37: a que distancia te tiene a tiro y en que radio busca donde cubrirse (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Armado")
 	float ArmedRange = 1800.0f;

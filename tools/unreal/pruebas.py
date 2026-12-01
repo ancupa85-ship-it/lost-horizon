@@ -170,7 +170,7 @@ def prueba_datos():
     """La misión en datos: todo texto del C++ está en mision1.json, y el director tiene lo que dice el .json."""
     d = director()
     src = ''
-    for f in ('TarsisDirector.cpp', 'TarsisGuard.cpp', 'TarsisHUD.cpp', 'TarsisCodec.cpp', 'TarsisTorch.cpp', 'TarsisEmisora.cpp', 'TarsisCalabozo.cpp', 'TarsisCombat.cpp', 'TarsisEquipo.cpp', 'TarsisCaja.cpp', 'TarsisCharlas.cpp', 'TarsisBengala.cpp', 'TarsisTactica.cpp'):
+    for f in ('TarsisDirector.cpp', 'TarsisGuard.cpp', 'TarsisHUD.cpp', 'TarsisCodec.cpp', 'TarsisTorch.cpp', 'TarsisEmisora.cpp', 'TarsisCalabozo.cpp', 'TarsisCombat.cpp', 'TarsisEquipo.cpp', 'TarsisCaja.cpp', 'TarsisCharlas.cpp', 'TarsisBengala.cpp', 'TarsisTactica.cpp', 'TarsisMoral.cpp'):
         src += open(os.path.join(ROOT, 'unreal', 'Source', 'Tarsis', f), encoding='utf-8').read()
     claves = set(re.findall(r'(?:Tx|Teach)\(TEXT\("([a-z0-9_]+)"\)', src))
     claves |= {'voz_' + k for k in re.findall(r'Key == TEXT\("([a-z]+)"\)\) T = TEXT', src)}
@@ -1478,23 +1478,16 @@ def prueba_cielo():
     halos = actores('halo')
     check('cada luminaria de fuera tiene su halo, encendido', hc.x == len(halos) and hc.x >= len(far) + len(tor) and hc.y == hc.x, '%d halos, %d encendidos, %d en el nivel' % (hc.x, hc.y, len(halos)))
     rell = [a for a in focos if a.actor_has_tag('decorado')]
-    sombra = [a.get_actor_label() for a in rell if a.get_component_by_class(unreal.LocalLightComponent).get_editor_property('cast_shadows')]
-    check('cada farola tiene su relleno (sin sombras: casi no cuesta)', len(rell) >= len(far) and not sombra, '%d de relleno, %d farolas, con sombra %s' % (len(rell), len(far), sombra))
-    # el relleno no alumbra para el sigilo: a 12 m de la farola del camino, fuera de su cono, da lo mismo con él que sin él
-    p = V(f[0] * 100 + 1200, 5700, 100)
-    cerca = [a for a in rell if dist2d(a.get_actor_location(), V(f[0] * 100, f[1] * 100, 0)) < 300]
-    # ajuste 25d: los focos de torre se apagan mientras se mide. Ese punto queda a 19 m de la torre 14 y, según adónde
-    # mire su centinela al arrancar, el foco le cae encima (0,92 en vez de 0,12) y la prueba fallaba sin que el relleno
-    # tuviera nada que ver
+    # tanda «Charlas y moral + arte» (Andres: noche oscura, luz con dirección, nada de relleno que aclare): las farolas ya
+    # no llevan su resplandor de relleno; la luz del charco y la sombra la dan la farola y la luna
+    de_farola = [a.get_actor_label() for a in rell if a.get_actor_label().startswith('Brillo_farola') or a.get_actor_label() == 'Brillo_farol_control']
+    check('las farolas no llevan luz de relleno (noche con contraste)', not de_farola, de_farola)
     for a in tor:
         a.get_component_by_class(unreal.LocalLightComponent).set_visibility(False)
-    con = luz_en(p)
-    for a in cerca:
-        a.get_component_by_class(unreal.LocalLightComponent).set_visibility(False)
-    sin = luz_en(p)
-    for a in cerca + tor:
+    con = luz_en(V(f[0] * 100 + 1200, 5700, 100))
+    for a in tor:
         a.get_component_by_class(unreal.LocalLightComponent).set_visibility(True)
-    check('el relleno no cuenta para el sigilo (misma luz con él que sin él)', len(cerca) == 1 and abs(con - sin) < 0.001 and con < 0.5, '%.3f y %.3f, %d cerca' % (con, sin, len(cerca)))
+    check('a 12 m de la farola del camino, fuera de su cono, penumbra para el sigilo', con < 0.5, '%.3f' % con)
     # romper el farol de la garita apaga su halo (lo hace el dardo en prueba_farol; aquí, que el recuento baja al apagarla)
     if far:
         comp = far[0].get_component_by_class(unreal.LocalLightComponent)
@@ -4576,10 +4569,17 @@ def prueba_relevo():
     check('sale el relevo del barracon (copia del centinela)', d.relief_phase(0) == 1 and r is not None and r.has_rifle(), '%s %s' % (d.relief_phase(0), r))
     yield ('hasta', lambda: director().relief_phase(0) >= 2, 240.0)
     check('llega y el centinela baja: el puesto queda vacio', d.relief_phase(0) == 2 and d.relief_post_empty(0), '%s %s' % (d.relief_phase(0), d.relief_post_empty(0)))
-    # de cerca: la charla y el santo y sena
+    # de cerca: la charla y el santo y sena. El centinela que baja era de torre y conserva la vista entera (arriba solo
+    # se les baja a los de suelo): sin esto te ve a 1,2 m del relevo, va a por ti y pasa rozando al otro (68-80 cm en el
+    # PC nuevo; con el jugador lejos queda a 118-123 cm). Solo en la prueba: el juego no cambia
+    sx = d.relief_sentry(0)
+    if sx:
+        sx.set_editor_property('view_distance', 1.0)
     if r:
+        # a 2,5 m (antes 1,2): se les oye igual (TalkHearDist 4,5 m) y el jugador no les empuja al cruzarse; con 1,2 m
+        # el apartarse de uno al otro dejaba la charla a 89 cm en el PC nuevo
         l = r.get_actor_location()
-        tp(l.x + 120, l.y)
+        tp(l.x + 250, l.y)
     # tanda E2: mientras charlan, cada uno en su sitio (no uno dentro del otro)
     dmin = 1e9
     for _ in range(300):
@@ -4587,9 +4587,13 @@ def prueba_relevo():
             break
         sx, rx = d.relief_sentry(0), d.relief_guard(0)
         if sx and rx:
-            dmin = min(dmin, dist2d(sx.get_actor_location(), rx.get_actor_location()))
+            dd = dist2d(sx.get_actor_location(), rx.get_actor_location())
+            if dd < dmin:
+                dmin = dd
+                donde = 'fase %d, S %s (%d cm/s), R %s (%d cm/s)' % (director().relief_phase(0), [round(c) for c in (sx.get_actor_location().x, sx.get_actor_location().y)],
+                                                                   sx.get_velocity().length(), [round(c) for c in (rx.get_actor_location().x, rx.get_actor_location().y)], rx.get_velocity().length())
         yield 0.1
-    check('tanda E2: el relevo y el centinela charlan a su distancia (90 cm o más)', 90 <= dmin < 400, '%.0f cm' % dmin)
+    check('tanda E2: el relevo y el centinela charlan a su distancia (90 cm o más)', 90 <= dmin < 400, '%.0f cm; %s' % (dmin, locals().get('donde', '')))
     check('se oye la charla y el santo y sena se apunta en el mapa mental', P('relief_lines_heard') >= 2 and d.fact_known('relevo_santo'), '%d frases' % P('relief_lines_heard'))
     yield ('hasta', lambda: director().relief_phase(0) in (0, 4), 60.0)
     s1 = d.relief_sentry(0)
@@ -5540,10 +5544,128 @@ def prueba_contacto():
     d.set_editor_property('armed_rule', False)
     aparte(); yield 0.5
 
+def prueba_charlas2():
+    """Tanda «Charlas y moral». Ocho charlas nuevas con un dato que abre algo de verdad, y los datos oídos (gris) y
+    confirmados (blanco). Cada mecánica se prueba por su camino: el termo, Alarcón y la antena, el pase sellado, Moya en la
+    capilla, el foco SO, el grito de Vidal y la trampilla."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    nuevas = {'termo_ne', 'antena_alarcon', 'pase_sello', 'moya_capilla', 'foco_so', 'vidal_grito', 'cubos_trampilla', 'lobato_disparo'}
+    ids = {q['id'] for q in MISION['datos']}
+    check('los ocho datos nuevos están en mision1.json', nuevas <= ids, sorted(nuevas - ids))
+    check('y cada uno sale en una charla', nuevas <= {f[2] for c in MISION['charlas'] for f in c['frases'] if len(f) > 2})
+    # oído / confirmado
+    d.learn_fact('foco_so'); yield 0.1
+    check('una charla deja el dato oído, sin confirmar', d.fact_known('foco_so') and not d.fact_confirmed('foco_so'))
+    c0 = d.facts_confirmed_count()
+    check('confirmarlo lo pasa a blanco (bandera conf_)', d.confirm_fact('foco_so') and d.has_flag('conf_foco_so') and d.facts_confirmed_count() == c0 + 1)
+    # 1) el termo de la torre NE
+    d.learn_fact('termo_ne'); d.set_editor_property('sleep_doses', 1)
+    loc = P('thermo_loc'); tp(loc.x + 60, loc.y); yield 0.3
+    check('al pie de la torre NE, con el dato y somnífero: echarlo al termo', 'TERMO' in str(d.interact_prompt()), d.interact_prompt())
+    d.interact(); yield 0.2
+    check('echado: gasta la dosis y queda confirmado', P('thermo_drugged') and P('sleep_doses') == 0 and d.fact_confirmed('termo_ne'))
+    aparte()
+    d.set_editor_property('thermo_t', 0.5); yield 1.5
+    s = d.thermo_sentry()
+    check('a los pocos minutos el centinela de la torre NE se duerme', s is not None and estado(s) == 'DOWN' and P('thermo_sleeps') == 1, estado(s) if s else None)
+    # 2) la antena: Alarcón sale y deja la jefatura abierta
+    d.learn_fact('antena_alarcon'); abierta0 = d.has_flag('jefatura_abierta')
+    d.set_flag('antena_cortada'); yield 1.0
+    check('cortada la antena, Alarcón sale a mirarla', P('alarcon_outs') == 1 and P('alarcon_t') > 100 and d.fact_confirmed('antena_alarcon'))
+    check('y la puerta de la jefatura queda abierta', d.has_flag('jefatura_abierta'))
+    d.set_editor_property('alarcon_t', 0.5); yield 1.5
+    check('al volver, si no estás dentro, la cierra otra vez', d.has_flag('jefatura_abierta') == abierta0, d.has_flag('jefatura_abierta'))
+    # 3) el pase azul y el sello de Sanz
+    pt = next(q for q in MISION['puntos'] if q['id'] == 'pase_azul')
+    tp(pt['pos'][0], pt['pos'][1]); yield 0.3
+    d.interact(); yield 0.2
+    check('el pase azul se coge en la sala de guardia', d.has_flag('pase_azul'), d.interact_prompt())
+    sl = P('sello_loc'); tp(sl.x, sl.y); yield 0.3
+    check('sin el dato, el sello no te dice nada', 'SELLAR' not in str(d.interact_prompt()), d.interact_prompt())
+    d.learn_fact('pase_sello'); yield 0.1
+    check('con el dato: sellar el pase', 'SELLAR' in str(d.interact_prompt()), d.interact_prompt())
+    d.interact(); yield 0.2
+    check('pase sellado', d.has_flag('pase_sellado'))
+    d.set_flag('uniforme'); cl = P('control_loc'); tp(cl.x - 500, cl.y + 200); yield 1.0
+    check('con uniforme y pase sellado, en el control te dejan pasar (y se confirma)', d.pass_active() and P('pass_shown') == 1 and d.fact_confirmed('pase_sello'), d.pass_active())
+    aparte()
+    # 4) Moya en la capilla de 02:00 a 02:10
+    m = guardia('Moya'); m.hold(0.0)
+    d.set_mission_clock(P('chapel_from') + 1.0); yield 1.0
+    check('a las 02:00 Moya deja la ronda y va a la capilla', P('moya_praying') and m.is_on_errand(), estado(m))
+    d.set_mission_clock(P('chapel_to') + 1.0); yield 1.0
+    check('a las 02:10 vuelve a su ronda', not P('moya_praying'))
+    # 5) el foco SO
+    d.set_editor_property('spot_fail_every', 1.0); d.set_editor_property('spot_fail_seconds', 3.0)
+    yield ('hasta', lambda: not director().get_editor_property('spot_off'), 5.0)
+    yield ('hasta', lambda: director().get_editor_property('spot_off'), 3.0)
+    check('el foco de la torre SO se apaga solo', P('spot_off') and P('spot_fails') >= 1, '%s %s' % (P('spot_off'), P('spot_fails')))
+    yield ('hasta', lambda: not director().get_editor_property('spot_off'), 5.0)
+    check('y vuelve a los pocos segundos', not P('spot_off'))
+    d.set_editor_property('spot_fail_every', 38.0); d.set_editor_property('spot_fail_seconds', 4.0)
+    # 6) el grito de Vidal
+    d.learn_fact('vidal_grito'); cd = P('cell_door'); tp(cd.x, cd.y - 120); yield 0.3
+    check('con el dato, en la puerta del calabozo: golpearla', 'GOLPEAR' in str(d.interact_prompt()), d.interact_prompt())
+    d.interact(); yield 0.5
+    check('Vidal grita y la sala de guardia se vacía', P('vidal_shouts') == 1 and P('vidal_pulled') >= 1, P('vidal_pulled'))
+    aparte()
+    # 7) la trampilla a las 02:00
+    d.set_mission_clock(P('buckets_from') + 1.0); hl = P('hatch_loc'); tp(hl.x, hl.y - 100); yield 0.3
+    check('a las 02:00 la trampilla del hangar está abierta', d.hatch_open() and 'TRAMPILLA' in str(d.interact_prompt()), d.interact_prompt())
+    d.interact(); yield 0.3
+    he = P('hatch_exit')
+    check('bajas por ella y sales junto a la cocina', P('hatch_uses') == 1 and dist2d(jugador().get_actor_location(), he) < 150, dist2d(jugador().get_actor_location(), he))
+    d.set_mission_clock(100.0)
+    aparte()
+
+def prueba_moral():
+    """Tanda «Charlas y moral». Moral por guardia: empieza en la suya, baja con los golpes (más cerca, más), vuelve
+    despacio con calma; por debajo de 40 van en pareja y tardan en ir a mirar los ruidos; por debajo de 20 los que
+    pueden se rinden si les apuntas. Lobato, con el dato de su charla, siempre."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    yield 1.0
+    lo, ib, ca, ve = guardia('Lobato'), guardia('Ibarra'), guardia('Carmona'), guardia('Vega')
+    check('cada uno empieza con su moral (Lobato 55, Ibarra 85, Vega 70)', (round(lo.get_editor_property('morale')), round(ib.get_editor_property('morale')), round(ve.get_editor_property('morale'))) == (55, 85, 70),
+          (lo.get_editor_property('morale'), ib.get_editor_property('morale'), ve.get_editor_property('morale')))
+    m0, mi0 = ca.get_editor_property('morale'), ib.get_editor_property('morale')
+    d.morale_shock(ca.get_actor_location(), 0.0, 30.0, 800.0); yield 0.1
+    check('un susto cerca le baja la moral al de al lado y no a los lejanos', ca.get_editor_property('morale') <= m0 - 29 and ib.get_editor_property('morale') == mi0,
+          (ca.get_editor_property('morale'), ib.get_editor_property('morale')))
+    a = ca.get_editor_property('morale'); yield 3.0
+    check('con la base tranquila se recupera despacio', a < ca.get_editor_property('morale') < a + 2.0, (a, ca.get_editor_property('morale')))
+    # moral baja: en pareja y tarde a los ruidos
+    for g in guardias():
+        g.hold(0.0)
+    ve.set_editor_property('morale', 30.0); yield 1.2
+    check('por debajo de 40 se pega a un compañero (pareja)', ve.get_editor_property('paired') and P('morale_pairs') >= 1)
+    n0 = ve.get_editor_property('noises_delayed')
+    l = ve.get_actor_location(); ve.hear_noise(V(l.x + 600, l.y, l.z)); yield 0.5
+    check('oye un ruido y tarda en decidirse', estado(ve) == 'PATROL' and ve.get_editor_property('noises_delayed') == n0 + 1, estado(ve))
+    yield 4.0
+    check('al rato va a mirar', estado(ve) in ('SUSPICIOUS', 'SEARCH'), estado(ve))
+    ve.set_editor_property('morale', 80.0); yield 1.0
+    check('con la moral de vuelta, deja la pareja', not ve.get_editor_property('paired'))
+    # rendirse
+    ib.set_editor_property('morale', 5.0); ca.set_editor_property('morale', 15.0); yield 0.1
+    check('Ibarra no se rinde nunca; Carmona, con la moral rota, sí', not d.can_hold_up(ib) and d.can_hold_up(ca))
+    lo.set_editor_property('morale', 70.0)
+    check('Lobato sin el dato y con moral no se rinde', not d.can_hold_up(lo))
+    d.learn_fact('lobato_disparo'); yield 0.1
+    check('con el dato de su charla, Lobato siempre', d.can_hold_up(lo))
+    h0 = P('hold_ups')
+    check('encañonado, levanta las manos (y el dato queda confirmado)', d.try_hold_up(lo) and lo.get_editor_property('surrendered') and P('hold_ups') == h0 + 1 and d.fact_confirmed('lobato_disparo'))
+    # un compañero que cae
+    ib.set_editor_property('morale', 80.0); m1 = ca.get_editor_property('morale')
+    mo = guardia('Moya'); mo.knock_out(); yield 1.0
+    check('un compañero que cae baja la moral de todos', ca.get_editor_property('morale') < m1 and P('morale_shocks') >= 2, (m1, ca.get_editor_property('morale')))
+    aparte()
+
 FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_guardias], [prueba_menu, prueba_musica, prueba_controles, prueba_opciones],
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas],
-            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto]]
+            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral]]
 PRUEBAS = []
 
 
@@ -5586,6 +5708,10 @@ def _limpieza(siguiente):
     # el camión (tanda 21) solo en sus pruebas: en las demás cruzaría la base a mitad de una medida de luz o de una captura
     if d:
         d.set_editor_property('truck', siguiente in (prueba_camion, prueba_viaje))
+        # tanda «Charlas y moral»: la moral y lo que abren las charlas nuevas, solo en sus pruebas (las demás derriban,
+        # disparan y cortan la antena para medir otra cosa: con la moral rota los guardias irían en pareja y se quedarían helados)
+        d.set_editor_property('morale_rule', siguiente in (prueba_moral,))
+        d.set_editor_property('charlas_rule', siguiente in (prueba_charlas2,))
         # tu sombra (tanda 26) solo en su prueba: las demás plantan al jugador bajo farolas para medir otra cosa
         d.set_editor_property('shadow_tells', siguiente is prueba_sombra)
         # tanda 28: contestar por radio y pedir apoyo, solo en sus pruebas (las demás derriban guardias y rompen farolas para medir otra cosa)

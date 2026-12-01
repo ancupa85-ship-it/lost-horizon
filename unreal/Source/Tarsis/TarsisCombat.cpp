@@ -79,6 +79,14 @@ bool ATarsisGuard::ArmedTick(float DeltaSeconds, APawn* Player, float V)
 	ATarsisDirector* D = CombatDirector(this);
 	if (!D || !D->bArmedRule || D->bCapturing) return false;
 	if (bDisarmed) return DisarmedTick(DeltaSeconds, Player, V);   // tanda K: sin fusil no apunta ni dispara
+	// tanda «Charlas y moral»: con la moral baja, al verte de cerca se queda helado un momento en vez de dar el alto
+	if (V > 0.0f && !bFrozeThisAlert && GMoraleLow > 0.0f && Morale < GMoraleLow && FVector::Dist2D(GetActorLocation(), Player->GetActorLocation()) < 700.0f)
+	{
+		bFrozeThisAlert = true;
+		++Freezes;
+		Stun(FreezeSeconds);
+		return true;
+	}
 	if (ShotT > 0.0f) ShotT -= DeltaSeconds;
 	if (CoverT > 0.0f) CoverT -= DeltaSeconds;
 	AAIController* AI = Cast<AAIController>(GetController());
@@ -366,6 +374,7 @@ void ATarsisDirector::ShotFired(ATarsisGuard* G, bool bHit, const FVector& MissA
 		if (*It == G || It->bTowerSentry || It->bAlly || It->HoldT > 0.0f || It->State == ETarsisGuardState::Down || It->State == ETarsisGuardState::Alert) continue;
 		if (FVector::Dist(It->GetActorLocation(), Muzzle) < ShotHeard) It->HearNoise(Muzzle);
 	}
+	MoraleShock(Muzzle, 0.0f, MoraleShot, ShotHeard * 0.6f);   // tanda «Charlas y moral»: los tiros cerca asustan
 	if (!bHit || !Pl) return;
 	++Hits;
 	++Wounds;

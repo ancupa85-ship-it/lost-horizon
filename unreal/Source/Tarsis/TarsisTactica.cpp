@@ -53,8 +53,11 @@ void ATarsisDirector::Interrogate()
 	{
 		SaySubtitle(G->GuardName.ToUpper(), Tx(TEXT("int_habla"), TEXT("No dispare. Le digo lo que se.")), 3.0f);
 		LearnFact(Got);
+		ConfirmFact(Got);   // tanda «Charlas y moral»: sacado interrogando, queda confirmado
 		++InterrogationFacts;
 	}
+	// y lo que ya habias oido de el, tambien
+	for (const FTarsisFact& F : Facts) { if (F.Card.Equals(G->GuardName, ESearchCase::IgnoreCase) && FactKnown(F.Id)) ConfirmFact(F.Id); }
 }
 
 // ---------------------------------------------------------------- asomarse

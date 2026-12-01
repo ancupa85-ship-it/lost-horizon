@@ -686,7 +686,7 @@ void ATarsisHUD::DrawMindMap(ATarsisDirector* D)
 	auto Cx = [&](int32 i) { return Mx + (i % Cols) * (Cw + Gap); };
 	auto Cy = [&](int32 i) { return Top + (i / Cols) * (Ch + Gap); };
 	Text(FString::Printf(TEXT("MAPA MENTAL   %d de %d datos"), D->FactsKnown(), D->Facts.Num()), Mx, 30.0f * S, FLinearColor(0.6f, 0.9f, 0.7f), 1.2f * S);
-	Text(TEXT("Lo que oyes de cerca se apunta aqui.   M cierra"), Mx, 60.0f * S, FLinearColor(0.7f, 0.7f, 0.65f), 0.8f * S);
+	Text(D->Tx(TEXT("mapa_leyenda"), TEXT("Lo que oyes se apunta en gris; lo que compruebas, en blanco.   M cierra")), Mx, 60.0f * S, FLinearColor(0.7f, 0.7f, 0.65f), 0.8f * S);
 	// las lineas, por debajo de las fichas
 	for (const FTarsisFact& F : D->Facts)
 	{
@@ -709,7 +709,16 @@ void ATarsisHUD::DrawMindMap(ATarsisDirector* D)
 			if (F.Card != Cards[i] || !D->FactKnown(F.Id)) continue;
 			if (Ly > Cy(i) + Ch - 24.0f * S) break;
 			const bool bNew = F.Id == D->LastFact;
+			// tanda «Charlas y moral»: oido (gris, solo lo has oido) o confirmado (blanco, con su marca: lo has visto,
+			// leido o sacado interrogando)
+			const bool bConf = D->FactConfirmed(F.Id);
 			Text(F.Kind.ToString().ToUpper(), Cx(i) + 12.0f * S, Ly, FLinearColor(0.85f, 0.7f, 0.3f), 0.62f * S);
+			{
+				float Kw = 0.0f, Kh = 0.0f;
+				GetTextSize(F.Kind.ToString().ToUpper(), Kw, Kh, GEngine ? GEngine->GetMediumFont() : nullptr, 0.62f * S);
+				Text(bConf ? D->Tx(TEXT("mapa_confirmado"), TEXT("[OK] CONFIRMADO")) : D->Tx(TEXT("mapa_oido"), TEXT("~ oido, sin comprobar")),
+					Cx(i) + 22.0f * S + Kw, Ly, bConf ? FLinearColor(0.55f, 1.0f, 0.6f) : FLinearColor(0.5f, 0.5f, 0.5f), 0.62f * S);
+			}
 			Ly += 17.0f * S;
 			// el texto, partido en renglones que quepan en la ficha
 			TArray<FString> Words;
@@ -722,7 +731,7 @@ void ATarsisHUD::DrawMindMap(ATarsisDirector* D)
 				{
 					// tanda J: lo que no cabe en la ficha no se sale de ella
 					if (Ly > Cy(i) + Ch - 24.0f * S) { if (!Row.IsEmpty()) Text(TEXT("..."), Cx(i) + 12.0f * S, Ly, FLinearColor(0.6f, 0.6f, 0.55f), 0.74f * S); Row.Reset(); break; }
-					if (!Row.IsEmpty()) { Text(Row, Cx(i) + 12.0f * S, Ly, bNew ? FLinearColor(0.8f, 1.0f, 0.85f) : FLinearColor(0.85f, 0.85f, 0.8f), 0.74f * S); Ly += 19.0f * S; }
+					if (!Row.IsEmpty()) { Text(Row, Cx(i) + 12.0f * S, Ly, !bConf ? FLinearColor(0.52f, 0.52f, 0.5f) : (bNew ? FLinearColor(0.8f, 1.0f, 0.85f) : FLinearColor(1.0f, 1.0f, 0.97f)), 0.74f * S); Ly += 19.0f * S; }
 					Row.Reset();
 				}
 				if (w < Words.Num()) Row += (Row.IsEmpty() ? TEXT("") : TEXT(" ")) + Words[w];

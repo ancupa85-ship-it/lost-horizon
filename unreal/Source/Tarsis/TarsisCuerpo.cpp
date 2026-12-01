@@ -357,6 +357,7 @@ void ATarsisDirector::FireRifle()
 		if (It->bTowerSentry || It->bAlly || It->State == ETarsisGuardState::Down || It->State == ETarsisGuardState::Alert) continue;
 		if (FVector::Dist(It->GetActorLocation(), Loc) < RifleHeard) It->HearNoise(Loc);
 	}
+	MoraleShock(Loc, 0.0f, MoraleShot, RifleHeard * 0.6f);   // tanda «Charlas y moral»
 	KickT = 0.18f;
 	RecoilT = 1.0f;
 	PC->SetControlRotation(PC->GetControlRotation() + FRotator(1.6f, FMath::FRandRange(-0.4f, 0.4f), 0.0f));   // el 7,62 patea

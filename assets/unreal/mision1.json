@@ -75,7 +75,8 @@
   },
   "guardias": {
    "*": {
-    "knock_out_time": 100.0
+    "knock_out_time": 100.0,
+    "morale_base": 70.0
    },
    "centinela de la torre 1": {
     "sweep_path": [
@@ -282,6 +283,27 @@
     ],
     "sweep_phase": 29.0,
     "sweep_ref_dist": 3000.0
+   },
+   "Lobato": {
+    "morale_base": 55.0,
+    "surrender_rule": 2,
+    "surrender_fact": "lobato_disparo"
+   },
+   "Carmona": {
+    "morale_base": 60.0,
+    "surrender_rule": 1
+   },
+   "Peris": {
+    "morale_base": 62.0,
+    "surrender_rule": 1
+   },
+   "Ibarra": {
+    "morale_base": 85.0,
+    "surrender_rule": 0
+   },
+   "Moya": {
+    "morale_base": 80.0,
+    "surrender_rule": 0
    }
   },
   "montaje": {
@@ -658,6 +680,21 @@
    "sonido": "recoger",
    "texto": "plano_cogido",
    "segundos": 6.0
+  },
+  {
+   "id": "pase_azul",
+   "nota": "pase azul en el tablon de la sala de guardia (sitio sin medir)",
+   "pos": [
+    5900,
+    1450,
+    0
+   ],
+   "radio": 150,
+   "aviso": "p_pase_azul",
+   "pone": "pase_azul",
+   "sonido": "recoger",
+   "texto": "pase_azul",
+   "segundos": 7.0
   }
  ],
  "textos": {
@@ -904,7 +941,7 @@
   "p_losa": "E   LOSA SUELTA",
   "p_reja_llave": "E   ABRIR LA REJA CON LA LLAVE",
   "p_vidal_ido": "VIDAL YA NO ESCUCHA",
-  "p_vidal": "E   HABLAR CON EL CABO VIDAL",
+  "p_vidal": "E   GOLPEAR LA PUERTA DEL CALABOZO (Vidal gritara)",
   "losa": "LOSA SUELTA\nBajo la losa, en un trapo, una llave de hierro y una medalla con un nombre rayado a navaja: VIDAL, J.\nLa llave encaja en la reja. La medalla, a Vidal, le dira mas que tu.",
   "vidal_ido": "CABO VIDAL\nReza de cara a la pared y no se vuelve.\nEn el rincon, a la derecha de la reja, una losa baila bajo el pie.",
   "vidal_q1": "Vidal no te mira. Mueve los labios: reza.",
@@ -1116,7 +1153,64 @@
   "obj_nombre_9": "FUSIL",
   "voz_desarmado": "Me ha quitado el arma! Central, intruso, me ha desarmado!",
   "voz_mifusil": "Ya lo tengo. Ahora vas a ver.",
-  "voz_fusil": "Un fusil tirado? De quien es esto?"
+  "voz_fusil": "Un fusil tirado? De quien es esto?",
+  "dt_termo_ne": "El centinela de la torre NE no suelta su termo de cafe: lo deja al pie de la escalera y baja a por el.",
+  "dt_antena_alarcon": "Si la antena se cae, Alarcon no se fia de nadie: sale el mismo a revisarla. Unos tres minutos fuera de la jefatura.",
+  "dt_pase_sello": "El pase azul no vale sin el sello del cabo Sanz. Sellado y de uniforme, en el control no te miran la cara.",
+  "dt_moya_capilla": "Moya deja su ronda de 02:00 a 02:10: se mete a rezar en la capilla.",
+  "dt_foco_so": "El foco de la torre SO falla: se apaga unos segundos cada poco. Hueco para cruzar.",
+  "dt_vidal_grito": "Cuando Vidal grita en el calabozo, los de la sala de guardia salen todos a ver. Unos cuarenta segundos.",
+  "dt_cubos_trampilla": "A las 02:00 sacan los cubos de la cocina por la trampilla del hangar, y se queda abierta un rato.",
+  "dt_lobato_disparo": "Lobato nunca ha disparado a nadie. Si le apuntas de cerca, se rinde.",
+  "ch_termo_1": "Has visto al de la torre NE? No suelta el termo ni para mear.",
+  "ch_termo_2": "Lo deja abajo, al pie de la escalera, y baja a por cafe cada media hora. Cualquier dia se lo quita uno.",
+  "ch_termo_3": "Quien va a quitarle el cafe a ese. Que se lo beba.",
+  "ch_antena_1": "Otra vez la radio con ruido. Como se caiga la antena, nos la cargamos.",
+  "ch_antena_2": "Si se cae, Alarcon sale el mismo a mirarla. No se fia de nadie. Tres minutos fuera de su mesa, y la puerta abierta.",
+  "ch_antena_3": "Pues que no se caiga, que luego el que se come el marron soy yo.",
+  "ch_pase_1": "Te han dado ya el pase azul de esta semana?",
+  "ch_pase_2": "Sin el sello de Sanz no vale ni para envolver bocadillos. El sello lo tiene en la garita del control.",
+  "ch_pase_3": "Y con el sello y el capote puesto, en el control ni te miran a la cara.",
+  "ch_capilla_1": "A las dos en punto se me pierde Moya. Siempre.",
+  "ch_capilla_2": "Se va a la capilla a rezar. De dos a dos y diez. Diez minutos sin nadie en el patio central.",
+  "ch_capilla_3": "Que rece por todos, que falta nos hace.",
+  "ch_foco_1": "El foco de la torre suroeste esta hecho una pena.",
+  "ch_foco_2": "Se apaga solo, unos segundos, cada poco. Electricidad lo sabe y no viene nadie a arreglarlo.",
+  "ch_foco_3": "Pues por ahi se nos cuela uno cualquier noche.",
+  "ch_vidal_1": "Que escandalo armo anoche Vidal en el calabozo.",
+  "ch_vidal_2": "Cada vez que Vidal pega cuatro gritos salimos todos de la sala de guardia a ver. Medio minuto largo sin nadie dentro.",
+  "ch_vidal_3": "Y que vamos a hacer, dejarlo gritar?",
+  "ch_cubos_1": "Esta noche te toca a ti sacar los cubos de la cocina.",
+  "ch_cubos_2": "A las dos, como siempre. Por la trampilla del hangar, y la dejo abierta hasta que vuelvo.",
+  "ch_cubos_3": "Como te pille el sargento con la trampilla abierta...",
+  "ch_lobato_1": "Tu has disparado alguna vez a alguien, Lobato?",
+  "ch_lobato_2": "Nunca. Ni en las practicas le doy al blanco. Si un dia me apuntan, te juro que levanto las manos.",
+  "ch_lobato_3": "Pues no lo digas muy alto.",
+  "mapa_confirmado": "[OK] CONFIRMADO",
+  "mapa_oido": "~ oido, sin comprobar",
+  "mapa_leyenda": "Lo que oyes se apunta en gris; lo que compruebas, en blanco.   M cierra",
+  "mapa_confirmado_aviso": "COMPROBADO: {0}\n{1}\nEn el mapa (M) pasa a blanco.",
+  "p_termo": "E   ECHAR SOMNIFERO AL TERMO DEL CENTINELA",
+  "p_termo_hecho": "TERMO DEL CENTINELA: ya lleva el somnifero",
+  "p_termo_sin": "TERMO DEL CENTINELA (te falta somnifero: enfermeria)",
+  "termo_echado": "SOMNIFERO EN EL TERMO\nCuando baje a por cafe le hara efecto en unos minutos.",
+  "termo_duerme": "(En la torre NE, el centinela se queda dormido sobre el foco.)",
+  "alarcon_sale": "Sin radio? Voy yo mismo a ver esa antena. Que nadie toque mi mesa.",
+  "alarcon_fuera": "ALARCON DEJA LA JEFATURA\nVa a revisar la antena: tienes unos tres minutos. La puerta ha quedado abierta.",
+  "alarcon_vuelve": "Nada. Ni un cable en su sitio en esta base.",
+  "p_sello": "E   SELLAR EL PASE AZUL CON EL SELLO DE SANZ",
+  "p_sello_no": "UN SELLO DE CAUCHO DEL CONTROL",
+  "sello_no": "SELLO DE CAUCHO\nNo sabes para que sirve aqui.",
+  "pase_sellado": "PASE AZUL SELLADO\nCon el uniforme puesto, en el control de salida te dejan pasar sin mirarte la cara.",
+  "sanz_pase": "Pase azul, con mi sello. Adelante.",
+  "vidal_grita": "Quien anda ahi? A mi la guardia! En el calabozo!",
+  "p_trampilla_abierta": "E   BAJAR POR LA TRAMPILLA (la han dejado abierta)",
+  "trampilla_bajas": "POR LA TRAMPILLA\nEl pasillo de los cubos te deja junto a la cocina.",
+  "rinde": "Vale, vale. No dispare. Me rindo.",
+  "rinde_lobato": "No dispare! Yo nunca he disparado a nadie... Tome, tome el fusil.",
+  "ensena_rinde": "SE RINDE\n{0} levanta las manos y no da la voz. Derribalo (E) o interrogalo ({1}) antes de que se rehaga.",
+  "p_pase_azul": "E   COGER EL PASE AZUL",
+  "pase_azul": "PASE AZUL\n\"Valido para el control de salida. Necesita el sello del cabo Sanz.\""
  },
  "datos": [
   {
@@ -1252,6 +1346,55 @@
    "ficha": "Plano de la jefatura",
    "texto": "dt_plano_relevos",
    "clase": "objeto"
+  },
+  {
+   "id": "termo_ne",
+   "ficha": "Torre NE",
+   "texto": "dt_termo_ne",
+   "clase": "costumbre"
+  },
+  {
+   "id": "antena_alarcon",
+   "ficha": "Alarcon",
+   "texto": "dt_antena_alarcon",
+   "clase": "costumbre"
+  },
+  {
+   "id": "pase_sello",
+   "ficha": "Sanz",
+   "texto": "dt_pase_sello",
+   "clase": "objeto"
+  },
+  {
+   "id": "moya_capilla",
+   "ficha": "Moya",
+   "texto": "dt_moya_capilla",
+   "clase": "costumbre"
+  },
+  {
+   "id": "foco_so",
+   "ficha": "Torre SO",
+   "texto": "dt_foco_so",
+   "clase": "debilidad"
+  },
+  {
+   "id": "vidal_grito",
+   "ficha": "Vidal",
+   "texto": "dt_vidal_grito",
+   "clase": "costumbre",
+   "enlace": "Peris"
+  },
+  {
+   "id": "cubos_trampilla",
+   "ficha": "Cocina",
+   "texto": "dt_cubos_trampilla",
+   "clase": "costumbre"
+  },
+  {
+   "id": "lobato_disparo",
+   "ficha": "Lobato",
+   "texto": "dt_lobato_disparo",
+   "clase": "debilidad"
   }
  ],
  "charlas": [
@@ -1395,6 +1538,222 @@
      "Peris",
      "ch_medalla_5",
      "peris_repuesto"
+    ]
+   ]
+  },
+  {
+   "id": "termo",
+   "nota": "patio norte, entre la ronda de Ibarra y la puerta de Peris (sitio sin medir)",
+   "a": "Ibarra",
+   "b": "Peris",
+   "sitio": [
+    3700,
+    1300,
+    0
+   ],
+   "desde": 60,
+   "frases": [
+    [
+     "Peris",
+     "ch_termo_1"
+    ],
+    [
+     "Ibarra",
+     "ch_termo_2",
+     "termo_ne"
+    ],
+    [
+     "Peris",
+     "ch_termo_3"
+    ]
+   ]
+  },
+  {
+   "id": "antena",
+   "nota": "entre la ronda de Ibarra y la de Ramos, en el patio norte (medido: los dos llegan)",
+   "a": "Ramos",
+   "b": "Ibarra",
+   "sitio": [
+    2700,
+    2100,
+    0
+   ],
+   "desde": 120,
+   "frases": [
+    [
+     "Ramos",
+     "ch_antena_1"
+    ],
+    [
+     "Ibarra",
+     "ch_antena_2",
+     "antena_alarcon"
+    ],
+    [
+     "Ramos",
+     "ch_antena_3"
+    ]
+   ]
+  },
+  {
+   "id": "pase",
+   "nota": "garita de entrada, del lado del camino (sitio sin medir)",
+   "a": "Lobato",
+   "b": "Carmona",
+   "sitio": [
+    -900,
+    6000,
+    0
+   ],
+   "desde": 180,
+   "frases": [
+    [
+     "Carmona",
+     "ch_pase_1"
+    ],
+    [
+     "Lobato",
+     "ch_pase_2",
+     "pase_sello"
+    ],
+    [
+     "Carmona",
+     "ch_pase_3"
+    ]
+   ]
+  },
+  {
+   "id": "capilla",
+   "nota": "en la ronda de Ramos, junto al barracon oeste; antes de las 02:00",
+   "a": "Vega",
+   "b": "Ramos",
+   "sitio": [
+    2700,
+    2600,
+    0
+   ],
+   "desde": 90,
+   "frases": [
+    [
+     "Vega",
+     "ch_capilla_1"
+    ],
+    [
+     "Ramos",
+     "ch_capilla_2",
+     "moya_capilla"
+    ],
+    [
+     "Vega",
+     "ch_capilla_3"
+    ]
+   ]
+  },
+  {
+   "id": "foco",
+   "nota": "anillo sur, cerca de la torre SO (sitio sin medir)",
+   "a": "Carmona",
+   "b": "Lobato",
+   "sitio": [
+    -700,
+    6500,
+    0
+   ],
+   "desde": 240,
+   "frases": [
+    [
+     "Lobato",
+     "ch_foco_1"
+    ],
+    [
+     "Carmona",
+     "ch_foco_2",
+     "foco_so"
+    ],
+    [
+     "Lobato",
+     "ch_foco_3"
+    ]
+   ]
+  },
+  {
+   "id": "vidal",
+   "nota": "patio central, del lado del calabozo (sitio sin medir)",
+   "a": "Peris",
+   "b": "Moya",
+   "sitio": [
+    4600,
+    3000,
+    0
+   ],
+   "desde": 300,
+   "frases": [
+    [
+     "Moya",
+     "ch_vidal_1"
+    ],
+    [
+     "Peris",
+     "ch_vidal_2",
+     "vidal_grito"
+    ],
+    [
+     "Moya",
+     "ch_vidal_3"
+    ]
+   ]
+  },
+  {
+   "id": "cubos",
+   "nota": "entre el patio central y el porton (sitio sin medir); antes de las 02:00",
+   "a": "Moya",
+   "b": "Vega",
+   "sitio": [
+    4100,
+    4150,
+    0
+   ],
+   "desde": 150,
+   "frases": [
+    [
+     "Vega",
+     "ch_cubos_1"
+    ],
+    [
+     "Moya",
+     "ch_cubos_2",
+     "cubos_trampilla"
+    ],
+    [
+     "Vega",
+     "ch_cubos_3"
+    ]
+   ]
+  },
+  {
+   "id": "lobato",
+   "nota": "garita de entrada (sitio sin medir)",
+   "a": "Lobato",
+   "b": "Carmona",
+   "sitio": [
+    -1100,
+    5700,
+    0
+   ],
+   "desde": 360,
+   "frases": [
+    [
+     "Carmona",
+     "ch_lobato_1"
+    ],
+    [
+     "Lobato",
+     "ch_lobato_2",
+     "lobato_disparo"
+    ],
+    [
+     "Carmona",
+     "ch_lobato_3"
     ]
    ]
   }
