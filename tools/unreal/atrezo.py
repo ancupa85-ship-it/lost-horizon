@@ -1,9 +1,10 @@
-"""Atrezo real del nivel Tarsis: modelos escaneados de Poly Haven (CC0) con texturas a 1K.
+"""Atrezo real del nivel Tarsis: modelos escaneados de Poly Haven (CC0) con texturas a 2K (1K en el PC viejo; ver RES).
+Solo las texturas, sin tocar mallas ni nivel: py tools/unreal/atrezo.py texturas
 
 Tres pasos:
   1) descargar()  (Python normal o el del editor): glTF a assets/modelos-ph/<id>/ (no se guarda en git).
   2) importar()   (en el editor): a /Game/Tarsis/Atrezo/<id>, con LOD automáticos, colisión simple (caja)
-                  y texturas de 1024 como mucho (la tarjeta tiene 4 GB).
+                  y texturas de TAM como mucho (2048; 1024 con la tarjeta de 4 GB).
   3) colocar()    (en el editor): pone en el nivel lo que dice assets/unreal/atrezo.json (modelo, posición,
                   giro, escala; los actores van a la carpeta Atrezo y se quitan y se vuelven a poner cada vez).
 Uso en el editor: py tools/unreal/atrezo.py   (hace los tres y guarda el nivel)
@@ -26,9 +27,21 @@ def _get(url):
     return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'lost-horizon-build'}), timeout=180).read()
 
 
-def descargar(res='1k'):
+# Texturas del atrezo. En el PC viejo (GTX 1050, 4 GB) iban a 1K y con tope de 1024; en el nuevo (RTX 5070, 12 GB, puesta a
+# punto del 01-12-2026) a 2K y tope de 2048. Las de 2K se bajan a assets/modelos-ph-2k para no pisar las de 1K: volver a
+# 1K es poner RES = '1k' y TAM = 1024 y pasar texturas() otra vez.
+RES, TAM = '2k', 2048
+
+
+def carpeta(res=None):
+    res = res or RES
+    return DESCARGAS if res == '1k' else DESCARGAS + '-' + res
+
+
+def descargar(res=None):
+    res = res or RES
     for i in datos()['modelos']:
-        d = os.path.join(DESCARGAS, i)
+        d = os.path.join(carpeta(res), i)
         main = os.path.join(d, i + '.gltf')
         if os.path.exists(main):
             continue
@@ -108,7 +121,7 @@ def importar(forzar=False):
         if unreal.EditorAssetLibrary.does_directory_exist(DESTINO + '/' + i):
             unreal.EditorAssetLibrary.delete_directory(DESTINO + '/' + i)
         t = unreal.AssetImportTask()
-        t.filename = os.path.join(DESCARGAS, i, i + '.gltf')
+        t.filename = os.path.join(carpeta(), i, i + '.gltf')
         t.destination_path = DESTINO + '/' + i
         t.automated = True
         t.replace_existing = True
@@ -126,14 +139,54 @@ def importar(forzar=False):
         sms.set_lods(m, opts)
         sms.remove_collisions(m)
         sms.add_simple_collisions(m, unreal.ScriptCollisionShapeType.BOX)
-        # texturas: 1024 como mucho
+        # texturas: TAM como mucho
         for a in unreal.EditorAssetLibrary.list_assets(DESTINO + '/' + i, recursive=True):
             o = unreal.load_asset(a)
             if isinstance(o, unreal.Texture2D):
-                o.set_editor_property('max_texture_size', 1024)
+                o.set_editor_property('max_texture_size', TAM)
                 unreal.EditorAssetLibrary.save_loaded_asset(o, False)
         unreal.EditorAssetLibrary.save_loaded_asset(m, False)
         _log('atrezo importado:', i)
+
+
+def texturas():
+    """Cambia SOLO las texturas del atrezo ya importado a la resolución RES (y tope TAM), sin tocar mallas, nivel ni base:
+    cada Texture2D de /Game/Tarsis/Atrezo se vuelve a importar en su sitio (mismo nombre, mismas referencias) desde el
+    archivo equivalente de carpeta(RES): el nombre de Poly Haven solo cambia en el sufijo (_1k -> _2k). Devuelve
+    (cambiadas, sin_archivo)."""
+    import re
+    import unreal
+    tools = unreal.AssetToolsHelpers.get_asset_tools()
+    hechas, faltan = 0, []
+    for a in unreal.EditorAssetLibrary.list_assets(DESTINO, recursive=True):
+        o = unreal.load_asset(a)
+        if not isinstance(o, unreal.Texture2D):
+            continue
+        aid = o.get_editor_property('asset_import_data')
+        src = aid.get_first_filename() if aid else ''
+        base = os.path.basename(src)
+        nuevo = re.sub(r'_(1k|2k|4k|8k)(\.\w+)$', r'_%s\2' % RES, base)
+        cand = [os.path.join(r, nuevo) for r, _, fs in os.walk(carpeta()) if nuevo in fs]
+        if not src or not cand:
+            faltan.append(o.get_name())
+            continue
+        paquete = a.rsplit('.', 1)[0]
+        t = unreal.AssetImportTask()
+        t.filename = cand[0]
+        t.destination_path = paquete.rsplit('/', 1)[0]
+        t.destination_name = paquete.rsplit('/', 1)[1]
+        t.automated = True
+        t.replace_existing = True
+        t.replace_existing_settings = False
+        t.save = False
+        tools.import_asset_tasks([t])
+        o = unreal.load_asset(paquete)
+        o.modify()
+        o.set_editor_property('max_texture_size', TAM)
+        unreal.EditorAssetLibrary.save_loaded_asset(o, False)
+        hechas += 1
+    _log('texturas del atrezo a', RES, ':', hechas, 'cambiadas;', len(faltan), 'sin archivo', faltan[:10])
+    return hechas, faltan
 
 
 def vaciar():
@@ -221,6 +274,10 @@ def colocar():
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'descargar':
         descargar()
+    elif len(sys.argv) > 1 and sys.argv[1] == 'texturas':   # puesta a punto del PC nuevo: solo las texturas, a RES
+        import builtins
+        descargar()
+        builtins._tarsis_atrezo_texturas = texturas()
     else:
         import unreal
         descargar()

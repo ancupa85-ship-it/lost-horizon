@@ -4,4 +4,5 @@ tests/last.png
 tests/shots/
 assets/texturas/
 assets/modelos-ph/
+assets/modelos-ph-*/
 __pycache__/

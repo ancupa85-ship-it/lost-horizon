@@ -32,11 +32,10 @@
    "truck_horn_wait": 8.0,
    "truck_self_wait": 30.0,
    "render_c_vars": [
-    "r.Nanite.Streaming.StreamingPoolSize=128",
-    "r.ShadowQuality=3",
-    "r.Streaming.PoolSize=300",
-    "r.LumenScene.SurfaceCache.AtlasSize=1536",
-    "r.Shadow.Virtual.MaxPhysicalPages=384"
+    "r.LumenScene.SurfaceCache.AtlasSize=4096",
+    "r.ShadowQuality=5",
+    "r.Shadow.Virtual.MaxPhysicalPages=4096",
+    "r.Streaming.PoolSize=1000"
    ],
    "shadow_tells": true,
    "torch_near_min": 0.008,

@@ -57,6 +57,11 @@ def pasos():
     d = unreal.GameplayStatics.get_all_actors_of_class(w, unreal.load_class(None, '/Script/PruebaLumen.TarsisDirector'))[0]
     if d.get_editor_property('cine'):
         d.interact()
+    # calidad: la que tenga guardada el juego, salvo que quien lo lanza ponga builtins._tarsis_capturas_calidad (0-3); se
+    # pone por consola solo para esta partida: la opción guardada no cambia
+    cal = getattr(builtins, '_tarsis_capturas_calidad', None)
+    if cal is not None:
+        unreal.SystemLibrary.execute_console_command(w, 'scalability %d' % cal)
     yield 1.5
     unreal.SystemLibrary.execute_console_command(w, 'showhud')   # sin HUD en las capturas
     # sin desenfoque de movimiento mientras se captura (al colocar la cámara de golpe, lo que brilla deja estela). Solo

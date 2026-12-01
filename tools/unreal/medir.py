@@ -62,9 +62,25 @@ def pasos():
         d.set_editor_property('truck', False)   # el camión, solo en su sitio de medida (el último)
     except Exception:
         pass
-    unreal.SystemLibrary.execute_console_command(w, 'scalability 1')
+    # calidad y resolución: Media a 1080p salvo que quien lo lanza ponga builtins._tarsis_medir_calidad (0-4) y
+    # builtins._tarsis_medir_res ('2560x1440'); en el PC nuevo (RTX 5070) se mide en Épico (3) a 1440p
+    calidad = getattr(builtins, '_tarsis_medir_calidad', 1)
+    res = getattr(builtins, '_tarsis_medir_res', '1920x1080')
+    M['calidad'], M['resolucion'] = calidad, res
+    unreal.SystemLibrary.execute_console_command(w, 'scalability %d' % calidad)
     unreal.SystemLibrary.execute_console_command(w, 't.MaxFPS 0')
-    unreal.SystemLibrary.execute_console_command(w, 'r.SetRes 1920x1080w')   # la ventana del PIE a 1080p
+    unreal.SystemLibrary.execute_console_command(w, 'r.SetRes %sw' % res)   # la ventana del PIE (1080p por defecto)
+    if res != '1920x1080':
+        # el PIE va en el visor del editor y r.SetRes no lo agranda: para medir lo que cuesta otra resolución se pinta por
+        # dentro con los mismos píxeles (r.ScreenPercentage = raíz de píxeles pedidos / píxeles del visor). Lo de después
+        # del reescalado temporal (HUD, algo de posprocesado) sigue a la resolución del visor: es una aproximación
+        yield 1.0
+        vp = unreal.WidgetLayoutLibrary.get_viewport_size(w)
+        ax, ay = (int(v) for v in res.split('x'))
+        sp = round(100.0 * ((ax * ay) / max(1.0, vp.x * vp.y)) ** 0.5)
+        M['sp_antes'] = unreal.SystemLibrary.get_console_variable_float_value('r.ScreenPercentage')
+        M['sp'] = sp
+        unreal.SystemLibrary.execute_console_command(w, 'r.ScreenPercentage %d' % sp)
     yield 8.0   # calentamiento: sombreadores recién compilados y texturas que aún se cargan (el primer sitio salía 7 fps peor)
     gcls = unreal.load_class(None, '/Script/PruebaLumen.TarsisGuard')
     for nombre, pos, mira in SITIOS + [CAMION]:
@@ -181,6 +197,10 @@ def _tick(dt):
             M['estado'] = 'terminado'
             unreal.unregister_slate_post_tick_callback(M['h'])
             lineas = ['%s: %.1f fps de media, peor 1 %% %.1f fps, VRAM %s de %s MB, ventana %s, %d fotogramas' % r for r in M['res']]
+            lineas.insert(0, 'calidad %s, resolución %s%s' % (M.get('calidad'), M.get('resolucion'),
+                                                             ', r.ScreenPercentage %s' % M['sp'] if M.get('sp') else ''))
+            if M.get('sp_antes') is not None:
+                unreal.SystemLibrary.execute_console_command(w, 'r.ScreenPercentage %s' % M['sp_antes'])
             carpeta = os.path.join(unreal.Paths.project_saved_dir(), 'Pruebas')
             os.makedirs(carpeta, exist_ok=True)
             open(os.path.join(carpeta, 'medida_%s.txt' % time.strftime('%Y%m%d_%H%M%S')), 'w', encoding='utf-8').write('\n'.join(lineas))
