@@ -1,11 +1,11 @@
 """Tanda A, septima: giro en el sitio estando quieto. Un guardia se vuelve hacia un ruido (90 y 160 grados) y Cuttlas,
 parado en tercera persona, gira la camara 90 y 160 grados. Serie cada 0,1 s del desfase de las piernas (hueso raiz del que
-conduce y pies de la persona), WantsToAim del giro y velocidad; capturas en D:\\LostHorizon\\capturas-gaspA\\
+conduce y pies de la persona), WantsToAim del giro y velocidad; capturas en C:\\LostHorizon\\capturas-gaspA\\
 (guardia_giro_* y cuttlas_giro_*) y la serie en giro_medidas.txt."""
 import builtins, glob, math, os, shutil, time
 import unreal
 
-OUT = r'D:\LostHorizon\capturas-gaspA'
+OUT = r'C:\LostHorizon\capturas-gaspA'
 SHOTS = os.path.join(unreal.Paths.project_saved_dir(), 'Screenshots')
 V = unreal.Vector
 S = {'estado': 'arrancando', 'h': None, 'gen': None, 'espera': 0.0, 'L': [], 'hechas': [], 'blur': None, 'cap': None}

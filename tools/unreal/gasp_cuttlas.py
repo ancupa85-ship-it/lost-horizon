@@ -5,7 +5,7 @@ LH_GASP_CUTTLAS (o builtins._gasp_cuttlas) elige el modo:
   info    (por defecto) solo lee: la clase del peón del jugador (GameMode del nivel o el global, DefaultPawnClass), su
           padre, componentes, valores del CDO (malla, cámara, cápsula, CMC, acciones de entrada) y sus grafos; el
           PlayerController (dónde añade el IMC); y en SandboxCharacter_CMC lo que toca entrada, cámara y salto
-          (SetupInput, SetupCamera, CanJumpInternal, eventos de teclas). Escribe D:\\LostHorizon\\gasp_cuttlas_info.txt.
+          (SetupInput, SetupCamera, CanJumpInternal, eventos de teclas). Escribe C:\\LostHorizon\\gasp_cuttlas_info.txt.
   montar  crea /Game/Tarsis/Anim/BP_CuttlasGASP (ver montar()).
 """
 import builtins
@@ -22,7 +22,7 @@ importlib.reload(grafos)
 from grafos import L, w, corta, nodos_de, titulo, sentencia, volcar_grafo, grafo
 
 MODO = os.environ.get('LH_GASP_CUTTLAS', '') or getattr(builtins, '_gasp_cuttlas', '') or 'info'
-SALIDA = os.environ.get('LH_GASP_CUTTLAS_SALIDA') or (r'D:\LostHorizon\gasp_cuttlas_%s.txt' % MODO)
+SALIDA = os.environ.get('LH_GASP_CUTTLAS_SALIDA') or (r'C:\LostHorizon\gasp_cuttlas_%s.txt' % MODO)
 
 BEL = unreal.BlueprintEditorLibrary
 eal = unreal.EditorAssetLibrary

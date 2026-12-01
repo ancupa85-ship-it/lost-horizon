@@ -1,8 +1,8 @@
 """Tanda A de animación: cómo funciona por dentro el personaje del GASP y montaje del guardia (BP_GuardiaGASP + RTG).
 
 Se lanza en Tarsis, sin ventana y con el editor de PruebaLumen cerrado:
-    D:\\ue_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe "D:\\PruebaLumen\\PruebaLumen\\PruebaLumen.uproject" -run=pythonscript -script="<repo>\\tools\\unreal\\gasp_guardia.py" -unattended -nosplash -nullrhi
-Escribe D:\\LostHorizon\\gasp_guardia.txt (o LH_GASP_GUARDIA_SALIDA). LH_GASP_GUARDIA_MONTAR=0 hace solo la parte A.
+    C:\\Users\\ancup\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe "C:\\PruebaLumen\\PruebaLumen\\PruebaLumen.uproject" -run=pythonscript -script="<repo>\\tools\\unreal\\gasp_guardia.py" -unattended -nosplash -nullrhi
+Escribe C:\\LostHorizon\\gasp_guardia.txt (o LH_GASP_GUARDIA_SALIDA). LH_GASP_GUARDIA_MONTAR=0 hace solo la parte A.
 
 A. Información (solo lee):
   1. Grafo de eventos de SandboxCharacter_CMC (BeginPlay, Tick, OnLanded, MovementModeChanged, eventos propios y de
@@ -25,7 +25,7 @@ import os
 import re
 import unreal
 
-SALIDA = os.environ.get('LH_GASP_GUARDIA_SALIDA') or r'D:\LostHorizon\gasp_guardia.txt'
+SALIDA = os.environ.get('LH_GASP_GUARDIA_SALIDA') or r'C:\LostHorizon\gasp_guardia.txt'
 MONTAR = os.environ.get('LH_GASP_GUARDIA_MONTAR', '1') != '0'
 
 PJ = '/Game/Blueprints/SandboxCharacter_CMC'

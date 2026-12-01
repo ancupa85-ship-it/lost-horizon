@@ -10,8 +10,8 @@
 # (o cerrar zenserver.exe en el Administrador de tareas con el editor cerrado). No toca DefaultEngine.ini ni la cache.
 param(
     [string]$Mapa = '/Game/Tarsis/Mapas/Tarsis',
-    [string]$Proyecto = 'D:\PruebaLumen\PruebaLumen\PruebaLumen.uproject',
-    [string]$Editor = 'D:\ue_5.8\Engine\Binaries\Win64\UnrealEditor.exe',
+    [string]$Proyecto = $(if ($env:LH_PROYECTO) { Join-Path $env:LH_PROYECTO 'PruebaLumen.uproject' } else { 'C:\PruebaLumen\PruebaLumen\PruebaLumen.uproject' }),
+    [string]$Editor = $(if ($env:LH_UE) { Join-Path $env:LH_UE 'Engine\Binaries\Win64\UnrealEditor.exe' } else { 'C:\Users\ancup\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe' }),
     [int]$Puerto = 8558,
     [int]$EsperaMax = 180
 )

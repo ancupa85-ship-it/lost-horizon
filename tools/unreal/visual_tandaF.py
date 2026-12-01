@@ -1,10 +1,10 @@
 """Tanda F (cabecera de visual_tandaE2): fotos en PIE del pasillo de tablones (el que cede vuelve atrás y espera; los
 dos con el fusil bajado al cruzarse), la antena (cable sano y cortado), la llave del gasoil abierta (chorro y charco) y
-el huerto. Escenas: builtins._tandaF_escenas. Capturas en D:\LostHorizon\capturas-tandaF y lo medido en tandaF_medidas.txt."""
+el huerto. Escenas: builtins._tandaF_escenas. Capturas en C:\LostHorizon\capturas-tandaF y lo medido en tandaF_medidas.txt."""
 import builtins, glob, math, os, shutil, time
 import unreal
 
-OUT = getattr(builtins, '_tandaF_out', r'D:\LostHorizon\capturas-tandaF')
+OUT = getattr(builtins, '_tandaF_out', r'C:\LostHorizon\capturas-tandaF')
 SHOTS = os.path.join(unreal.Paths.project_saved_dir(), 'Screenshots')
 V = unreal.Vector
 ESCENAS = getattr(builtins, '_tandaF_escenas', ['pasillo', 'sabotaje', 'huerto'])

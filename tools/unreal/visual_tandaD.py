@@ -2,11 +2,11 @@
 de un charco y un guardia que las sigue con la linterna), relevo (al pie de una torre: la charla y el relevo subiendo),
 caricia (con el fusil a la espalda), levantarse (de la fisica a agachado y de pie) y arrastre (visto desde 10, 20 y 30 m
 con una camara fija). Espera en tiempo de JUEGO y con el codec y las charlas apagados.
-Capturas en D:\\LostHorizon\\capturas-tandaD\\<escena>_NN.png y lo medido en tandaD_medidas.txt."""
+Capturas en C:\\LostHorizon\\capturas-tandaD\\<escena>_NN.png y lo medido en tandaD_medidas.txt."""
 import builtins, glob, math, os, shutil, time
 import unreal
 
-OUT = getattr(builtins, '_tandaD_out', r'D:\LostHorizon\capturas-tandaD')
+OUT = getattr(builtins, '_tandaD_out', r'C:\LostHorizon\capturas-tandaD')
 SHOTS = os.path.join(unreal.Paths.project_saved_dir(), 'Screenshots')
 V = unreal.Vector
 ESCENAS = getattr(builtins, '_tandaD_escenas', ['rastro', 'relevo', 'caricia', 'levantarse', 'arrastre'])

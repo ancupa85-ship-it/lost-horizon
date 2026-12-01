@@ -1,8 +1,8 @@
 """Tanda A, octava (solo investigar): animaciones del GASP utiles para que los guardias te detengan con un golpe o
-tirandote al suelo. Se lanza en el editor del proyecto del GASP (D:\\GASP), que se cierra al acabar:
-    UnrealEditor.exe D:\\GASP\\GameAnimationSample.uproject -ExecutePythonScript=<este archivo>
+tirandote al suelo. Se lanza en el editor del proyecto del GASP (C:\\GASP), que se cierra al acabar:
+    UnrealEditor.exe C:\\GASP\\GameAnimationSample.uproject -ExecutePythonScript=<este archivo>
 (sin ventana, con -run=pythonscript, el commandlet se queda esperando a la DDC de las bases de Pose Search)
-Escribe D:\\LostHorizon\\gasp_captura_info.txt: por animacion, duracion, fotogramas, montaje y notifies; las parejas de
+Escribe C:\\LostHorizon\\gasp_captura_info.txt: por animacion, duracion, fotogramas, montaje y notifies; las parejas de
 Pose Search Interaction (PSIA: atacante _A y victima _V); y lo que trae SandboxCharacter_Mover_Ragdoll."""
 import unreal
 
@@ -107,7 +107,7 @@ for n in ('/Game/Blueprints/MovementModes/BP_MovementMode_Ragdoll', '/Game/Bluep
 for a in assets('/Game/Characters/UEFN_Mannequin'):
     if str(a.asset_class_path.asset_name) == 'PhysicsAsset':
         w('  physics asset: %s' % a.package_name)
-open(r'D:\LostHorizon\gasp_captura_info.txt', 'w', encoding='utf-8').write('\n'.join(L))
+open(r'C:\LostHorizon\gasp_captura_info.txt', 'w', encoding='utf-8').write('\n'.join(L))
 
 # con -ExecutePythonScript en el editor con ventana (sin ventana, el commandlet se queda esperando a la DDC de Pose Search)
 unreal.SystemLibrary.quit_editor()

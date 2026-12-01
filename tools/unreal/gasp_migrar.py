@@ -1,11 +1,11 @@
-"""Migración del Game Animation Sample (GASP) a Tarsis (D:\\PruebaLumen\\PruebaLumen), tanda A de animación.
+"""Migración del Game Animation Sample (GASP) a Tarsis (C:\\PruebaLumen\\PruebaLumen), tanda A de animación.
 
 Tres modos (variable de entorno LH_GASP_MODO):
   seco      (por defecto) se lanza en el GASP. Calcula el cierre de dependencias duras y blandas de las raíces, sus MB
             por carpeta, los plugins que exige (por los módulos /Script/* y los puntos de montaje de plugin), qué rutas
             ya existen en el Content de Tarsis y qué cosas no queremos (mapas, MetaHumans, traversal, smart objects,
             texturas grandes) indicando si entran por referencia dura o solo blanda. Escribe gasp_migrar.txt y
-            gasp_migrar.json (lista de paquetes) junto a LH_GASP_MIGRAR_SALIDA (D:\\LostHorizon por defecto).
+            gasp_migrar.json (lista de paquetes) junto a LH_GASP_MIGRAR_SALIDA (C:\\LostHorizon por defecto).
   copiar    sin Unreal (python normal o el de Unreal): lee gasp_migrar.json, comprueba que no hay choques ni editor
             de Tarsis abierto, hace PruebaLumen.uproject.bak, añade los plugins que faltan y copia .uasset/.uexp/
             .ubulk/.uptnl a las mismas rutas del Content de Tarsis. Solo copia los paquetes del cierre DURO salvo que
@@ -13,7 +13,7 @@ Tres modos (variable de entorno LH_GASP_MODO):
   comprobar se lanza en Tarsis. Carga y compila SandboxCharacter_CMC_ABP y cuenta las bases de Pose Search que ve
             el registro.
 
-    D:\\ue_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe "D:\\GASP\\GameAnimationSample.uproject" -run=pythonscript -script="<repo>\\tools\\unreal\\gasp_migrar.py" -unattended -nosplash -nullrhi
+    C:\\Users\\ancup\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe "C:\\GASP\\GameAnimationSample.uproject" -run=pythonscript -script="<repo>\\tools\\unreal\\gasp_migrar.py" -unattended -nosplash -nullrhi
 """
 import json
 import os
@@ -22,13 +22,13 @@ import shutil
 import sys
 
 MODO = os.environ.get('LH_GASP_MODO', 'seco')
-DIR = os.environ.get('LH_GASP_MIGRAR_SALIDA') or r'D:\LostHorizon'
+DIR = os.environ.get('LH_GASP_MIGRAR_SALIDA') or r'C:\LostHorizon'
 TXT = os.path.join(DIR, 'gasp_migrar.txt')
 JSN = os.path.join(DIR, 'gasp_migrar.json')
-GASP = r'D:\GASP'
-TARSIS = r'D:\PruebaLumen\PruebaLumen'
+GASP = os.environ.get('LH_GASP') or r'C:\GASP'
+TARSIS = os.environ.get('LH_PROYECTO') or r'C:\PruebaLumen\PruebaLumen'
 UPROJECT = os.path.join(TARSIS, 'PruebaLumen.uproject')
-MOTOR = r'D:\ue_5.8\Engine'
+MOTOR = os.path.join(os.environ.get('LH_UE') or r'C:\Users\ancup\Epic Games\UE_5.8', 'Engine')
 
 RAICES = ['/Game/Blueprints/SandboxCharacter_CMC',
           '/Game/Blueprints/SandboxCharacter_CMC_ABP',

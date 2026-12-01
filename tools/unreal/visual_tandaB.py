@@ -1,11 +1,11 @@
 """Tanda B: fotos de lo nuevo, en PIE de dia. (1) un guardia con el M14, de ronda y apuntando; (2) el lobo amigo trae la
 piedra; (3) un guardia acaricia al lobo. Va apuntando en tandaB_medidas.txt lo que importa de cada foto (peso de la pose
 de fusil, boca del canon, estado del lobo, guardia agachado...).
-Capturas en D:\\LostHorizon\\capturas-tandaB\\<escena>_NN.png. builtins._tandaB_escenas elige escenas."""
+Capturas en C:\\LostHorizon\\capturas-tandaB\\<escena>_NN.png. builtins._tandaB_escenas elige escenas."""
 import builtins, glob, math, os, shutil, time
 import unreal
 
-OUT = getattr(builtins, '_tandaB_out', r'D:\LostHorizon\capturas-tandaB')
+OUT = getattr(builtins, '_tandaB_out', r'C:\LostHorizon\capturas-tandaB')
 SHOTS = os.path.join(unreal.Paths.project_saved_dir(), 'Screenshots')
 V = unreal.Vector
 ESCENAS = getattr(builtins, '_tandaB_escenas', ['fusil', 'lobo_piedra', 'caricia'])

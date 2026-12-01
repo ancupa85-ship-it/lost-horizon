@@ -1,12 +1,12 @@
 """Exporta de Lyra (sin ventana, sin guardar nada en Lyra) las animaciones de fusil de Manny que usa Tarsis, en FBX:
-    UnrealEditor-Cmd.exe D:\\lyra\\LyraStarterGame\\LyraStarterGame.uproject -run=pythonscript -script=<este archivo> -nullrhi -unattended
-Salen en D:\\LostHorizon\\descargas\\lyra_fbx\\: el idle de fusil a la cadera (los guardias de ronda), el idle apuntando
+    UnrealEditor-Cmd.exe C:\\Lyra\\LyraStarterGame\\LyraStarterGame.uproject -run=pythonscript -script=<este archivo> -nullrhi -unattended
+Salen en C:\\LostHorizon\\descargas\\lyra_fbx\\: el idle de fusil a la cadera (los guardias de ronda), el idle apuntando
 (alerta) y el culatazo (la detencion a golpes). Tarsis las importa sobre el esqueleto del maniqui UEFN (los nombres de
 los huesos de Manny y del UEFN coinciden) con tools/unreal/armas.py."""
 import os
 import unreal
 
-OUT = r'D:\LostHorizon\descargas\lyra_fbx'
+OUT = r'C:\LostHorizon\descargas\lyra_fbx'
 ANIMS = ['/Game/Characters/Heroes/Mannequin/Animations/Locomotion/Rifle/MM_Rifle_Idle_Hipfire',
          '/Game/Characters/Heroes/Mannequin/Animations/Locomotion/Rifle/MM_Rifle_Idle_ADS',
          '/Game/Characters/Heroes/Mannequin/Animations/Actions/MM_Rifle_Melee']

@@ -2,13 +2,13 @@
 
 1. T_Huella: la suela de una bota militar en escala de grises (256 x 256, la suela de arriba abajo; blanco donde pisa),
    con el taco del tacon, los tacos de la planta y un poco de ruido para que no sea un sello. Se dibuja aqui (sin
-   descargas) y se guarda en D:\\LostHorizon\\descargas\\huella.png antes de importarla.
+   descargas) y se guarda en C:\\LostHorizon\\descargas\\huella.png antes de importarla.
 2. M_Huella: calcomania modulada (con Substrate es la que oscurece solo dentro de la mascara: ver docs/rendimiento.md,
    tanda 23; la mezcla se pone ANTES que el dominio de calcomania). Parametros:
    - Fuerza: la opacidad (el C++ la baja al borrarse la huella, y agachado).
    - Mojada: 0 barro (pardo oscuro), 1 agua sobre suelo duro (casi negro, mas tenue).
    - Girar: 0/1 cambia U y V (por si la suela sale atravesada respecto al paso: se arregla aqui sin compilar).
-Escribe D:\\LostHorizon\\huellas_info.txt."""
+Escribe C:\\LostHorizon\\huellas_info.txt."""
 import math
 import os
 import random
@@ -17,7 +17,7 @@ import unreal
 
 DM = '/Game/Tarsis/Materiales'
 TEX = '/Game/Tarsis/Texturas'
-PNG = r'D:\LostHorizon\descargas\huella.png'
+PNG = r'C:\LostHorizon\descargas\huella.png'
 L = []
 eal = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
@@ -165,4 +165,4 @@ def material(tx):
 tx = textura()
 if tx:
     material(tx)
-open(r'D:\LostHorizon\huellas_info.txt', 'w', encoding='utf-8').write('\n'.join(L))
+open(r'C:\LostHorizon\huellas_info.txt', 'w', encoding='utf-8').write('\n'.join(L))

@@ -7,7 +7,7 @@ malla. Después se rehacen las poses de fusil retargeteadas (MM_Rifle_Idle_Hipfi
 traslación de cada hueso y, con las de antes, los brazos volverían a su sitio viejo al empuñar el fusil.
 
 Volver a la v1 de una persona: LH_ESQ_VARIANTE=v1 LH_ESQ_SOLO=ibarra (reimporta su .glb de antes del mismo modo).
-Escribe D:\\LostHorizon\\capturas-tandaM\\esqueleto_ue.txt."""
+Escribe C:\\LostHorizon\\capturas-tandaM\\esqueleto_ue.txt."""
 import builtins
 import os
 import unreal
@@ -18,7 +18,7 @@ PERSONAS = ['centinela', 'ibarra', 'moya', 'peris', 'ramos', 'vega', 'roig', 'cu
 # por variable de entorno o, desde la ejecucion remota, builtins._esq_variante / builtins._esq_solo
 VARIANTE = getattr(builtins, '_esq_variante', None) or os.environ.get('LH_ESQ_VARIANTE', 'v2')
 SOLO = [x for x in (getattr(builtins, '_esq_solo', None) or os.environ.get('LH_ESQ_SOLO', '')).split(',') if x]
-SALIDA = r'D:\LostHorizon\capturas-tandaM\esqueleto_ue.txt'
+SALIDA = r'C:\LostHorizon\capturas-tandaM\esqueleto_ue.txt'
 EAL = unreal.EditorAssetLibrary
 reg = unreal.AssetRegistryHelpers.get_asset_registry()
 L = []

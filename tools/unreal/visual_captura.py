@@ -3,11 +3,11 @@ tercera persona. Un guardia se pone delante de Cuttlas y le coge (TestCapture). 
 el tiempo, los fps, el tipo y la pareja, si ya cae con fisica, si el guardia esta agachado, si sonaron las esposas, lo
 borrosa que esta la vista y la altura de la camara; y con fotos (builtins._captura_fotos = True, por defecto) una captura
 cada 1/10 s de juego, con el juego a camara lenta (slomo 0.1) mientras se hacen.
-Capturas en D:\\LostHorizon\\capturas-gaspA\\captura\\<caso>_NN_t<s>.png y la serie en captura_medidas.txt."""
+Capturas en C:\\LostHorizon\\capturas-gaspA\\captura\\<caso>_NN_t<s>.png y la serie en captura_medidas.txt."""
 import builtins, glob, math, os, shutil, time
 import unreal
 
-OUT = getattr(builtins, '_captura_out', r'D:\LostHorizon\capturas-gaspA\captura')
+OUT = getattr(builtins, '_captura_out', r'C:\LostHorizon\capturas-gaspA\captura')
 SHOTS = os.path.join(unreal.Paths.project_saved_dir(), 'Screenshots')
 V = unreal.Vector
 FOTOS = getattr(builtins, '_captura_fotos', True)

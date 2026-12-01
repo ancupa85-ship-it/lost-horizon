@@ -2,11 +2,11 @@
 hombro), centinela (el de la torre con su M14), caricia (la mano sobre el lomo del lobo), piedra (en la boca del lobo),
 dardo (un guardia cae con ragdoll) y arrastre (el cuerpo arrastrado de los hombros). Espera en tiempo de JUEGO (cada
 HighResShot frena el juego) y con el codec y las charlas apagados (el codec pausa el PIE).
-Capturas en D:\\LostHorizon\\capturas-tandaC\\<escena>_NN.png y lo medido en tandaC_medidas.txt."""
+Capturas en C:\\LostHorizon\\capturas-tandaC\\<escena>_NN.png y lo medido en tandaC_medidas.txt."""
 import builtins, glob, math, os, shutil, time
 import unreal
 
-OUT = getattr(builtins, '_tandaC_out', r'D:\LostHorizon\capturas-tandaC')
+OUT = getattr(builtins, '_tandaC_out', r'C:\LostHorizon\capturas-tandaC')
 SHOTS = os.path.join(unreal.Paths.project_saved_dir(), 'Screenshots')
 V = unreal.Vector
 ESCENAS = getattr(builtins, '_tandaC_escenas', ['fusil', 'centinela', 'caricia', 'piedra', 'dardo', 'arrastre'])

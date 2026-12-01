@@ -1,7 +1,7 @@
 """Inventario del Game Animation Sample (GASP) de Epic antes de pasar nada a Tarsis (tanda A de animación).
 
-Se lanza en el proyecto del GASP (D:\\GASP), sin abrir ventana:
-    D:\\ue_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe "D:\\GASP\\<proyecto>.uproject" -run=pythonscript -script="<repo>\\tools\\unreal\\gasp_inventario.py"
+Se lanza en el proyecto del GASP (C:\\GASP), sin abrir ventana:
+    C:\\Users\\ancup\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe "C:\\GASP\\<proyecto>.uproject" -run=pythonscript -script="<repo>\\tools\\unreal\\gasp_inventario.py"
 Escribe <repo>\\docs\\gasp_inventario.json (o en LH_GASP_SALIDA) con:
   - esqueletos y mallas con esqueleto (para el retarget a las personas de MakeHuman),
   - animation blueprints con su esqueleto, clase padre e interfaces (cómo leen la velocidad y la dirección),

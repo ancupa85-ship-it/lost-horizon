@@ -1,6 +1,6 @@
 """Inventario de solo lectura de Lyra (tanda B: armas y apuntado; culatazo), sin ventana:
-    UnrealEditor-Cmd.exe D:\\lyra\\LyraStarterGame\\Lyra.uproject -run=pythonscript -script=<este archivo> -nullrhi -unattended
-No guarda nada en el proyecto. Escribe D:\\LostHorizon\\lyra_inventario.json: las animaciones de Manny con arma (acciones,
+    UnrealEditor-Cmd.exe C:\\Lyra\\LyraStarterGame\\Lyra.uproject -run=pythonscript -script=<este archivo> -nullrhi -unattended
+No guarda nada en el proyecto. Escribe C:\\LostHorizon\\lyra_inventario.json: las animaciones de Manny con arma (acciones,
 apuntado, locomocion de fusil y pistola) con duracion, fotogramas, esqueleto, root motion y avisos de los montajes; las
 mallas de armas con sus sockets y esqueleto; y los sockets de la mano de Manny."""
 import json
@@ -92,7 +92,7 @@ m = unreal.load_asset('/Game/Characters/Heroes/Mannequin/Meshes/SKM_Manny')
 if m:
     OUT['manny'] = {'esqueleto': m.skeleton.get_path_name() if m.skeleton else None, 'sockets': sockets(m)}
 
-with open(r'D:\LostHorizon\lyra_inventario.json', 'w', encoding='utf-8') as f:
+with open(r'C:\LostHorizon\lyra_inventario.json', 'w', encoding='utf-8') as f:
     json.dump(OUT, f, ensure_ascii=False, indent=1)
 unreal.log('[lyra_inventario] %d animaciones, %d montajes, %d aim offsets, %d mallas' % (
     len(OUT['animaciones']), len(OUT['montajes']), len(OUT['aim_offsets']), len(OUT['mallas_armas'])))

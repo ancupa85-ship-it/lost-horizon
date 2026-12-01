@@ -2,7 +2,7 @@
 import builtins, glob, math, os, shutil, time
 import unreal
 
-OUT = getattr(builtins, '_tandaG_out', r'D:\LostHorizon\capturas-tandaG')
+OUT = getattr(builtins, '_tandaG_out', r'C:\LostHorizon\capturas-tandaG')
 SHOTS = os.path.join(unreal.Paths.project_saved_dir(), 'Screenshots')
 V = unreal.Vector
 ESCENAS = getattr(builtins, '_tandaG_escenas', ['escondido', 'trampas', 'pulso'])

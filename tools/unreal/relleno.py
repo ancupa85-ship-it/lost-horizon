@@ -15,7 +15,7 @@ antes en x 7300-8500, y 2700-3550, donde ahora hay un patio con cajas); plaza de
 import math, os, random, sys
 import unreal
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else r'D:\LostHorizon\lh-gasp\tools\unreal')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else r'C:\LostHorizon\lh-gasp\tools\unreal')
 
 V = unreal.Vector
 R = unreal.Rotator          # (roll, pitch, yaw)

@@ -1,8 +1,8 @@
 """Cómo se conecta el ABP del Game Animation Sample (GASP) a su personaje, para enchufarlo a Cuttlas y a ATarsisGuard.
 
 Se lanza en el proyecto del GASP sin abrir ventana:
-    D:\\ue_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe "D:\\GASP\\GameAnimationSample.uproject" -run=pythonscript -script="<repo>\\tools\\unreal\\gasp_abp.py" -unattended -nosplash -nullrhi
-Escribe D:\\LostHorizon\\gasp_abp.txt (o la ruta de LH_GASP_ABP_SALIDA) con:
+    C:\\Users\\ancup\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe "C:\\GASP\\GameAnimationSample.uproject" -run=pythonscript -script="<repo>\\tools\\unreal\\gasp_abp.py" -unattended -nosplash -nullrhi
+Escribe C:\\LostHorizon\\gasp_abp.txt (o la ruta de LH_GASP_ABP_SALIDA) con:
   1. SandboxCharacter_CMC_ABP y SandboxCharacter_CMC: interfaces, variables, funciones, componentes y de dónde lee
      el ABP los datos del personaje.
   2. La cadena de Choosers -> bases de Pose Search que corre por defecto con el personaje CMC, con cuántas animaciones
@@ -18,7 +18,7 @@ import os
 import re
 import unreal
 
-SALIDA = os.environ.get('LH_GASP_ABP_SALIDA') or r'D:\LostHorizon\gasp_abp.txt'
+SALIDA = os.environ.get('LH_GASP_ABP_SALIDA') or r'C:\LostHorizon\gasp_abp.txt'
 
 ABP = '/Game/Blueprints/SandboxCharacter_CMC_ABP'
 PJ = '/Game/Blueprints/SandboxCharacter_CMC'

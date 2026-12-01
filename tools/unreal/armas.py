@@ -15,12 +15,12 @@ Tanda C (modos «golpes» y «piedra»):
    retarget: las pone el maniqui del GASP del guardia (TarsisFisica.cpp) y la persona las copia.
 5. Una piedra de verdad para la Q: malla irregular de ~9 cm (una icosfera con ruido, hecha aqui como .obj) con el
    material de hormigon del nivel, en /Game/Tarsis/Atrezo/SM_Piedra.
-Escribe D:\\LostHorizon\\armas_info.txt."""
+Escribe C:\\LostHorizon\\armas_info.txt."""
 import glob
 import os
 import unreal
 
-BASE = r'D:\LostHorizon\descargas'
+BASE = r'C:\LostHorizon\descargas'
 M14 = os.path.join(BASE, 'stein_extraido', 'M14')
 FBX_ANIMS = os.path.join(BASE, 'lyra_fbx')
 AUDIO = os.path.join(BASE, 'stein_extraido', 'audio')
@@ -294,4 +294,4 @@ if MODO in ('todo', 'golpes'):
     golpes()
 if MODO in ('todo', 'piedra'):
     piedra()
-open(r'D:\LostHorizon\armas_info.txt', 'w', encoding='utf-8').write('\n'.join(L))
+open(r'C:\LostHorizon\armas_info.txt', 'w', encoding='utf-8').write('\n'.join(L))

@@ -5,7 +5,7 @@ guardia), cuando se cae Cuttlas (aviso TriggerRagdoll del montaje de _V), cuando
 la sacudida de camara del montaje de _A) y donde acaba la raiz de _A.
 Los montajes del GASP se leen de una copia temporal en /Game/_tmp_gasp_montajes (sus avisos son Blueprints que Tarsis no
 tiene: solo se leen los tiempos y los nombres) que este script borra al acabar.
-Escribe D:\\LostHorizon\\captura_datos.txt y la tabla C++ en unreal/Source/Tarsis/TarsisCapturaDatos.inl."""
+Escribe C:\\LostHorizon\\captura_datos.txt y la tabla C++ en unreal/Source/Tarsis/TarsisCapturaDatos.inl."""
 import os
 import unreal
 
@@ -69,6 +69,6 @@ with open(INL, 'w', encoding='utf-8', newline='\n') as f:
         ta, tv = ra.translation, rv.translation
         f.write('{ TEXT("%s"), TEXT("%s"), %.4ff, %.4ff, FVector(%.3ff, %.3ff, %.3ff), %.3ff, FVector(%.3ff, %.3ff, %.3ff), %.3ff, %.4ff, %.4ff, %.4ff },\n' % (
             tipo, d, la, lv, ta.x, ta.y, ta.z, ra.rotation.rotator().yaw, tv.x, tv.y, tv.z, rv.rotation.rotator().yaw, caida, golpe, fin_a))
-open(r'D:\LostHorizon\captura_datos.txt', 'w', encoding='utf-8').write('\n'.join(L))
+open(r'C:\LostHorizon\captura_datos.txt', 'w', encoding='utf-8').write('\n'.join(L))
 # la copia temporal de los montajes fuera
 unreal.EditorAssetLibrary.delete_directory('/Game/_tmp_gasp_montajes')

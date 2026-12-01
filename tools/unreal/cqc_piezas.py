@@ -1,8 +1,8 @@
 """Tanda P: las piezas propias del cuerpo a cuerpo, de Unreal a Blender y vuelta.
 
-builtins._cqc_paso = 'exportar': saca a FBX (D:\\LostHorizon\\descargas\\cqc_base) las animaciones de base que rehace
+builtins._cqc_paso = 'exportar': saca a FBX (C:\\LostHorizon\\descargas\\cqc_base) las animaciones de base que rehace
     tools/blender/cqc_anims.py: los punetazos MM_Attack_01/02 y la pareja de empujon F del GASP (A y V).
-builtins._cqc_paso = 'importar': importa las piezas de D:\\LostHorizon\\descargas\\cqc_tarsis (MM_Tarsis_*.fbx) en
+builtins._cqc_paso = 'importar': importa las piezas de C:\\LostHorizon\\descargas\\cqc_tarsis (MM_Tarsis_*.fbx) en
     /Game/Tarsis/Armas/Anims/CQC sobre el esqueleto del maniqui UEFN, sin root motion, y apunta el director del nivel a
     ellas (MeleeStrikeAnimPath y sus segundos, HeroPunchAnimPaths, HeroCounterAnimPath, GrabGuardAnimPath...). Guarda.
 Despues: reabrir el editor antes de probar.
@@ -10,8 +10,8 @@ Despues: reabrir el editor antes de probar.
 import builtins, os
 import unreal
 
-BASE = r'D:\LostHorizon\descargas\cqc_base'
-PIEZAS = r'D:\LostHorizon\descargas\cqc_tarsis'
+BASE = r'C:\LostHorizon\descargas\cqc_base'
+PIEZAS = r'C:\LostHorizon\descargas\cqc_tarsis'
 DEST = '/Game/Tarsis/Armas/Anims/CQC'
 UEFN_MESH = '/Game/Characters/UEFN_Mannequin/Meshes/SKM_UEFN_Mannequin'
 EXPORTAR = ['/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01',

@@ -7,9 +7,9 @@ uso:  python mcp_conmutar.py on     (tandas de trabajo: 53 toolsets)
 Solo cambia "Enabled" de AllToolsets en PruebaLumen.uproject; el servidor
 ModelContextProtocol sigue activo. Antes de escribir guarda PruebaLumen.uproject.bak-conmutar.
 El cambio vale al reabrir el editor (ciérralo antes)."""
-import json, shutil, sys
+import json, os, shutil, sys
 
-UPROJECT = r'D:\PruebaLumen\PruebaLumen\PruebaLumen.uproject'
+UPROJECT = os.path.join(os.environ.get('LH_PROYECTO') or r'C:\PruebaLumen\PruebaLumen', 'PruebaLumen.uproject')
 PLUGIN = 'AllToolsets'
 
 with open(UPROJECT, encoding='utf-8') as f:

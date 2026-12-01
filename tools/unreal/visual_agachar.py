@@ -3,12 +3,12 @@
 la pelvis y del pie mas bajo de CuerpoCuttlas, y lo que la camara esta bajada por agacharse; y una captura cada 1/30 s de
 juego. Capturar para el juego un momento, asi que durante las fotos el juego va a camara lenta (slomo 0.1) y el tiempo
 que se apunta es el del juego.
-Capturas en D:\\LostHorizon\\capturas-gaspA\\agachar\\<caso>_<nn>.png y la serie en agachar_medidas.txt.
+Capturas en C:\\LostHorizon\\capturas-gaspA\\agachar\\<caso>_<nn>.png y la serie en agachar_medidas.txt.
 Con builtins._agachar_sin_fotos = True solo mide."""
 import builtins, glob, os, shutil, time
 import unreal
 
-OUT = r'D:\LostHorizon\capturas-gaspA\agachar'
+OUT = r'C:\LostHorizon\capturas-gaspA\agachar'
 SHOTS = os.path.join(unreal.Paths.project_saved_dir(), 'Screenshots')
 V = unreal.Vector
 S = {'estado': 'arrancando', 'h': None, 'gen': None, 'espera': 0.0, 'L': [], 'caso': None, 't0': 0.0, 'n': 0,
