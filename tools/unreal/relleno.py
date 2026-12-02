@@ -835,7 +835,7 @@ def rehacer_huerto():
 def cambiar_camion():
     """El camión del pack (cabina moderna) fuera del desguace: hasta tener un vehículo de época, otro coche bajo lona."""
     for a in eas().get_all_level_actors():
-        if a.get_actor_label() in ('Relleno_Desguace_camion', 'Relleno_Desguace_coche_lona'):
+        if a.get_actor_label() in ('Relleno_Desguace_camion', 'Relleno_Desguace_coche_lona', 'Relleno_Desguace_ZIS42'):
             eas().destroy_actor(a)
     z0 = suelo(8600, 1900, 600)
     desguace_vehiculo(z0)
@@ -843,10 +843,18 @@ def cambiar_camion():
 
 
 def desguace_vehiculo(z0):
+    """El ZIS-42 de Fab (tools/unreal/zis42.py lo importa: no va en git) abandonado: hundido 12 cm, escorado hacia la
+    rueda trasera izquierda pinchada y algo girado. Sin él, el coche bajo lona de Poly Haven."""
+    z = unreal.load_asset('/Game/Tarsis/Atrezo/ZIS42/SM_ZIS42')
+    if z:
+        a = colocar_malla(z, 'Desguace_ZIS42', V(8650, 1800, z0 - 12), 8.0)
+        a.set_actor_rotation(R(-2.5, 1.8, 14.0), False)
+        return a
     c = unreal.load_asset('/Game/Tarsis/Atrezo/covered_car/SM_covered_car')
     if c:
         a = colocar_malla(c, 'Desguace_coche_lona', V(8650, 1800, z0), 8.0)
         a.set_actor_rotation(R(1.5, -1.0, 8.0), False)    # algo ladeado: le falta una rueda
+        return a
 
 
 def objetos_tandaI(M):
