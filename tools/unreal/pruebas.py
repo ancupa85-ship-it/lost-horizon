@@ -1398,7 +1398,9 @@ def prueba_materia():
     gr = esc('tierra', 'RugosidadEscala')
     check('la grava es más mate que la textura (la luna no la vuelve nieve)', gr is not None and gr >= 1.2, gr)
     rel = {n: esc(n, 'Relieve') for n in ('suelo', 'camino', 'muro')}
-    check('relieve reforzado (se lee con la luz rasante de las farolas)', all(v and v > 1.2 for v in rel.values()), rel)
+    # tanda «Megascans»: las normales de Megascans ya traen relieve de sobra (con 1,2 el asfalto salía de grava gruesa y
+    # brillante): basta con que el relieve esté puesto y no apagado
+    check('relieve puesto (se lee con la luz rasante de las farolas)', all(v and 0.5 <= v <= 1.5 for v in rel.values()), rel)
     # el camión: verde oliva oscuro (antes salía verde lima)
     m = unreal.load_object(None, '/Game/Tarsis/Materiales/MI_oliva_camion.MI_oliva_camion')
     c = mel.get_material_instance_vector_parameter_value(m, 'Tinte') if m else None

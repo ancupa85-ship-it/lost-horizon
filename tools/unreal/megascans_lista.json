@@ -1,0 +1,30 @@
+{
+ "_leeme": "Megascans de Fab (Quixel, gratis, licencia estándar de Fab: uso comercial sí, los archivos sueltos no se redistribuyen y NO van a git). megascans.py los monta desde /Game/Tarsis/Megascans/<id>. tipo: superficie, calcomania o modelo; uso: dónde va.",
+ "piezas": [
+  {"id": "hormigon_gastado", "listing": "adbb576f-3c8a-4a65-9153-2af38fa4b89e", "titulo": "Worn Concrete Wall", "tipo": "superficie", "uso": "muro"},
+  {"id": "hormigon_curtido", "listing": "9485cd8b-02f5-42c0-9cfd-097b5b7b7f55", "titulo": "Weathered Concrete Wall", "tipo": "superficie", "uso": "patio"},
+  {"id": "asfalto_viejo", "listing": "0c3fc4d2-bd68-4cb3-8090-19531f745b3b", "titulo": "Old Road", "tipo": "superficie", "uso": "asfalto"},
+  {"id": "grava_barro", "listing": "c70c0b68-d2f7-46bc-934d-58580068a173", "titulo": "Gravel and Mud", "tipo": "superficie", "uso": "camino"},
+  {"id": "suelo_barro", "listing": "a64ab663-9c55-44ef-aa07-5dbc6ef27d25", "titulo": "Muddy Ground", "tipo": "superficie", "uso": "camino_alt"},
+  {"id": "chapa_oxidada", "listing": "8def5dc1-da65-4e55-bc1d-248a2babd06b", "titulo": "Rusty Corrugated Metal", "tipo": "superficie", "uso": "chapa"},
+  {"id": "chapa_oxidada_2", "listing": "9edfca8b-f417-4625-8b4b-45e7528e9f0d", "titulo": "Rusty Corrugated Metal Sheet", "tipo": "superficie", "uso": "chapa_alt"},
+  {"id": "tierra_arada", "listing": "21e083bc-f3df-4ad5-bc30-d36bbf65410d", "titulo": "Ploughed Soil", "tipo": "superficie", "uso": "huerto"},
+  {"id": "grieta_1", "listing": "3c36623d-b765-4e40-bff9-b23e3909359f", "titulo": "Industrial Decal Concrete Crack 01", "tipo": "calcomania", "uso": "grieta"},
+  {"id": "grieta_2", "listing": "2766256e-9b07-45e7-b6f6-84e6b02c32b7", "titulo": "Concrete Crack", "tipo": "calcomania", "uso": "grieta"},
+  {"id": "oxido", "listing": "4320f370-adab-4253-8662-927185e238fd", "titulo": "Military Trenches Decal Metal Rust 01", "tipo": "calcomania", "uso": "oxido"},
+  {"id": "goteo", "listing": "ff00c083-8e31-435e-8dfc-6b2c4528eea3", "titulo": "Industrial Decal Leak 02", "tipo": "calcomania", "uso": "goteo"},
+  {"id": "mancha_barro", "listing": "0c20290d-5a14-4003-aaec-eba1704a4f01", "titulo": "Mud Stain", "tipo": "calcomania", "uso": "barro"},
+  {"id": "salpicon_barro", "listing": "0b2a9415-60e9-4636-a765-0e7a606ce143", "titulo": "Mud Splash", "tipo": "calcomania", "uso": "barro"},
+  {"id": "aceite", "listing": "a84bb6b8-ccf4-43df-885d-d517e5e0d52f", "titulo": "Oil Stain", "tipo": "calcomania", "uso": "aceite"},
+  {"id": "caja_militar", "listing": "2975fab6-4b49-42ee-a80f-92a34695a03e", "titulo": "Military Trenches Storage Crate Wood M 01", "tipo": "modelo", "uso": "caja"},
+  {"id": "caja_militar_2", "listing": "b4813598-02a0-42bc-b9da-3d9e2946cafe", "titulo": "Wooden Military Crate", "tipo": "modelo", "uso": "caja"},
+  {"id": "sacos_barrera", "listing": "faf00b4b-6eac-4f9d-9f40-db96763cbd10", "titulo": "Sandbag Barrier", "tipo": "modelo", "uso": "sacos"},
+  {"id": "sacos_monton", "listing": "5bb343d3-f805-4a3b-bced-d3cb7e5692e2", "titulo": "Sandbag Pile", "tipo": "modelo", "uso": "sacos"},
+  {"id": "pale", "listing": "2f378c98-78f4-49cc-a45d-97b9b536efd6", "titulo": "Wooden Pallet", "tipo": "modelo", "uso": "pale"},
+  {"id": "bidon", "listing": "8defe8ec-f655-4e87-8fde-1689af94597c", "titulo": "Rusty Metal Barrel", "tipo": "modelo", "uso": "bidon"},
+  {"id": "escombro_1", "listing": "07ff8eff-30f7-4d10-b78a-21907711e4c0", "titulo": "Concrete Rubble Pile", "tipo": "modelo", "uso": "escombro"},
+  {"id": "escombro_2", "listing": "ea48c027-9dc7-4ce5-80d0-8f148f7678fa", "titulo": "Cement Rubble", "tipo": "modelo", "uso": "escombro"},
+  {"id": "barrera", "listing": "8ce89649-c62a-4779-96fa-ca8ed4006287", "titulo": "Concrete Barrier", "tipo": "modelo", "uso": "barrera"},
+  {"id": "roca", "listing": "481b2d60-e602-40b7-82b6-51eeb938ad34", "titulo": "Rock Granite", "tipo": "modelo", "uso": "roca"}
+ ]
+}
