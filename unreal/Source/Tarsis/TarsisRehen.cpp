@@ -24,6 +24,18 @@
 
 // Textos solo en ASCII: MSVC lee los .cpp sin BOM como si no fueran UTF-8.
 
+namespace
+{
+	// El peon del GASP (BP_CuttlasGASP) pone su MaxWalkSpeed en cada fotograma segun la marcha (WalkSpeeds, RunSpeeds,
+	// SprintSpeeds: adelante, de lado, atras). Con el rehen, las marchas rapidas pasan a ir como andar.
+	FVector* PawnSpeeds(APawn* P, const TCHAR* Name)
+	{
+		if (!P) return nullptr;
+		FStructProperty* S = FindFProperty<FStructProperty>(P->GetClass(), Name);
+		return (S && S->Struct == TBaseStructure<FVector>::Get()) ? S->ContainerPtrToValuePtr<FVector>(P) : nullptr;
+	}
+}
+
 bool ATarsisDirector::HostageActive() const
 {
 	return Hostage != nullptr && Hostage->State != ETarsisGuardState::Down;
@@ -72,6 +84,14 @@ bool ATarsisDirector::TakeHostage(ATarsisGuard* G)
 		HostageSavedWalk = PM->MaxWalkSpeed;
 		PM->MaxWalkSpeed = HostageSavedWalk * HostageWalkMul;
 	}
+	HostageSavedGaits.Reset();
+	if (const FVector* W = PawnSpeeds(C, TEXT("WalkSpeeds")))
+	{
+		for (const TCHAR* N : { TEXT("RunSpeeds"), TEXT("SprintSpeeds") })
+		{
+			if (FVector* V = PawnSpeeds(C, N)) { HostageSavedGaits.Add(FName(N), *V); *V = *W; }
+		}
+	}
 	PlaySfx(TEXT("empujon"), G->GetActorLocation() + FVector(0.0f, 0.0f, 100.0f), 0.5f);
 	SaySubtitle(G->GuardName.ToUpper(), Tx(TEXT("rehen_cogido"), TEXT("Eh, eh! Tranquilo... tranquilo.")), 2.5f);
 	Teach(TEXT("ensena_rehen"), TEXT("REHEN\n{0} va delante de ti: los que miran no disparan por no darle. Andas despacio. Suelta la E para soltarlo: a los diez segundos dara la alarma si no le duermes o le derribas."), { G->GuardName.ToUpper() }, 7.0f);
@@ -86,7 +106,9 @@ void ATarsisDirector::ReleaseHostage()
 	if (ACharacter* C = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
 	{
 		if (UCharacterMovementComponent* PM = C->GetCharacterMovement()) { if (HostageSavedWalk > 0.0f) PM->MaxWalkSpeed = HostageSavedWalk; }
+		for (const TPair<FName, FVector>& S : HostageSavedGaits) { if (FVector* V = PawnSpeeds(C, *S.Key.ToString())) *V = S.Value; }
 	}
+	HostageSavedGaits.Reset();
 	HostageSavedWalk = 0.0f;
 	if (!G) return;
 	G->SetActorEnableCollision(true);
@@ -202,6 +224,11 @@ void ATarsisDirector::HostageTick(float DeltaSeconds)
 	const float Dz = G->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	G->SetActorLocationAndRotation(C->GetActorLocation() + Yaw.Vector() * HostageOffset + FVector(0.0f, 0.0f, Dz), Yaw, false, nullptr, ETeleportType::TeleportPhysics);
 	G->StunT = FMath::Max(G->StunT, 1.0f);
+	// despacio con el rehen delante (otras partes del juego reponen la velocidad al correr o al soltar un cuerpo)
+	if (UCharacterMovementComponent* PM = C->GetCharacterMovement())
+	{
+		if (HostageSavedWalk > 0.0f) PM->MaxWalkSpeed = FMath::Min(PM->MaxWalkSpeed, HostageSavedWalk * HostageWalkMul);
+	}
 	HostageGestureT -= DeltaSeconds;
 	if (HostageGestureT <= 0.0f) { HostageGestureT = 3.0f; G->PlayGesture(FName(TEXT("manos")), 3.2f); }
 	HostageT += DeltaSeconds;

@@ -2399,6 +2399,7 @@ public:
 	TWeakObjectPtr<class ATarsisGuard> PendingGrab;
 	float InteractHeldT = -1.0f;
 	float HostageSavedWalk = 0.0f;
+	TMap<FName, FVector> HostageSavedGaits;
 	float HostageGestureT = 0.0f;
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Rehen")
 	bool TakeHostage(class ATarsisGuard* G);
