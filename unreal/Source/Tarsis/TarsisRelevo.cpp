@@ -289,6 +289,7 @@ void ATarsisDirector::ReliefTick(float DeltaSeconds)
 			P.Relief = R;
 			P.Phase = 1;
 			P.T = 0.0f;
+			P.Settle = 0.0f;
 			P.bHeard = P.bMurmur = false;
 			break;
 		case 1:
@@ -297,6 +298,12 @@ void ATarsisDirector::ReliefTick(float DeltaSeconds)
 			if (!R->IsOnErrand() && R->State == ETarsisGuardState::Patrol && !R->Errand(P.Ladder, P.Loc, 240.0f)) break;
 			if (R->State != ETarsisGuardState::Patrol) { if (P.T > 240.0f) { P.Phase = 0; P.NextAt = MissionTime + ReliefEvery; } break; }
 			if (!R->AtErrand() && P.T < 240.0f) break;
+			// tanda «Pulido + rehén»: «ha llegado» no es «esta quieto». Con el GASP el relevo aun da un paso de 1,2 m (a
+			// 2 m/s) despues de llegar, y si el centinela baja ya, ese paso le deja hombro con hombro (89 cm en el PC
+			// nuevo). El centinela baja cuando el relevo lleva medio segundo quieto, y se le coloca respecto a donde esta
+			if (P.T < 240.0f && R->GetVelocity().Size2D() > 15.0f) { P.Settle = 0.0f; break; }
+			P.Settle += DeltaSeconds;
+			if (P.Settle < 0.5f && P.T < 240.0f) break;
 			// ha llegado: ¿esta el centinela en su sitio?
 			if (!S || S->State == ETarsisGuardState::Down || !S->bTowerSentry || FVector::Dist(S->GetActorLocation(), P.Loc) > 300.0f)
 			{

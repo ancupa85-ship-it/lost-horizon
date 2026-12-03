@@ -498,6 +498,7 @@ EXPO = {'ev': 0.0, 'luna': 1.1, 'cielo': 0.8}
 # más (materiales.py, ALBEDO) y la farola da menos: el charco de luz tiene color y alrededor queda penumbra.
 LUZ_FUERTE = 'luz_fuerte'
 FAROLA_LM, FOCO_LM, APLIQUE_LM = 300.0, 800.0, 150.0
+FAROLA_RADIO = 10.0   # tanda «Pulido + rehén» (antes 0: sombra dura y escalonada)
 HANGAR_SOMBRA = True   # si la VRAM no da, False (y la luz se ve algo por fuera de la nave)
 # tanda 26: qué farolas dibujan sombra (assets/unreal/mision1.json, ajustes.montaje). Hasta la 25 ninguna: bajo una
 # farola no tenías sombra. Ahora la sombra del jugador delata (ATarsisDirector::ShadowTick) y solo cuentan las luces que
@@ -575,6 +576,10 @@ for i, l in enumerate(DATA['lights']):
         a.tags = [unreal.Name(LUZ_FUERTE)]
         c.set_editor_property('cast_shadows', farola_con_sombra('%s_%d' % (l['name'], i)))
         c.set_editor_property('volumetric_scattering_intensity', 1.5)
+        # tanda «Pulido + rehén»: el borde escalonado de las sombras (cajas, tu silueta). Con radio de fuente 0 la sombra
+        # virtual es dura y el filtro (SMRT) no tiene penumbra que suavizar: se ven los texeles en escalera. Una bombilla de
+        # sodio mide unos 10 cm: con ese radio el borde se suaviza sin cambiar la luz (no aclara nada)
+        c.set_editor_property('source_radius', FAROLA_RADIO)
     else:
         pos = list(l['pos'])
         # ajuste 25d: la bombilla del archivo (17, -35) iba en el eje de su puerta, a 3,75 m del hueco, y por el canto del

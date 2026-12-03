@@ -170,7 +170,7 @@ def prueba_datos():
     """La misión en datos: todo texto del C++ está en mision1.json, y el director tiene lo que dice el .json."""
     d = director()
     src = ''
-    for f in ('TarsisDirector.cpp', 'TarsisGuard.cpp', 'TarsisHUD.cpp', 'TarsisCodec.cpp', 'TarsisTorch.cpp', 'TarsisEmisora.cpp', 'TarsisCalabozo.cpp', 'TarsisCombat.cpp', 'TarsisEquipo.cpp', 'TarsisCaja.cpp', 'TarsisCharlas.cpp', 'TarsisBengala.cpp', 'TarsisTactica.cpp', 'TarsisMoral.cpp'):
+    for f in ('TarsisDirector.cpp', 'TarsisGuard.cpp', 'TarsisHUD.cpp', 'TarsisCodec.cpp', 'TarsisTorch.cpp', 'TarsisEmisora.cpp', 'TarsisCalabozo.cpp', 'TarsisCombat.cpp', 'TarsisEquipo.cpp', 'TarsisCaja.cpp', 'TarsisCharlas.cpp', 'TarsisBengala.cpp', 'TarsisTactica.cpp', 'TarsisMoral.cpp', 'TarsisRehen.cpp'):
         src += open(os.path.join(ROOT, 'unreal', 'Source', 'Tarsis', f), encoding='utf-8').read()
     claves = set(re.findall(r'(?:Tx|Teach)\(TEXT\("([a-z0-9_]+)"\)', src))
     claves |= {'voz_' + k for k in re.findall(r'Key == TEXT\("([a-z]+)"\)\) T = TEXT', src)}
@@ -5662,10 +5662,64 @@ def prueba_moral():
     check('un compañero que cae baja la moral de todos', ca.get_editor_property('morale') < m1 and P('morale_shocks') >= 2, (m1, ca.get_editor_property('morale')))
     aparte()
 
+def prueba_rehen():
+    """Tanda «Pulido + rehén». Por la espalda, rehén: va delante, andas despacio, los que miran no disparan (salvo la orden
+    de Alarcón, y ni con ella los que tienen un lazo con él); Sanz abre el portón por Lobato; los de moral baja se quedan
+    helados; soltado, da la alarma a los 10 s salvo que le derribes; herido o muerto cuenta así en el parte."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    for g in guardias():
+        g.hold(0.0)
+    mo, ib, pe, ve, lo, sa = guardia('Moya'), guardia('Ibarra'), guardia('Peris'), guardia('Vega'), guardia('Lobato'), guardia('Sanz')
+    check('los lazos están en los guardias (cuñados, primos y Sanz por Lobato)', 'Moya' in list(ib.get_editor_property('hostage_ties')) and 'Vega' in list(pe.get_editor_property('hostage_ties'))
+          and sa.get_editor_property('gate_for') == 'Lobato')
+    # tomar de rehén a Moya por la espalda
+    detras_de(mo, 110); yield 0.3
+    check('por la espalda, el aviso ofrece el rehén (mantener E)', 'REHEN' in str(d.interact_prompt()), d.interact_prompt())
+    w0 = jugador().get_component_by_class(unreal.CharacterMovementComponent).get_editor_property('max_walk_speed')
+    check('lo tomas de rehén', d.take_hostage(mo) and d.hostage_active() and P('hostages_taken') == 1)
+    yield 0.5
+    w1 = jugador().get_component_by_class(unreal.CharacterMovementComponent).get_editor_property('max_walk_speed')
+    pj, pm = jugador().get_actor_location(), mo.get_actor_location()
+    check('va delante de ti y andas despacio', 40 < dist2d(pj, pm) < 110 and w1 < w0 * 0.6, '%d cm, %.0f -> %.0f' % (dist2d(pj, pm), w0, w1))
+    check('el aviso dice que lo tienes', 'REHEN' in str(d.interact_prompt()) and 'MOYA' in str(d.interact_prompt()), d.interact_prompt())
+    # quién dispara
+    check('los que te ven no disparan por no darle', d.hostage_holds_fire(ve) and d.hostage_holds_fire(lo))
+    d.order_fire(); yield 0.1
+    check('con la orden de Alarcón, disparan', not d.hostage_holds_fire(ve) and P('fire_ordered'))
+    check('menos su cuñado Ibarra, ni con la orden', d.hostage_holds_fire(ib))
+    # herido en el parte
+    d.hostage_shot(); yield 0.1
+    check('un tiro le da: herido (y así en el parte)', mo.get_editor_property('hostage_wounded') and d.people_state().get('Moya') == 'herido' and 'Moya' in list(P('hostage_names')),
+          d.people_state().get('Moya'))
+    # soltarlo: alarma a los 10 s
+    d.release_hostage(); yield 0.2
+    check('al soltarlo vuelve a andar y tú también', not d.hostage_active() and jugador().get_component_by_class(unreal.CharacterMovementComponent).get_editor_property('max_walk_speed') == w0)
+    aparte()
+    a0 = P('hostage_alarms')
+    yield 10.8
+    check('a los 10 s da la alarma', P('hostage_alarms') == a0 + 1 and estado(mo) in ('ALERT', 'SEARCH', 'SUSPICIOUS'), estado(mo))
+    # soltado y derribado: no hay alarma
+    for g in guardias():
+        g.hold(0.0)
+    yield 0.5
+    detras_de(pe, 110); yield 0.3
+    d.take_hostage(pe); yield 0.3
+    d.release_hostage(); pe.knock_out(); yield 10.8
+    check('si le derribas al soltarlo, no da la alarma', P('hostage_alarms') == a0 + 1)
+    # Sanz abre el portón por Lobato
+    l = lo.get_actor_location(); detras_de(lo, 110); yield 0.3
+    check('Lobato de rehén', d.take_hostage(lo))
+    s = sa.get_actor_location(); jugador().set_actor_location(V(s.x - 600, s.y, max(s.z, 100)), False, True); yield 0.5
+    check('con Lobato delante, Sanz no dispara ni con la orden', d.hostage_holds_fire(sa))
+    check('se lo pides (T) y Sanz abre el portón', d.hostage_ask_gate() and P('hostage_gates') == 1)
+    d.release_hostage(); lo.knock_out(); yield 0.3
+    aparte()
+
 FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_guardias], [prueba_menu, prueba_musica, prueba_controles, prueba_opciones],
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas],
-            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral]]
+            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen]]
 PRUEBAS = []
 
 
@@ -5712,6 +5766,8 @@ def _limpieza(siguiente):
         # disparan y cortan la antena para medir otra cosa: con la moral rota los guardias irían en pareja y se quedarían helados)
         d.set_editor_property('morale_rule', siguiente in (prueba_moral,))
         d.set_editor_property('charlas_rule', siguiente in (prueba_charlas2,))
+        # tanda «Pulido + rehén»: el rehén solo en su prueba (las demás derriban con la E y miden quién dispara)
+        d.set_editor_property('hostage_rule', siguiente in (prueba_rehen,))
         # tu sombra (tanda 26) solo en su prueba: las demás plantan al jugador bajo farolas para medir otra cosa
         d.set_editor_property('shadow_tells', siguiente is prueba_sombra)
         # tanda 28: contestar por radio y pedir apoyo, solo en sus pruebas (las demás derriban guardias y rompen farolas para medir otra cosa)

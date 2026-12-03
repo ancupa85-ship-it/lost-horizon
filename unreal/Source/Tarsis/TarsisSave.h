@@ -72,6 +72,7 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Tarsis") bool bRoigRicino = false;             // tanda H: oiste a Roig («Ricino se ha secado»)
 	UPROPERTY(VisibleAnywhere, Category = "Tarsis") bool bSpareKey = false;               // tanda H: entraste con la llave de repuesto de Peris
 	UPROPERTY() TArray<FString> Report;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") TArray<FString> Hostages;   // tanda «Pulido + rehén»: a quien tomaste de rehen
 
 	// ---- opciones
 	UPROPERTY() float Sensitivity = 1.0f;

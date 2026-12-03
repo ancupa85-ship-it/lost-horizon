@@ -152,6 +152,7 @@ struct FTarsisPost
 	float T = 0.0f;
 	float Wait = 0.0f;
 	float EmptySince = 0.0f;
+	float Settle = 0.0f;   // tanda «Pulido + rehén»: cuánto lleva el relevo quieto al pie de la escalera
 	int32 Phase = 0;
 	int32 Line = 0;
 	bool bHeard = false;
@@ -2352,6 +2353,76 @@ public:
 	int32 MoraleLastBase = 0;
 	TSet<FString> MoraleDown;
 	bool bMoraleInit = false;
+
+	// ---- tanda «Pulido + rehén» (TarsisRehen.cpp): agarrar por detras y mantener la E = rehen delante, andando despacio.
+	// Los que te ven dan el alto pero no disparan (salvo los centinelas, y todos cuando Alarcon da la orden por radio;
+	// los que tienen un lazo con el rehen, ni con la orden). Al soltarlo da la alarma a los HostageAlarmDelay s.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Rehen")
+	bool bHostageRule = true;
+	/** Cuanto hay que mantener la E (s) por la espalda para tomarlo de rehen; soltarla antes es el derribo de siempre. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Rehen")
+	float HostageHoldKeySeconds = 0.35f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Rehen")
+	float HostageWalkMul = 0.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Rehen")
+	float HostageOffset = 70.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Rehen")
+	float HostageAlarmDelay = 10.0f;
+	/** Con la base en alerta y el rehen a la vista, a los tantos segundos Alarcon ordena por radio disparar. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Rehen")
+	float HostageOrderDelay = 25.0f;
+	/** Con la orden dada, probabilidad de que un tiro le de al rehen en vez de a ti. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Rehen")
+	float HostageHitChance = 0.35f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Rehen")
+	TObjectPtr<class ATarsisGuard> Hostage;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Rehen")
+	bool bFireOrdered = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Rehen")
+	float HostageT = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Rehen")
+	int32 HostagesTaken = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Rehen")
+	int32 HostageHeldFire = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Rehen")
+	int32 HostageHits = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Rehen")
+	int32 HostageAlarms = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Rehen")
+	int32 HostageFreezes = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Rehen")
+	int32 HostageGates = 0;
+	/** A quien has tomado de rehen (va al parte, para la mision siguiente). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Rehen")
+	TArray<FString> HostageNames;
+	TArray<TPair<TWeakObjectPtr<class ATarsisGuard>, float>> HostageFreed;
+	TWeakObjectPtr<class ATarsisGuard> PendingGrab;
+	float InteractHeldT = -1.0f;
+	float HostageSavedWalk = 0.0f;
+	float HostageGestureT = 0.0f;
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Rehen")
+	bool TakeHostage(class ATarsisGuard* G);
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Rehen")
+	void ReleaseHostage();
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Rehen")
+	bool HostageActive() const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Rehen")
+	bool CanTakeHostage(const class ATarsisGuard* G) const;
+	/** Este guardia no te dispara por no darle al rehen. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Rehen")
+	bool HostageHoldsFire(const class ATarsisGuard* G) const;
+	/** Con el rehen, la tecla de interrogar: pedirle al que le tiene aprecio que abra el porton (Sanz con Lobato). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Rehen")
+	bool HostageAskGate();
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Rehen")
+	void HostageShot();
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Rehen")
+	void OrderFire();
+	FString HostagePrompt() const;
+	FString HostageSuffix(const class ATarsisGuard* G) const;
+	void HostageTick(float DeltaSeconds);
+	void InteractKeyDown();
+	void InteractKeyUp();
 
 	// ---- tanda 47: cuerpo de Cuttlas y tercera persona (TarsisTercera.cpp). La G alterna
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Tercera")

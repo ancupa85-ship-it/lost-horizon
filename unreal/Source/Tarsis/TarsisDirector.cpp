@@ -327,7 +327,7 @@ TMap<FString, FString> ATarsisDirector::PeopleState() const
 	for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It)
 	{
 		if (It->GuardName.IsEmpty()) continue;
-		const TCHAR* St = It->bDead ? TEXT("muerto") : It->bAlly ? TEXT("aliado") : It->State == ETarsisGuardState::Down ? TEXT("dormido") : TEXT("vivo");
+		const TCHAR* St = It->bDead ? TEXT("muerto") : It->bAlly ? TEXT("aliado") : It->bHostageWounded ? TEXT("herido") : It->State == ETarsisGuardState::Down ? TEXT("dormido") : TEXT("vivo");
 		M.Add(It->GuardName, St);
 	}
 	// Ramos aliado sale de la base por su cuenta: puede no estar ya en el mundo
@@ -461,6 +461,7 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	CharlasTick(DeltaSeconds);    // tanda «Charlas y moral»: las ocho charlas nuevas y lo que abren
 	MoraleTick(DeltaSeconds);
 	HoldUpTick(DeltaSeconds);
+	HostageTick(DeltaSeconds);    // tanda «Pulido + rehén»
 	FlareTick(DeltaSeconds);
 	TacticsTick(DeltaSeconds);
 	DogTick(DeltaSeconds);
@@ -576,6 +577,7 @@ FString ATarsisDirector::InteractPrompt() const
 	if (bCapturing) return FString();
 	if (bHiding) return Tx(TEXT("p_taquilla_salir"), TEXT("E   SALIR DE LA TAQUILLA"));
 	if (bRiding) return bDone ? FString() : Tx(TEXT("p_camion_bajar"), TEXT("E   BAJAR DEL CAMION"));
+	if (HostageActive()) return HostagePrompt();   // tanda «Pulido + rehén»
 	{ const FString CP = CuerpoPrompt(); if (!CP.IsEmpty()) return CP; }   // tanda K: revolverse, golpear el fusil, recogerlo
 	{ const FString SP = StashPrompt(); if (!SP.IsEmpty()) return SP; }   // tanda G: meter el cuerpo en una taquilla o un cajon
 	if (Dragged) return Tx(TEXT("p_soltar"), TEXT("E   SOLTAR EL CUERPO"));
@@ -585,7 +587,7 @@ FString ATarsisDirector::InteractPrompt() const
 	{ const FString L = LadderPrompt(); if (!L.IsEmpty()) return L; }
 	if (ATarsisGuard* T = TakedownTarget())
 	{
-		return (T->GuardName.Equals(TEXT("Ramos"), ESearchCase::IgnoreCase) && !bRamosTalked) ? Tx(TEXT("p_ramos_agarrar"), TEXT("E   AGARRAR A RAMOS")) : (CanInterrogate(T) ? Tx(TEXT("p_derribar_int"), TEXT("E   DERRIBAR        {0}   INTERROGAR"), { KeyLabel(10) }) : Tx(TEXT("p_derribar"), TEXT("E   DERRIBAR"))) + KillPromptSuffix(T);
+		return (T->GuardName.Equals(TEXT("Ramos"), ESearchCase::IgnoreCase) && !bRamosTalked) ? Tx(TEXT("p_ramos_agarrar"), TEXT("E   AGARRAR A RAMOS")) : (CanInterrogate(T) ? Tx(TEXT("p_derribar_int"), TEXT("E   DERRIBAR        {0}   INTERROGAR"), { KeyLabel(10) }) : Tx(TEXT("p_derribar"), TEXT("E   DERRIBAR"))) + KillPromptSuffix(T) + HostageSuffix(T);
 	}
 	if (ShoveTarget()) return Tx(TEXT("p_empujar"), TEXT("E   EMPUJAR (queda aturdido 2 s; hace ruido)"));
 	if (FacingAlertGuard()) return Tx(TEXT("p_te_ve"), TEXT("TE VE: huye, rodealo o distraelo ({0})"), { KeyLabel(2) });
@@ -3999,7 +4001,9 @@ void ATarsisDirector::BindAll()
 	InputComponent->KeyBindings.Reset();
 	InputComponent->BindKey(ActionKeys[0], IE_Pressed, this, &ATarsisDirector::ToggleCrouch);
 	if (ActionKeys[0] != EKeys::LeftControl) InputComponent->BindKey(EKeys::LeftControl, IE_Pressed, this, &ATarsisDirector::ToggleCrouch);
-	InputComponent->BindKey(ActionKeys[1], IE_Pressed, this, &ATarsisDirector::Interact);
+	// tanda «Pulido + rehén»: la E pulsada es lo de siempre; mantenida por la espalda de un guardia, rehen (y al soltarla, lo sueltas)
+	InputComponent->BindKey(ActionKeys[1], IE_Pressed, this, &ATarsisDirector::InteractKeyDown);
+	InputComponent->BindKey(ActionKeys[1], IE_Released, this, &ATarsisDirector::InteractKeyUp);
 	InputComponent->BindKey(ActionKeys[2], IE_Pressed, this, &ATarsisDirector::ThrowStone);
 	InputComponent->BindKey(ActionKeys[3], IE_Pressed, this, &ATarsisDirector::ToggleBinoculars);
 	InputComponent->BindKey(ActionKeys[5], IE_Pressed, this, &ATarsisDirector::CycleWeather);
@@ -4220,6 +4224,7 @@ void ATarsisDirector::BuildReport()
 	if (bRamosAlly) L.Add(bMarsh ? TEXT("El soldado Ramos no se presento a la diana. Se le da por desertor.")
 		: TEXT("El soldado Ramos no se presento a la diana. Se le busca en Trebujena."));
 	else if (bRamosDowned) L.Add(TEXT("A Ramos lo encontraron sin sentido. No recuerda nada, o eso dice."));
+	for (const FString& H : HostageNames) L.Add(FString::Printf(TEXT("El soldado %s declara que lo tomaron de rehen a punta de pistola."), *H));
 	L.Add(TEXT(""));
 	// consecuencias para la siguiente noche (las leerá la misión 2)
 	TArray<FString> Cons;
@@ -4232,6 +4237,7 @@ void ATarsisDirector::BuildReport()
 	if (bKey || bSpare) Cons.Add(TEXT("cerradura nueva en la jefatura"));
 	if (Killed.Num() > 0) Cons.Add(TEXT("nadie hace la ronda solo"));
 	if (bLeftByTruck) Cons.Add(TEXT("en el control registran todos los camiones"));
+	if (HostageNames.Num() > 0) Cons.Add(TEXT("nadie hace guardia de espaldas"));
 	L.Add(Cons.Num() > 0 ? FString::Printf(TEXT("LA PROXIMA NOCHE: %s."), *FString::Join(Cons, TEXT(", "))) : FString(TEXT("LA PROXIMA NOCHE: todo sigue igual. Nadie sabe que estuviste.")));
 	L.Add(FString::Printf(TEXT("SIGILO: %d puntos - %s"), Score, *Rank));
 	const bool bRicino = CodecTaken.Contains(TEXT("roig_ricino"));
@@ -4264,6 +4270,7 @@ void ATarsisDirector::BuildReport()
 	S->bRoigRicino = bRicino;
 	S->bSpareKey = bSpare;
 	S->Report = L;
+	S->Hostages = HostageNames;
 	S->Difficulty = Difficulty;
 	UGameplayStatics::SaveGameToSlot(S, TEXT("TarsisParte"), 0);
 }

@@ -211,6 +211,16 @@ public:
 	float SurrenderT = 0.0f;
 	/** Umbral de moral baja del director (-1: regla apagada). */
 	static float GMoraleLow;
+	// ---- tanda «Pulido + rehén»
+	/** Con quien tiene un lazo (cunados, primos): si es el rehen, no dispara ni con la orden (mision1.json, hostage_ties). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Rehen")
+	TArray<FString> HostageTies;
+	/** Si el rehen es este (Sanz: Lobato), te abre el porton si se lo pides. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Rehen")
+	FString GateFor;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Rehen")
+	bool bHostageWounded = false;
+	float HostageFreezeCool = 0.0f;
 
 	/** Tanda 37: a que distancia te tiene a tiro y en que radio busca donde cubrirse (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Armado")

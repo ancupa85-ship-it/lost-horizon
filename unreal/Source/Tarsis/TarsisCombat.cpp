@@ -97,7 +97,7 @@ bool ATarsisGuard::ArmedTick(float DeltaSeconds, APawn* Player, float V)
 	const float PlSpeed = D->PlayerSpeedOverride >= 0.0f ? D->PlayerSpeedOverride : Player->GetVelocity().Size2D();
 	// Y nadie detiene sin haber dado antes el alto: el que te encuentra escondido te apunta primero
 	const bool bWarned = D->bHalt && D->HaltT > D->HaltGrace;
-	if (V > 0.0f && Dist < CatchDistance && !D->bFleeing && bWarned && (D->ArrestGuard == this || PlSpeed < 40.0f)) { Caught(Player); return true; }
+	if (V > 0.0f && Dist < CatchDistance && !D->bFleeing && bWarned && (D->ArrestGuard == this || PlSpeed < 40.0f) && !D->HostageActive()) { Caught(Player); return true; }
 	// tanda N2: si le toca flanquear, va a su punto (a un lado del que te fija, nunca a oscuras solo)
 	const FVector FlankP = D->FlankPointOf(this);
 	// tanda R: llegar con holgura (120 cm) y no salir hasta alejarse 250; alli se queda apuntando, sin buscar cobertura
@@ -209,6 +209,12 @@ void ATarsisGuard::FireAt(APawn* Player, float Dist, float V, ATarsisDirector* D
 {
 	// tanda Q: turnos. En el duelo, y 0,8 s despues de cada intercambio, nadie mas dispara; fuera, uno a la vez
 	if (D && !D->MayFire(this)) { ShotT = 0.3f; return; }
+	// tanda «Pulido + rehén»: no dispara por no darle al rehen; si dispara (la orden de Alarcon), puede darle a el
+	if (D && D->HostageActive())
+	{
+		if (D->HostageHoldsFire(this)) { ShotT = 0.6f; ++D->HostageHeldFire; return; }
+		if (FMath::FRand() < D->HostageHitChance) { ShotT = D->ShotInterval; D->HostageShot(); return; }
+	}
 	ShotT = D->ShotInterval * FMath::FRandRange(0.8f, 1.3f);
 	const ACharacter* C = Cast<ACharacter>(Player);
 	float Chance = FMath::Clamp(1.05f - Dist / 2200.0f, 0.15f, 0.9f) * FMath::Lerp(0.5f, 1.0f, FMath::Clamp(V, 0.0f, 1.0f));

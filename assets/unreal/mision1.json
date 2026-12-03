@@ -295,15 +295,35 @@
    },
    "Peris": {
     "morale_base": 62.0,
-    "surrender_rule": 1
+    "surrender_rule": 1,
+    "hostage_ties": [
+     "Vega"
+    ]
    },
    "Ibarra": {
     "morale_base": 85.0,
-    "surrender_rule": 0
+    "surrender_rule": 0,
+    "hostage_ties": [
+     "Moya"
+    ]
    },
    "Moya": {
     "morale_base": 80.0,
-    "surrender_rule": 0
+    "surrender_rule": 0,
+    "hostage_ties": [
+     "Ibarra"
+    ]
+   },
+   "Vega": {
+    "hostage_ties": [
+     "Peris"
+    ]
+   },
+   "Sanz": {
+    "hostage_ties": [
+     "Lobato"
+    ],
+    "gate_for": "Lobato"
    }
   },
   "montaje": {
@@ -1210,7 +1230,15 @@
   "rinde_lobato": "No dispare! Yo nunca he disparado a nadie... Tome, tome el fusil.",
   "ensena_rinde": "SE RINDE\n{0} levanta las manos y no da la voz. Derribalo (E) o interrogalo ({1}) antes de que se rehaga.",
   "p_pase_azul": "E   COGER EL PASE AZUL",
-  "pase_azul": "PASE AZUL\n\"Valido para el control de salida. Necesita el sello del cabo Sanz.\""
+  "pase_azul": "PASE AZUL\n\"Valido para el control de salida. Necesita el sello del cabo Sanz.\"",
+  "p_rehen_mantener": "        (mantener E: REHEN)",
+  "p_rehen": "REHEN: {0}      suelta E para soltarlo      {1}   HABLAR",
+  "rehen_cogido": "Eh, eh! Tranquilo... tranquilo.",
+  "ensena_rehen": "REHEN\n{0} va delante de ti: los que miran no disparan por no darle. Andas despacio. Suelta la E para soltarlo: a los diez segundos dara la alarma si no le duermes o le derribas.",
+  "rehen_orden": "A todas las unidades: disparad. Al rehen ya lo lloraremos.",
+  "rehen_herido": "Aaah! Que me dais a mi, animales!",
+  "rehen_porton": "Vale, vale! Abro. Pero a el no le toques. Sal y sueltalo.",
+  "rehen_nadie": "(Aqui nadie va a abrirte nada por el.)"
  },
  "datos": [
   {
