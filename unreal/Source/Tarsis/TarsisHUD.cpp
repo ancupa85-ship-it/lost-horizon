@@ -671,75 +671,125 @@ void ATarsisHUD::DrawHint(ATarsisDirector* D)
 
 void ATarsisHUD::DrawMindMap(ATarsisDirector* D)
 {
-	// tanda 41: una ficha por soldado, con lo que sabes de cada uno, y lineas entre los que une algun dato
+	// tanda 41, rehecho el 03-12-2026 (Andres no lo entendia: la rejilla de diecisiete fichas no dejaba leer nada).
+	// Izquierda: las pestañas (TODOS LOS DATOS y una por ficha, con cuantos datos sabes). Derecha: la elegida, con
+	// LO QUE SABES (cada dato entero, si esta oido o comprobado y «te permite: ...») y despues su RUTINA.
 	if (!D || !D->bMindMap || D->bMenu || D->bCodec) return;
-	// tanda J: con el plano de la jefatura, las fichas a la izquierda y el plano a la derecha
-	const bool bPlan = D->PlanKnown();
-	const float FullX = Canvas->ClipX, Y = Canvas->ClipY, S = UiScale();
-	const float X = bPlan ? FullX * 0.5f : FullX;
-	Panel(0.0f, 0.0f, FullX, Y, FLinearColor(0.01f, 0.015f, 0.012f, 0.9f));
-	if (bPlan) DrawPlan(D, FullX * 0.5f, 90.0f * S, FullX * 0.5f - 40.0f * S, Y - 150.0f * S);
-	TArray<FString> Cards;
-	for (const FTarsisFact& F : D->Facts) { Cards.AddUnique(F.Card); }
-	const int32 Cols = bPlan ? 2 : 4, Rows = FMath::Max(1, (Cards.Num() + Cols - 1) / Cols);
-	const float Mx = 40.0f * S, Top = 90.0f * S, Gap = 22.0f * S;
-	const float Cw = (X - 2.0f * Mx - Gap * (Cols - 1)) / Cols, Ch = FMath::Min(250.0f * S, (Y - Top - 60.0f * S - Gap * (Rows - 1)) / Rows);
-	auto Cx = [&](int32 i) { return Mx + (i % Cols) * (Cw + Gap); };
-	auto Cy = [&](int32 i) { return Top + (i / Cols) * (Ch + Gap); };
-	Text(FString::Printf(TEXT("MAPA MENTAL   %d de %d datos"), D->FactsKnown(), D->Facts.Num()), Mx, 30.0f * S, FLinearColor(0.6f, 0.9f, 0.7f), 1.2f * S);
-	Text(D->Tx(TEXT("mapa_leyenda"), TEXT("Lo que oyes se apunta en gris; lo que compruebas, en blanco.   M cierra")), Mx, 60.0f * S, FLinearColor(0.7f, 0.7f, 0.65f), 0.8f * S);
-	// las lineas, por debajo de las fichas
-	for (const FTarsisFact& F : D->Facts)
+	const float X = Canvas->ClipX, Y = Canvas->ClipY, S = UiScale();
+	Panel(0.0f, 0.0f, X, Y, FLinearColor(0.01f, 0.015f, 0.012f, 0.99f));
+	const TArray<FString> Cards = D->MindCards();
+	const TArray<FString> Tabs = D->MindTabs();
+	const int32 Sel = FMath::Clamp(D->MindTab, 0, Tabs.Num() - 1);
+	const float Mx = 40.0f * S, Top = 104.0f * S;
+	Text(FString::Printf(TEXT("MAPA MENTAL   %d de %d datos   (%d comprobados)"), D->FactsKnown(), D->Facts.Num(), D->FactsConfirmedCount()), Mx, 26.0f * S, FLinearColor(0.6f, 0.9f, 0.7f), 1.25f * S);
+	Text(D->Tx(TEXT("mapa_leyenda2"), TEXT("Lo oido sale en gris hasta que lo compruebas (verlo, leerlo o sacarlo interrogando): entonces pasa a blanco.")), Mx, 64.0f * S, FLinearColor(0.72f, 0.72f, 0.66f), 0.8f * S);
+	// las pestañas
+	const float Lw = FMath::Min(440.0f * S, X * 0.3f), Bottom = Y - 56.0f * S;
+	const float Th = FMath::Min(36.0f * S, (Bottom - Top) / FMath::Max(1, Tabs.Num()));
+	const float Ts = FMath::Min(0.9f * S, Th / 40.0f);
+	for (int32 i = 0; i < Tabs.Num(); ++i)
 	{
-		if (F.Link.IsEmpty() || !D->FactKnown(F.Id)) continue;
-		const int32 a = Cards.IndexOfByKey(F.Card), b = Cards.IndexOfByKey(F.Link);
-		if (a < 0 || b < 0 || a == b) continue;
-		DrawLine(Cx(a) + Cw / 2.0f, Cy(a) + Ch / 2.0f, Cx(b) + Cw / 2.0f, Cy(b) + Ch / 2.0f, FLinearColor(0.85f, 0.7f, 0.3f, 0.9f), 2.0f * S);
+		const float Ty = Top + i * Th;
+		bool bAny = i == 0 ? D->FactsKnown() > 0 : false;
+		if (i > 0) for (const FTarsisFact& F : D->Facts) { if (F.Card == Cards[i - 1] && D->FactKnown(F.Id)) { bAny = true; break; } }
+		if (i == Sel)
+		{
+			Panel(Mx, Ty, Lw, Th - 3.0f * S, FLinearColor(0.6f, 0.9f, 0.7f, 0.22f));
+			Panel(Mx, Ty, 4.0f * S, Th - 3.0f * S, FLinearColor(0.6f, 0.9f, 0.7f));
+		}
+		Text(Tabs[i], Mx + 14.0f * S, Ty + (Th - 3.0f * S) * 0.5f - 11.0f * Ts / 0.9f, i == Sel ? FLinearColor::White : (bAny ? FLinearColor(0.82f, 0.86f, 0.82f) : FLinearColor(0.42f, 0.42f, 0.42f)), Ts);
 	}
-	for (int32 i = 0; i < Cards.Num(); ++i)
+	// la ficha elegida, en renglones (con desplazamiento si no cabe)
+	const float Cx = Mx + Lw + 30.0f * S, Cw = X - Cx - Mx;
+	Panel(Cx - 14.0f * S, Top - 8.0f * S, Cw + 28.0f * S, Bottom - Top + 8.0f * S, FLinearColor(0.04f, 0.06f, 0.05f, 0.97f));
+	struct FRow { FString T; FLinearColor C; float Sc; float Ind; float After; };
+	TArray<FRow> Rows;
+	const FLinearColor Head(0.6f, 0.9f, 0.7f), Amber(0.95f, 0.75f, 0.35f), Conf(1.0f, 1.0f, 0.97f), Heard(0.72f, 0.72f, 0.7f), Dim(0.55f, 0.55f, 0.55f);
+	const float Body = 0.86f * S, Small = 0.74f * S;
+	auto Add = [&](const FString& T, const FLinearColor& C, float Sc, float Ind, float After)
 	{
-		int32 Known = 0;
-		for (const FTarsisFact& F : D->Facts) { if (F.Card == Cards[i] && D->FactKnown(F.Id)) ++Known; }
-		Panel(Cx(i), Cy(i), Cw, Ch, Known > 0 ? FLinearColor(0.05f, 0.08f, 0.07f, 0.97f) : FLinearColor(0.03f, 0.035f, 0.035f, 0.97f));
-		Panel(Cx(i), Cy(i), Cw, 3.0f * S, Known > 0 ? FLinearColor(0.6f, 0.9f, 0.7f) : FLinearColor(0.25f, 0.28f, 0.27f));
-		Text(Cards[i].ToUpper(), Cx(i) + 12.0f * S, Cy(i) + 10.0f * S, Known > 0 ? FLinearColor::White : FLinearColor(0.45f, 0.45f, 0.45f), 0.95f * S);
-		float Ly = Cy(i) + 42.0f * S;
-		if (Known == 0) { Text(TEXT("Sin datos. Escuchale de cerca."), Cx(i) + 12.0f * S, Ly, FLinearColor(0.4f, 0.4f, 0.4f), 0.72f * S); continue; }
+		const TArray<FString> W = Wrap(T, Cw - Ind - 10.0f * S, Sc);
+		for (int32 k = 0; k < W.Num(); ++k) Rows.Add({ W[k], C, Sc, Ind, k == W.Num() - 1 ? After : 0.0f });
+	};
+	auto AddFact = [&](const FTarsisFact& F, float Ind, bool bShort)
+	{
+		const bool bConf = D->FactConfirmed(F.Id);
+		if (bShort)
+		{
+			// en TODOS, sin la linea de la clase: la marca delante del texto
+			Add(FString::Printf(TEXT("%s %s"), bConf ? TEXT("[OK]") : TEXT("[~]"), *D->Tx(F.Text, TEXT(""))), bConf ? Conf : Heard, Body, Ind, 2.0f * S);
+			const FString U = D->FactUse(F.Id);
+			if (!U.IsEmpty()) Add(FString::Printf(TEXT("-> te permite: %s"), *U), Amber, Small * 1.06f, Ind + 18.0f * S, 0.0f);
+			Rows.Last().After = 10.0f * S;
+			return;
+		}
+		Add(FString::Printf(TEXT("%s   %s"), *F.Kind.ToString().ToUpper(), bConf ? *D->Tx(TEXT("mapa_confirmado"), TEXT("[OK] CONFIRMADO")) : *D->Tx(TEXT("mapa_oido"), TEXT("~ oido, sin comprobar"))),
+			bConf ? FLinearColor(0.55f, 1.0f, 0.6f) : Dim, Small, Ind, 2.0f * S);
+		Add(D->Tx(F.Text, TEXT("")), bConf ? Conf : Heard, Body, Ind, 2.0f * S);
+		const FString U = D->FactUse(F.Id);
+		if (!U.IsEmpty()) Add(FString::Printf(TEXT("-> te permite: %s"), *U), Amber, Small * 1.06f, Ind + 18.0f * S, 0.0f);
+		Rows.Last().After = 16.0f * S;
+	};
+	FString Card;
+	if (Sel == 0)
+	{
+		Add(TEXT("TODOS LOS DATOS"), Head, 1.1f * S, 0.0f, 10.0f * S);
+		Add(TEXT("[OK] comprobado      [~] solo oido"), Dim, Small, 0.0f, 10.0f * S);
+		if (D->FactsKnown() == 0) Add(TEXT("Aun no sabes nada. Acercate a los guardias cuando charlan (agachado y a oscuras) o interroga a uno (T) por la espalda."), Heard, Body, 0.0f, 0.0f);
+		for (const FString& C : Cards)
+		{
+			bool bHead = false;
+			for (const FTarsisFact& F : D->Facts)
+			{
+				if (F.Card != C || !D->FactKnown(F.Id)) continue;
+				if (!bHead) { Add(C.ToUpper(), Head, 0.92f * S, 0.0f, 4.0f * S); bHead = true; }
+				AddFact(F, 18.0f * S, true);
+			}
+		}
+		const int32 Left = D->Facts.Num() - D->FactsKnown();
+		if (Left > 0) Add(FString::Printf(TEXT("Te faltan %d datos."), Left), Dim, Small, 0.0f, 0.0f);
+	}
+	else
+	{
+		Card = Cards[Sel - 1];
+		Add(Card.ToUpper(), Head, 1.15f * S, 0.0f, 12.0f * S);
+		Add(TEXT("LO QUE SABES"), Amber, 0.8f * S, 0.0f, 6.0f * S);
+		int32 Known = 0, Total = 0;
 		for (const FTarsisFact& F : D->Facts)
 		{
-			if (F.Card != Cards[i] || !D->FactKnown(F.Id)) continue;
-			if (Ly > Cy(i) + Ch - 24.0f * S) break;
-			const bool bNew = F.Id == D->LastFact;
-			// tanda «Charlas y moral»: oido (gris, solo lo has oido) o confirmado (blanco, con su marca: lo has visto,
-			// leido o sacado interrogando)
-			const bool bConf = D->FactConfirmed(F.Id);
-			Text(F.Kind.ToString().ToUpper(), Cx(i) + 12.0f * S, Ly, FLinearColor(0.85f, 0.7f, 0.3f), 0.62f * S);
-			{
-				float Kw = 0.0f, Kh = 0.0f;
-				GetTextSize(F.Kind.ToString().ToUpper(), Kw, Kh, GEngine ? GEngine->GetMediumFont() : nullptr, 0.62f * S);
-				Text(bConf ? D->Tx(TEXT("mapa_confirmado"), TEXT("[OK] CONFIRMADO")) : D->Tx(TEXT("mapa_oido"), TEXT("~ oido, sin comprobar")),
-					Cx(i) + 22.0f * S + Kw, Ly, bConf ? FLinearColor(0.55f, 1.0f, 0.6f) : FLinearColor(0.5f, 0.5f, 0.5f), 0.62f * S);
-			}
-			Ly += 17.0f * S;
-			// el texto, partido en renglones que quepan en la ficha
-			TArray<FString> Words;
-			D->Tx(F.Text, TEXT("")).ParseIntoArray(Words, TEXT(" "));
-			FString Row;
-			const int32 MaxCh = FMath::Max(20, FMath::FloorToInt(Cw / (8.6f * S)));
-			for (int32 w = 0; w <= Words.Num(); ++w)
-			{
-				if (w == Words.Num() || Row.Len() + Words[w].Len() + 1 > MaxCh)
-				{
-					// tanda J: lo que no cabe en la ficha no se sale de ella
-					if (Ly > Cy(i) + Ch - 24.0f * S) { if (!Row.IsEmpty()) Text(TEXT("..."), Cx(i) + 12.0f * S, Ly, FLinearColor(0.6f, 0.6f, 0.55f), 0.74f * S); Row.Reset(); break; }
-					if (!Row.IsEmpty()) { Text(Row, Cx(i) + 12.0f * S, Ly, !bConf ? FLinearColor(0.52f, 0.52f, 0.5f) : (bNew ? FLinearColor(0.8f, 1.0f, 0.85f) : FLinearColor(1.0f, 1.0f, 0.97f)), 0.74f * S); Ly += 19.0f * S; }
-					Row.Reset();
-				}
-				if (w < Words.Num()) Row += (Row.IsEmpty() ? TEXT("") : TEXT(" ")) + Words[w];
-			}
-			Ly += 8.0f * S;
+			if (F.Card != Card) continue;
+			++Total;
+			if (!D->FactKnown(F.Id)) continue;
+			++Known;
+			AddFact(F, 0.0f, false);
+		}
+		if (Known == 0) Add(TEXT("Nada todavia. Escucha de cerca sus charlas, o interrogale (T) por la espalda."), Heard, Body, 0.0f, 10.0f * S);
+		if (Known < Total) Add(FString::Printf(TEXT("Te falta %d dato%s de esta ficha."), Total - Known, Total - Known == 1 ? TEXT("") : TEXT("s")), Dim, Small, 0.0f, 14.0f * S);
+		const FString R = D->CardRoutine(Card);
+		if (!R.IsEmpty())
+		{
+			Add(TEXT("RUTINA"), Amber, 0.8f * S, 0.0f, 6.0f * S);
+			Add(R, Conf, Body, 0.0f, 10.0f * S);
 		}
 	}
+	// el plano de la jefatura, en su pestaña (si lo has visto), debajo del texto
+	const bool bPlanTab = !Card.IsEmpty() && Card.Contains(TEXT("Plano")) && D->PlanKnown();
+	float Used = 0.0f;
+	for (const FRow& R : Rows) Used += R.Sc * 26.0f + R.After;
+	const float AreaBottom = bPlanTab ? FMath::Min(Bottom, Top + Used + 10.0f * S) : Bottom;
+	const int32 First = FMath::Clamp(D->MindScroll, 0, FMath::Max(0, Rows.Num() - 1));
+	float Ly = Top + 6.0f * S;
+	bool bMore = false;
+	for (int32 i = First; i < Rows.Num(); ++i)
+	{
+		const float H = Rows[i].Sc * 26.0f;
+		if (Ly + H > AreaBottom - 4.0f * S) { bMore = true; break; }
+		Text(Rows[i].T, Cx + Rows[i].Ind, Ly, Rows[i].C, Rows[i].Sc);
+		Ly += H + Rows[i].After;
+	}
+	if (bPlanTab) DrawPlan(D, Cx, Ly + 6.0f * S, Cw, Bottom - Ly - 12.0f * S);
+	if (bMore || First > 0) Text(bMore ? TEXT("... mas abajo: AvPag") : TEXT("RePag: volver arriba"), Cx + Cw - 220.0f * S, Bottom - 26.0f * S, Dim, 0.7f * S);
+	Text(TEXT("Flechas (arriba/abajo) o rueda del raton: cambiar de ficha      AvPag / RePag: bajar y subir      M: cerrar"), Mx, Y - 38.0f * S, FLinearColor(0.8f, 0.8f, 0.72f), 0.8f * S);
 }
 
 void ATarsisHUD::DrawBox(ATarsisDirector* D)

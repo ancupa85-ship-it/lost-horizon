@@ -461,6 +461,7 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	CharlasTick(DeltaSeconds);    // tanda «Charlas y moral»: las ocho charlas nuevas y lo que abren
 	MoraleTick(DeltaSeconds);
 	HoldUpTick(DeltaSeconds);
+	SprintGaitTick();             // correr con Mayus (03-12-2026)
 	HostageTick(DeltaSeconds);    // tanda «Pulido + rehén»
 	FlareTick(DeltaSeconds);
 	TacticsTick(DeltaSeconds);
@@ -3712,7 +3713,7 @@ void ATarsisDirector::BindMenuKeys()
 {
 	if (!InputComponent) return;
 	const FKey Keys[] = { EKeys::P, EKeys::Escape, EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right, EKeys::W, EKeys::S,
-		EKeys::A, EKeys::D, EKeys::Enter, EKeys::SpaceBar };   // la E no: ya la usa Interact
+		EKeys::A, EKeys::D, EKeys::Enter, EKeys::SpaceBar, EKeys::PageUp, EKeys::PageDown };   // la E no: ya la usa Interact
 	for (const FKey& K : Keys)
 	{
 		FInputKeyBinding& B = InputComponent->BindKey(K, IE_Pressed, this, &ATarsisDirector::MenuKey);
@@ -3793,7 +3794,18 @@ void ATarsisDirector::MenuKey(FKey Key)
 		if (!bCine || bMenu || bDone) TogglePause();   // en el final (cinemática parada en su último plano) el parte ofrece P
 		return;
 	}
-	if (!bMenu) return;
+	if (!bMenu)
+	{
+		// mapa mental abierto: flechas cambian de pestaña, AvPag/RePag desplazan
+		if (bMindMap)
+		{
+			if (Key == EKeys::Up || Key == EKeys::Left) MindMapStep(-1);
+			else if (Key == EKeys::Down || Key == EKeys::Right) MindMapStep(1);
+			else if (Key == EKeys::PageDown) MindMapScroll(1);
+			else if (Key == EKeys::PageUp) MindMapScroll(-1);
+		}
+		return;
+	}
 	const int32 N = MenuLines().Num();
 	if (Key == EKeys::Up || Key == EKeys::W) MenuSel = (MenuSel + N - 1) % N;
 	else if (Key == EKeys::Down || Key == EKeys::S) MenuSel = (MenuSel + 1) % N;

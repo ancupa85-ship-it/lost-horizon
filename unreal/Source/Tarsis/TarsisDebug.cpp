@@ -63,7 +63,7 @@ void ATarsisDirector::DebugBind()
 	// F1 y F2 del motor (vista de alambre y sin luz, «DebugExecBindings» de BaseInput.ini) se quitan: ahora son del menu
 	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
 	{
-		if (PC->PlayerInput) PC->PlayerInput->DebugExecBindings.RemoveAll([](const FKeyBind& B) { return B.Key == EKeys::F1 || B.Key == EKeys::F2; });
+		if (PC->PlayerInput) PC->PlayerInput->DebugExecBindings.RemoveAll([](const FKeyBind& B) { return B.Key == EKeys::F1 || B.Key == EKeys::F2 || B.Key == EKeys::PageUp || B.Key == EKeys::PageDown; });
 	}
 	{
 		FInputKeyBinding& B = InputComponent->BindKey(EKeys::F1, IE_Pressed, this, &ATarsisDirector::DebugF1);

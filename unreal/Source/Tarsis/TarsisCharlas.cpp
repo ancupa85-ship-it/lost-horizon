@@ -66,7 +66,61 @@ void ATarsisDirector::ToggleMindMap()
 {
 	if (bCodec || bMenu || bCine || bDone || bKeypad || bChoice || bCellAsk) return;
 	bMindMap = !bMindMap;
+	if (bMindMap)
+	{
+		// se abre en la ficha del ultimo dato apuntado (si no, en TODOS LOS DATOS)
+		MindScroll = 0;
+		const TArray<FString> C = MindCards();
+		const FTarsisFact* F = LastFact.IsNone() ? nullptr : Facts.FindByPredicate([this](const FTarsisFact& X) { return X.Id == LastFact; });
+		const int32 I = F ? C.IndexOfByKey(F->Card) : INDEX_NONE;
+		MindTab = I == INDEX_NONE ? 0 : I + 1;
+	}
 	PlaySfx(TEXT("tecla"), FVector::ZeroVector, 0.4f, false);
+}
+
+// ---------------------------------------------------------------- mapa mental por pestañas (03-12-2026)
+// Andres no lo entendia: diecisiete fichas en una rejilla, cada una tan baja que solo cabia la clase del primer dato
+// («COSTUMBRE ~ oido») y unos puntos. Ahora: a la izquierda las pestañas (TODOS LOS DATOS y una por ficha, con cuantos
+// sabes); a la derecha la ficha elegida, con LO QUE SABES (cada dato entero y «te permite: ...») y luego su RUTINA.
+
+TArray<FString> ATarsisDirector::MindCards() const
+{
+	TArray<FString> C;
+	for (const FTarsisFact& F : Facts) C.AddUnique(F.Card);
+	return C;
+}
+
+TArray<FString> ATarsisDirector::MindTabs() const
+{
+	TArray<FString> T;
+	T.Add(FString::Printf(TEXT("TODOS LOS DATOS   %d/%d"), FactsKnown(), Facts.Num()));
+	for (const FString& Card : MindCards())
+	{
+		int32 N = 0, K = 0;
+		for (const FTarsisFact& F : Facts) { if (F.Card == Card) { ++N; if (FactKnown(F.Id)) ++K; } }
+		T.Add(FString::Printf(TEXT("%s   %d/%d"), *Card.ToUpper(), K, N));
+	}
+	return T;
+}
+
+FString ATarsisDirector::FactUse(FName Id) const
+{
+	return Tx(FName(*(FString(TEXT("uso_")) + Id.ToString())), TEXT(""));
+}
+
+void ATarsisDirector::MindMapStep(int32 Dir)
+{
+	if (!bMindMap) return;
+	const int32 N = MindCards().Num() + 1;
+	MindTab = ((MindTab + Dir) % N + N) % N;
+	MindScroll = 0;
+	PlaySfx(TEXT("tecla"), FVector::ZeroVector, 0.25f, false);
+}
+
+void ATarsisDirector::MindMapScroll(int32 Dir)
+{
+	if (!bMindMap) return;
+	MindScroll = FMath::Max(0, MindScroll + Dir * 6);
 }
 
 void ATarsisDirector::EndTalk(bool bCut)

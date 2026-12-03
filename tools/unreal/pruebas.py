@@ -5804,10 +5804,107 @@ def prueba_depuracion():
     check('y el aviso ofrece el rehén (mantener E)', 'REHEN' in str(d.interact_prompt()), d.interact_prompt())
     d.debug_reset(); aparte(); yield 0.3
 
+def _velocidad(segundos=1.2, correr=False):
+    """Anda (o corre con Mayús de verdad) en línea recta por la marisma y devuelve la velocidad media de los últimos 0,6 s (cm/s)."""
+    d = director(); p = jugador()
+    aparte()
+    unreal.GameplayStatics.get_player_controller(mundo(), 0).set_control_rotation(unreal.Rotator(0.0, 0.0, 0.0))   # hacia delante: se esprinta de frente
+    yield 0.3
+    if correr:
+        d.simulate_key('LeftShift', True, False)
+    yield 0.05
+    t0 = time.time(); a = None; ta = 0.0
+    while time.time() - t0 < segundos:
+        p.add_movement_input(V(1, 0, 0), 1.0)
+        if a is None and time.time() - t0 > segundos - 0.6:
+            a, ta = p.get_actor_location(), time.time()
+        yield 0.0
+    b, tb = p.get_actor_location(), time.time()
+    if correr:
+        d.simulate_key('LeftShift', False, True)
+    yield 0.2
+    R['vel'] = dist2d(a, b) / max(0.01, tb - ta) if a else 0.0
+
+def prueba_correr():
+    """Correr con Mayús va más rápido que andar, y sigue así después del rehén, de cada escena del menú de pruebas
+    (F1), de abrir y cerrar el panel y de teletransportarse (Andrés, 03-12: «no puedo correr, va a la misma velocidad»)."""
+    d = director()
+    for g in guardias():
+        g.hold(0.0)
+    def medir(cuando):
+        yield from _velocidad(1.2, False); w = R['vel']
+        yield from _velocidad(1.2, True); r = R['vel']
+        check('corres más rápido que andas (%s)' % cuando, w > 150 and r > w * 1.3, 'andar %.0f, correr %.0f cm/s' % (w, r))
+    yield from medir('al empezar')
+    # el rehén: lo coges y lo sueltas
+    d.debug_scene('rehen'); yield 0.4
+    lo = guardia('Lobato')
+    check('con la escena, coges a Lobato', d.take_hostage(lo))
+    yield 0.5
+    d.release_hostage(); lo.knock_out(); yield 0.3
+    yield from medir('tras soltar al rehén')
+    # el rehén que acaba derribado (no se suelta con la E)
+    for g in guardias():
+        g.hold(0.0)
+    pe = guardia('Peris')
+    detras_de(pe, 110); yield 0.3
+    if d.take_hostage(pe):
+        yield 0.3
+        pe.knock_out(); yield 0.5
+    yield from medir('tras un rehén derribado')
+    # cada escena del F1 y el panel
+    for esc in ('termo', 'antena', 'capilla', 'moral_rota', 'pase', 'rehen'):
+        d.debug_scene(esc); yield 0.5
+        yield from medir('tras la escena %s' % esc)
+        d.debug_reset()
+    d.simulate_key('F1'); yield 0.2
+    d.simulate_key('F1'); yield 0.2
+    d.debug_go_to('patio'); yield 0.3
+    yield from medir('tras abrir y cerrar F1 e IR A')
+    d.debug_reset(); aparte(); yield 0.3
+
+def prueba_mapa_pestanas():
+    """Mapa mental por pestañas (03-12): TODOS LOS DATOS y una pestaña por ficha con sus datos sabidos; cada dato dice
+    qué te permite; las flechas y la rueda cambian de pestaña; la ficha de un soldado trae su rutina."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    d.debug_facts(1); yield 0.1
+    cartas = list(d.mind_cards()); pest = [str(x) for x in d.mind_tabs()]
+    check('una pestaña TODOS y una por ficha', len(pest) == len(cartas) + 1 and pest[0].startswith('TODOS LOS DATOS'), pest[:4])
+    check('con todo confirmado, cada pestaña cuenta todos sus datos', all(t.split()[-1].split('/')[0] == t.split()[-1].split('/')[1] for t in pest), [t for t in pest if t.split()[-1].split('/')[0] != t.split()[-1].split('/')[1]])
+    sin = [str(f.id) for f in P('facts') if not str(d.fact_use(f.id))]
+    check('cada dato dice qué te permite (uso_<id> en mision1.json)', not sin, sin)
+    asoc = {'termo_ne': 'Torre NE', 'antena_alarcon': 'Alarcon', 'pase_sello': 'Sanz', 'moya_capilla': 'Moya', 'foco_so': 'Torre SO', 'vidal_grito': 'Vidal', 'cubos_trampilla': 'Cocina', 'lobato_disparo': 'Lobato'}
+    malas = [(str(f.id), f.card) for f in P('facts') if str(f.id) in asoc and f.card != asoc[str(f.id)]]
+    check('los datos de las charlas nuevas van en la ficha de su guardia', not malas, malas)
+    check('la ficha de Moya trae su rutina', 'Ronda' in str(d.card_routine('Moya')) or 'Puesto' in str(d.card_routine('Moya')), d.card_routine('Moya'))
+    check('la de la torre NE, la del centinela', 'torre' in str(d.card_routine('Torre NE')).lower(), d.card_routine('Torre NE'))
+    d.simulate_key('M'); yield 0.2
+    check('M abre el mapa', P('mind_map'))
+    t0 = P('mind_tab')
+    d.simulate_key('Down'); yield 0.15
+    check('flecha abajo: la pestaña siguiente', P('mind_tab') == (t0 + 1) % len(pest), (t0, P('mind_tab')))
+    d.simulate_key('MouseScrollUp'); yield 0.15
+    check('rueda arriba: la anterior', P('mind_tab') == t0, (t0, P('mind_tab')))
+    if getattr(builtins, '_tarsis_capturar_mapa', False):
+        # capturas a 2560x1440 (con HUD) de TODOS, de una ficha de soldado y del plano: Saved/Screenshots
+        d.debug_give_all(); yield 0.5
+        cartas = list(d.mind_cards())
+        for nombre in ('TODOS', 'Moya', 'Torre NE', 'Plano de la jefatura'):
+            objetivo = 0 if nombre == 'TODOS' else cartas.index(nombre) + 1
+            while P('mind_tab') != objetivo:
+                d.mind_map_step(1)
+            yield 0.4
+            unreal.SystemLibrary.execute_console_command(mundo(), 'HighResShot 2560x1440')
+            yield 2.5
+    d.simulate_key('M'); yield 0.2
+    check('M lo cierra', not P('mind_map'))
+    d.debug_reset()
+
 FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_guardias], [prueba_menu, prueba_musica, prueba_controles, prueba_opciones],
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas],
-            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion]]
+            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas]]
 PRUEBAS = []
 
 
@@ -5858,7 +5955,7 @@ def _limpieza(siguiente):
         d.set_editor_property('morale_rule', siguiente in (prueba_moral,))
         d.set_editor_property('charlas_rule', siguiente in (prueba_charlas2, prueba_depuracion))
         # tanda «Pulido + rehén»: el rehén solo en su prueba (las demás derriban con la E y miden quién dispara)
-        d.set_editor_property('hostage_rule', siguiente in (prueba_rehen, prueba_depuracion))
+        d.set_editor_property('hostage_rule', siguiente in (prueba_rehen, prueba_depuracion, prueba_correr))
         # tu sombra (tanda 26) solo en su prueba: las demás plantan al jugador bajo farolas para medir otra cosa
         d.set_editor_property('shadow_tells', siguiente is prueba_sombra)
         # tanda 28: contestar por radio y pedir apoyo, solo en sus pruebas (las demás derriban guardias y rompen farolas para medir otra cosa)

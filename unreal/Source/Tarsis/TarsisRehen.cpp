@@ -36,6 +36,28 @@ namespace
 	}
 }
 
+void ATarsisDirector::SprintGaitOff()
+{
+	if (!bSprintSwapped) return;
+	bSprintSwapped = false;
+	if (FVector* Run = PawnSpeeds(UGameplayStatics::GetPlayerPawn(this, 0), TEXT("RunSpeeds"))) *Run = SprintSavedRun;
+}
+
+void ATarsisDirector::SprintGaitTick()
+{
+	if (Hostage) return;   // con rehen las marchas las lleva el rehen (TakeHostage y ReleaseHostage)
+	ACharacter* C = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!C) return;
+	const bool bWant = bSprint && !Dragged && !C->bIsCrouched && !bBoxOn && !bRiding;
+	if (bWant && !bSprintSwapped)
+	{
+		FVector* Run = PawnSpeeds(C, TEXT("RunSpeeds"));
+		const FVector* Spr = PawnSpeeds(C, TEXT("SprintSpeeds"));
+		if (Run && Spr) { SprintSavedRun = *Run; *Run = *Spr; bSprintSwapped = true; }
+	}
+	else if (!bWant && bSprintSwapped) SprintGaitOff();
+}
+
 bool ATarsisDirector::HostageActive() const
 {
 	return Hostage != nullptr && Hostage->State != ETarsisGuardState::Down;
@@ -70,6 +92,7 @@ bool ATarsisDirector::TakeHostage(ATarsisGuard* G)
 	if (!CanTakeHostage(G)) return false;
 	ACharacter* C = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (!C) return false;
+	SprintGaitOff();   // las marchas, como estaban sin correr: el rehen guarda esas y las repone al soltarlo
 	Hostage = G;
 	HostageT = 0.0f;
 	bFireOrdered = false;

@@ -2400,6 +2400,12 @@ public:
 	float InteractHeldT = -1.0f;
 	float HostageSavedWalk = 0.0f;
 	TMap<FName, FVector> HostageSavedGaits;
+	/** Correr (03-12-2026): el peon del GASP solo usa la marcha Run (su IMC esta quitado), asi que con Mayus sus RunSpeeds
+	 *  pasan a ser las SprintSpeeds y al soltar vuelven. Mientras hay rehen manda el rehen. */
+	void SprintGaitTick();
+	void SprintGaitOff();
+	bool bSprintSwapped = false;
+	FVector SprintSavedRun = FVector::ZeroVector;
 	float HostageGestureT = 0.0f;
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Rehen")
 	bool TakeHostage(class ATarsisGuard* G);
@@ -3055,6 +3061,28 @@ public:
 	bool LearnFact(FName Id);
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Charlas")
 	void ToggleMindMap();
+	/** Mapa mental por pestañas (03-12-2026): 0 TODOS LOS DATOS, luego una por ficha (soldado, torre, plano...). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	int32 MindTab = 0;
+	/** Desplazamiento de la pestaña TODOS (lineas). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	int32 MindScroll = 0;
+	/** Las fichas en orden (sin la de TODOS). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Charlas")
+	TArray<FString> MindCards() const;
+	/** Nombre de cada pestaña con sus datos sabidos: «TODOS LOS DATOS  12/29», «MOYA  2/3»... */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Charlas")
+	TArray<FString> MindTabs() const;
+	/** Lo que abre un dato («te permite: ...»), texto uso_<id> de mision1.json. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Charlas")
+	FString FactUse(FName Id) const;
+	/** La rutina del soldado de una ficha (sus zonas de ronda o su puesto), o vacio si la ficha no es de un soldado. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Charlas")
+	FString CardRoutine(const FString& Card) const;
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Charlas")
+	void MindMapStep(int32 Dir);
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Charlas")
+	void MindMapScroll(int32 Dir);
 	bool TalkPending(int32 Index) const;
 	void EndTalk(bool bCut);
 	void TalkTick(float DeltaSeconds);
@@ -4018,8 +4046,8 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<class UStaticMeshComponent>> ItemMeshes;
 	void ItemsTick(float DeltaSeconds);
-	void ItemPrev() { CycleItem(-1); }
-	void ItemNext() { CycleItem(1); }
+	void ItemPrev() { if (bMindMap) MindMapStep(-1); else CycleItem(-1); }
+	void ItemNext() { if (bMindMap) MindMapStep(1); else CycleItem(1); }
 	void AimAlignTick(float DeltaSeconds);
 	bool ItemKeyAllowed() const;
 	bool WalkieLoot();

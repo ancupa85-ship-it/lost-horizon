@@ -265,8 +265,13 @@ void ATarsisDirector::GaspHeroTick(ACharacter* C, bool bOut)
 	HeroBody->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, (-HalfH - HeroBodyBallZ + 2.0f) - UZ), FRotator(0.0f, HeroBodyYawGasp - HeroDriverYaw + HeroGaspYaw, 0.0f));
 	// en primera persona no se ve: el ABP sigue (la historia de poses y la trayectoria no dan saltos al salir a tercera)
 	// Gait del GASP segun la velocidad que pone el juego (andar 600, correr x1,5, arrastrar 180); agachado sale de IsCrouching
+	// Andres (03-12-2026): «no puedo correr». El peon del GASP pone MaxWalkSpeed cada fotograma desde su Gait (RunSpeeds,
+	// SprintSpeeds...), asi que el x1,5 de SprintOn se pisaba y la marcha se quedaba en Run para siempre. Ahora con
+	// Mayus (bSprint) la marcha es Sprint, salvo arrastrando, con rehen o agachado; sin Mayus, nunca Sprint (antes un
+	// MaxWalkSpeed alto que el propio peon habia puesto la dejaba pegada en Sprint).
 	const float Max = C->GetCharacterMovement() ? C->GetCharacterMovement()->MaxWalkSpeed : 0.0f;
-	const FString Gait = Max >= HeroGaspSprintFrom ? TEXT("Sprint") : (Max >= HeroGaspRunFrom ? TEXT("Run") : TEXT("Walk"));
+	const bool bWantSprint = bSprint && !Dragged && !HostageActive() && !C->bIsCrouched;
+	const FString Gait = bWantSprint ? TEXT("Sprint") : (Max >= HeroGaspRunFrom ? TEXT("Run") : TEXT("Walk"));
 	if (Gait != HeroGaitNow && HeroSetEnum(C, TEXT("Gait"), Gait)) HeroGaitNow = Gait;
 	// parado y girando la camara: el ABP solo gira en el sitio si quiere apuntar (TarsisGaspTurn.h)
 	HeroGaspTurn.Tick(C, HeroDriver, C->GetVelocity().Size2D(), C->GetWorld() ? C->GetWorld()->GetDeltaSeconds() : 0.0f,

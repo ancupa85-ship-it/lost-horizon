@@ -408,6 +408,30 @@ void ATarsisDirector::ComposePlan()
 		FMath::Max(1, FMath::RoundToInt(ReliefEvery / 60.0f)), FMath::Max(0, ReliefPostCount())));
 }
 
+// ---------------------------------------------------------------- la rutina de una ficha del mapa mental
+
+FString ATarsisDirector::CardRoutine(const FString& Card) const
+{
+	const ATarsisGuard* G = nullptr;
+	if (Card.Equals(TEXT("Torre NE"), ESearchCase::IgnoreCase)) G = ThermoSentry();
+	for (TActorIterator<ATarsisGuard> It(GetWorld()); It && !G; ++It)
+	{
+		if (Card.StartsWith(TEXT("Torre"), ESearchCase::IgnoreCase))
+		{
+			if (It->bTowerSentry && Card.Contains(TEXT("SO")) && It->GuardName.Contains(SpotFailTower)) G = *It;
+		}
+		else if (!It->bTowerSentry && It->GuardName.Equals(Card, ESearchCase::IgnoreCase)) G = *It;
+	}
+	if (!G) return FString();
+	if (G->bTowerSentry) return FString::Printf(TEXT("Centinela en lo alto de la torre, con el foco. Baja cuando le relevan (cada %d minutos)."), FMath::Max(1, FMath::RoundToInt(ReliefEvery / 60.0f)));
+	if (G->State == ETarsisGuardState::Down) return TEXT("Derribado.");
+	if (G->PatrolPoints.Num() == 0) return FString::Printf(TEXT("Sin ronda: se queda en %s."), ZoneOf(G->GetActorLocation()));
+	TArray<FString> Zs;
+	for (const FVector& P : G->PatrolPoints) { const FString Z = ZoneOf(P); if (Zs.Num() == 0 || Zs.Last() != Z) Zs.AddUnique(Z); }
+	if (Zs.Num() == 1) return FString::Printf(TEXT("Puesto fijo: %s (no se aleja)."), *Zs[0]);
+	return FString::Printf(TEXT("Ronda: %s, y vuelta."), *FString::Join(Zs, TEXT(" > ")));
+}
+
 // ---------------------------------------------------------------- el tick
 
 void ATarsisDirector::ItemsTick(float DeltaSeconds)
