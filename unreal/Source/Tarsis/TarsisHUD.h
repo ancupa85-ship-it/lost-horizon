@@ -34,6 +34,8 @@ private:
 	void DrawHeard(class ATarsisDirector* D);
 	void DrawExtras(class ATarsisDirector* D);
 	void DrawMenu(class ATarsisDirector* D);
+	void DrawDebug(class ATarsisDirector* D);   // menu de pruebas (TarsisDebug.cpp)
+	FVector2D DebugMouse = FVector2D(-1.0f, -1.0f);
 	void DrawReport(class ATarsisDirector* D);
 	void DrawHint(class ATarsisDirector* D);
 	void DrawBox(class ATarsisDirector* D);

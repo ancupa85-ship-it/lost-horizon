@@ -619,7 +619,7 @@ def prueba_menu():
     d.press_key('P'); yield 0.2
     check('P abre el menú y pausa', d.get_editor_property('menu') and unreal.GameplayStatics.is_game_paused(mundo()))
     lineas = list(d.menu_lines())
-    check('el menú tiene sus 18 líneas', len(lineas) == 18, ' / '.join(lineas))
+    check('el menú tiene sus 19 líneas (con PRUEBAS, solo en desarrollo)', len(lineas) == 19, ' / '.join(lineas))
     sens0 = float(lineas[2].split('<')[1].split('>')[0])
     for k in ('Down', 'Down', 'Right', 'Right', 'Right', 'Right', 'Right'):
         d.press_key(k); yield 0.1
@@ -2315,7 +2315,7 @@ def prueba_controles():
     ls = lineas(d)
     check('TECLAS POR DEFECTO lo deshace', ls[0] == tecla0 and ls[1] == interact, '%s / %s' % (ls[0], ls[1]))
     yield from teclas(d, 'Escape')
-    check('Esc vuelve a la página principal', len(lineas(d)) == 18, len(lineas(d)))
+    check('Esc vuelve a la página principal', len(lineas(d)) == 19, len(lineas(d)))
     yield from teclas(d, 'P')
     check('P cierra el menú', not d.get_editor_property('menu'))
 
@@ -2941,7 +2941,7 @@ def prueba_bengala():
     # menú
     d.press_key('P'); yield 0.2
     L = [str(x) for x in d.menu_lines()]
-    check('Pausa: brillo, linterna y hora antes de salir', len(L) == 18 and 'BRILLO' in L[14] and 'LINTERNA' in L[15] and 'HORA' in L[16] and 'SALIR' in L[17], ' / '.join(L[13:]))
+    check('Pausa: brillo, linterna, hora y pruebas antes de salir', len(L) == 19 and 'BRILLO' in L[14] and 'LINTERNA' in L[15] and 'HORA' in L[16] and 'PRUEBAS' in L[17] and 'SALIR' in L[18], ' / '.join(L[13:]))
     for _ in range(14):
         d.press_key('Down')
     b0 = P('opt_brightness')
@@ -5718,10 +5718,96 @@ def prueba_rehen():
     d.release_hostage(); lo.knock_out(); yield 0.3
     aparte()
 
+def prueba_depuracion():
+    """Menú de pruebas (F1, solo en desarrollo): abre en pausa, se maneja con teclas, salta el reloj (y los relevos se
+    reparten), lleva a los sitios al suelo, datos y objetos de golpe, invisible, F2 corre el tiempo, la escena del rehén
+    coloca bien y, usado, los puntos de control no se guardan en disco."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    pausa = lambda: unreal.GameplayStatics.is_game_paused(mundo())
+    for g in guardias():
+        g.hold(0.0)
+    # abrir y cerrar
+    d.simulate_key('F1'); yield 0.2
+    L = [str(x) for x in d.debug_lines()]
+    check('F1 abre el panel con el juego en pausa', P('debug_menu') and pausa() and not P('menu'), ' / '.join(L))
+    check('portada: reloj, ir a, datos, objetos, moral, escenas, invisible, inmortal, cerrar', len(L) == 9 and 'RELOJ' in L[0] and 'ESCENAS' in L[5] and 'INVISIBLE' in L[6], ' / '.join(L))
+    d.simulate_key('Escape'); yield 0.2
+    check('Esc lo cierra sin abrir la pausa', not P('debug_menu') and not P('menu') and not pausa())
+    # desde la pausa: PRUEBAS, la penúltima
+    d.press_key('P'); yield 0.2
+    d.press_key('Up'); yield 0.05
+    d.press_key('Up'); yield 0.05
+    sel = str(d.menu_lines()[17])
+    d.press_key('Enter'); yield 0.2
+    check('Pausa > PRUEBAS abre el panel (sigue en pausa)', P('debug_menu') and not P('menu') and pausa(),
+          '%s; menu %s, panel %s, pausa %s, fin %s, cine %s, codec %s, captura %s, video %s, t %.0f' % (sel, P('menu'), P('debug_menu'), pausa(), P('done'), P('cine'), P('codec'), P('capturing'), P('movie'), P('mission_time')))
+    # reloj por teclas: RELOJ > 02:00
+    d.simulate_key('Enter'); yield 0.1
+    check('Intro entra en RELOJ', P('debug_page') == 1, P('debug_page'))
+    d.simulate_key('Down'); yield 0.05
+    d.simulate_key('Down'); yield 0.05
+    d.simulate_key('Enter'); yield 0.3
+    check('salta a las 02:00 y cierra el panel', abs(P('mission_time') - 1800.0) < 3.0 and not P('debug_menu') and not pausa(), '%.0f s' % P('mission_time'))
+    check('usado el menú, queda marcado (no guarda puntos de control)', P('debug_tainted'))
+    yield 1.0
+    check('a las 02:00 Moya va a rezar (la capilla mira el reloj)', P('moya_prayers') >= 1, P('moya_prayers'))
+    d.debug_jump_clock(0.0); yield 0.2
+    check('y vuelve a las 01:30', P('mission_time') < 2.0, '%.0f s' % P('mission_time'))
+    # ir a: al suelo, cerca del sitio
+    for sitio, x, y in (('capilla', 6570, -880), ('hangar', 5560, 6420), ('huerto', 7850, 950)):
+        ok = d.debug_go_to(sitio); yield 0.6
+        p = jugador().get_actor_location()
+        z0 = p.z; yield 0.3
+        check('IR A %s: llegas y estás de pie en el suelo' % sitio, ok and dist2d(p, V(x, y, 0)) < 350 and abs(jugador().get_actor_location().z - z0) < 15,
+              '%d cm, z %.0f -> %.0f' % (dist2d(p, V(x, y, 0)), z0, jugador().get_actor_location().z))
+    # datos y objetos
+    d.debug_facts(0); yield 0.1
+    n = len(P('facts'))
+    check('DATOS: aprender todos', d.facts_known() == n, '%d de %d' % (d.facts_known(), n))
+    d.debug_facts(2); yield 0.1
+    check('DATOS: olvidar todos', d.facts_known() == 0, d.facts_known())
+    d.debug_give_all(); yield 0.3
+    check('OBJETOS: todo (somnífero, cizalla, uniforme, pase sin sellar, caja, dardos)', P('sleep_doses') >= 2 and d.has_flag('obj_cizalla') and d.has_flag('uniforme')
+          and d.has_flag('pase_azul') and not d.has_flag('pase_sellado') and d.has_flag('caja') and P('darts') >= 10,
+          {k: d.has_flag(k) for k in ('obj_cizalla', 'uniforme', 'pase_azul', 'pase_sellado', 'caja')} | {'dosis': P('sleep_doses'), 'dardos': P('darts')})
+    # moral
+    d.debug_morale_all(15.0); yield 0.1
+    check('MORAL: todos a 15', all(abs(g.get_editor_property('morale') - 15.0) < 0.5 for g in guardias()))
+    d.debug_morale_all(70.0); yield 0.1
+    # invisible, por el panel: portada, línea 7
+    d.simulate_key('F1'); yield 0.1
+    for _ in range(6):
+        d.simulate_key('Down'); yield 0.05
+    d.simulate_key('Enter'); yield 0.1
+    d.simulate_key('F1'); yield 0.2
+    g = guardia('Vega')
+    a_la_vista_de(g, 300); yield 0.3
+    check('INVISIBLE: el guardia que te tiene delante no te ve', P('debug_ghost') and g.visibility(jugador()) == 0.0, g.visibility(jugador()))
+    d.debug_reset(); yield 0.1
+    check('sin invisible, te ve', not P('debug_ghost') and g.visibility(jugador()) > 0.0, g.visibility(jugador()))
+    aparte(); yield 0.3
+    # F2: el tiempo x4 mientras la tienes pulsada
+    t0 = P('mission_time')
+    d.simulate_key('F2', True, False); yield 0.5
+    v = P('debug_speed')
+    d.simulate_key('F2', False, True); yield 0.2
+    check('F2 mantenida: el tiempo x4, y al soltar vuelve', v == 4.0 and P('debug_speed') == 1.0 and P('mission_time') - t0 > 1.2, 'x%.0f, %.1f s de reloj' % (v, P('mission_time') - t0))
+    # la escena del rehén: detrás de Lobato, junto a Sanz, y el aviso lo ofrece
+    ok = d.debug_scene('rehen'); yield 0.4
+    lo, sa = guardia('Lobato'), guardia('Sanz')
+    pj, pl = jugador().get_actor_location(), lo.get_actor_location()
+    f = lo.get_actor_forward_vector()
+    detras = (pl.x - pj.x) * f.x + (pl.y - pj.y) * f.y > 0
+    check('ESCENA rehén: a la espalda de Lobato y él junto al puesto de Sanz', ok and 50 < dist2d(pj, pl) < 180 and detras and dist2d(pl, sa.get_actor_location()) < 700,
+          '%d cm de Lobato, Lobato a %d cm de Sanz' % (dist2d(pj, pl), dist2d(pl, sa.get_actor_location())))
+    check('y el aviso ofrece el rehén (mantener E)', 'REHEN' in str(d.interact_prompt()), d.interact_prompt())
+    d.debug_reset(); aparte(); yield 0.3
+
 FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_guardias], [prueba_menu, prueba_musica, prueba_controles, prueba_opciones],
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas],
-            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen]]
+            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion]]
 PRUEBAS = []
 
 
@@ -5758,6 +5844,9 @@ def _limpieza(siguiente):
             d.press_key('P'); yield 0.1
     if d and d.get_editor_property('menu'):
         check('limpieza: el menú no se cierra', False, ' / '.join(d.menu_lines()))
+    # el menú de pruebas (F1): cerrado y sin nada puesto (invisible, inmortal, tiempo x4, la marca que no deja guardar)
+    if d:
+        d.debug_reset()
     # si la prueba anterior acabó con una captura, su escena (unos 2 s sin control y con la E ignorada) termina antes
     if d and d.get_editor_property('capturing'):
         yield ('hasta', lambda: not director().get_editor_property('capturing'), 5.0)
@@ -5767,9 +5856,9 @@ def _limpieza(siguiente):
         # tanda «Charlas y moral»: la moral y lo que abren las charlas nuevas, solo en sus pruebas (las demás derriban,
         # disparan y cortan la antena para medir otra cosa: con la moral rota los guardias irían en pareja y se quedarían helados)
         d.set_editor_property('morale_rule', siguiente in (prueba_moral,))
-        d.set_editor_property('charlas_rule', siguiente in (prueba_charlas2,))
+        d.set_editor_property('charlas_rule', siguiente in (prueba_charlas2, prueba_depuracion))
         # tanda «Pulido + rehén»: el rehén solo en su prueba (las demás derriban con la E y miden quién dispara)
-        d.set_editor_property('hostage_rule', siguiente in (prueba_rehen,))
+        d.set_editor_property('hostage_rule', siguiente in (prueba_rehen, prueba_depuracion))
         # tu sombra (tanda 26) solo en su prueba: las demás plantan al jugador bajo farolas para medir otra cosa
         d.set_editor_property('shadow_tells', siguiente is prueba_sombra)
         # tanda 28: contestar por radio y pedir apoyo, solo en sus pruebas (las demás derriban guardias y rompen farolas para medir otra cosa)

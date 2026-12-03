@@ -1529,6 +1529,7 @@ void ATarsisGuard::ShowTorch(bool bOn)
 
 float ATarsisGuard::GSeenMul = 1.0f;
 float ATarsisGuard::GBoxNear = 0.0f;
+bool ATarsisGuard::GGhost = false;
 float ATarsisGuard::GFarLimit = 0.0f;
 bool ATarsisGuard::GPrisoner = false;
 
@@ -1542,7 +1543,7 @@ float ATarsisGuard::Visibility(const AActor* Target) const
 	// tanda 40: quieto dentro de la caja de carton no te ve; con uniforme, de lejos eres uno mas (si no te persigue ya)
 	if (const APawn* TP = Cast<APawn>(Target))
 	{
-		if (GPrisoner && TP->IsPlayerControlled()) return 0.0f;
+		if ((GPrisoner || GGhost) && TP->IsPlayerControlled()) return 0.0f;
 		if (TP->IsPlayerControlled() && ((GSeenMul <= 0.0f && D > GBoxNear) || (GFarLimit > 0.0f && D > GFarLimit && State != ETarsisGuardState::Alert))) return 0.0f;
 	}
 	// en el cono de su linterna te ve de más lejos que a simple vista (pero solo de frente: el cono es estrecho)

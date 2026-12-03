@@ -478,6 +478,7 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	ThirdTick(DeltaSeconds);
 	ArmedTick(DeltaSeconds);
 	ClimbTick(DeltaSeconds);
+	DebugTick(DeltaSeconds);      // menu de pruebas (F1): tiempo x4/x8, invisible
 }
 
 // ---------------------------------------------------------------- misión 1
@@ -1244,7 +1245,7 @@ void ATarsisDirector::NoiseTick(ACharacter* C, float DeltaSeconds)
 		static const float SurfNoise[] = { 1.0f, 0.6f, 1.3f, 1.1f, 0.55f };
 		const float Surf = SurfNoise[FMath::Clamp(PlayerSurface, 0, 4)] * (Weather == 1 && !bIndoor ? 0.6f : 1.0f);
 		static const float DiffHear[] = { 0.75f, 1.0f, 1.25f };
-		PlayerNoise = (C->bIsCrouched || bAir || Speed < 60.0f) ? 0.0f : Speed * 1.15f * Surf * DiffHear[FMath::Clamp(Difficulty, 0, 2)];
+		PlayerNoise = (bDebugGhost || C->bIsCrouched || bAir || Speed < 60.0f) ? 0.0f : Speed * 1.15f * Surf * DiffHear[FMath::Clamp(Difficulty, 0, 2)];
 		if (PlayerNoise > 0.0f)
 		{
 			for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It)
@@ -3580,6 +3581,7 @@ void ATarsisDirector::Checkpoint(const FString& Name)
 	CheckDarts = Darts;
 	CheckpointName = Name;
 	CheckT = 3.0f;
+	if (bDebugTainted) return;   // con el menu de pruebas usado, el punto vale para esta partida pero no se guarda en disco
 	UTarsisSave* S = Cast<UTarsisSave>(UGameplayStatics::CreateSaveGameObject(UTarsisSave::StaticClass()));
 	if (!S) return;
 	S->Checkpoint = Name;
@@ -3765,6 +3767,9 @@ TArray<FString> ATarsisDirector::MenuLines() const
 	L.Add(FString::Printf(TEXT("BRILLO   < %+d >"), OptBrightness));
 	L.Add(FString::Printf(TEXT("INTENSIDAD DE LA LINTERNA   < %d lm >"), FMath::RoundToInt(TorchLumens * OptTorchMul)));
 	L.Add(FString::Printf(TEXT("HORA   < %s >"), bDay ? TEXT("DIA") : TEXT("NOCHE")));
+#if !UE_BUILD_SHIPPING
+	L.Add(TEXT("PRUEBAS... (F1)"));
+#endif
 	L.Add(TEXT("SALIR DEL JUEGO"));
 	return L;
 }
@@ -3772,6 +3777,7 @@ TArray<FString> ATarsisDirector::MenuLines() const
 void ATarsisDirector::MenuKey(FKey Key)
 {
 	if (KeyFrame == GFrameCounter) return;   // esta pulsación ya se ha usado para asignar una tecla
+	if (bDebugMenu || DebugFrame == GFrameCounter) return;   // el menu de pruebas abierto (o recien cerrado con esta tecla)
 	if (WaitKeyFor >= 0) return;               // esperando la tecla nueva: la recoge AnyKey
 	if (bCodec)
 	{
@@ -3799,6 +3805,7 @@ void ATarsisDirector::MenuKey(FKey Key)
 void ATarsisDirector::MenuActivate(int32 Dir)
 {
 	const int32 Step = Dir == 0 ? 1 : Dir;
+	UE_LOG(LogTemp, Log, TEXT("Tarsis: menu: pagina %d linea %d dir %d"), MenuPage, MenuSel, Dir);
 	if (MenuPage == 1)
 	{
 		if (Dir != 0) return;
@@ -3831,7 +3838,14 @@ void ATarsisDirector::MenuActivate(int32 Dir)
 	case 14: OptBrightness = FMath::Clamp(OptBrightness + Step, -4, 8); break;
 	case 15: OptTorchMul = FMath::Clamp(FMath::RoundToFloat((OptTorchMul + 0.1f * Step) * 10.0f) / 10.0f, 0.3f, 3.0f); break;
 	case 16: SetDay(!bDay); return;
+#if !UE_BUILD_SHIPPING
 	case 17:
+		if (Dir == 0) { TogglePause(); DebugOpen(); }
+		return;
+	case 18:
+#else
+	case 17:
+#endif
 		if (Dir == 0) UKismetSystemLibrary::QuitGame(this, UGameplayStatics::GetPlayerController(this, 0), EQuitPreference::Quit, false);
 		return;
 	default: return;
@@ -4054,6 +4068,7 @@ void ATarsisDirector::BindAll()
 		B.bConsumeInput = false;
 	}
 	BindMenuKeys();
+	DebugBind();   // menu de pruebas (F1); en Shipping no hace nada
 	// códec: la tecla de la radio (R; llamar o coger la llamada) y, con la conversación abierta y el juego en pausa, la E y el clic para seguir
 	for (const FKey& K : { ActionKeys[7], ActionKeys[1], EKeys::LeftMouseButton })
 	{

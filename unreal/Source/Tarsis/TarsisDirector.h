@@ -3617,6 +3617,81 @@ public:
 	/** Hay una voz con subtítulo en pantalla (se ve aunque la opción de subtítulos esté apagada). */
 	bool VoiceSubtitleOn() const { return VoiceSubT > 0.0f; }
 
+	// ---- menu de pruebas (TarsisDebug.cpp). Solo en desarrollo y en el editor: en Shipping F1 no hace nada y las
+	// funciones vuelven sin tocar nada. F1 (o PAUSA > PRUEBAS) abre el panel con el juego en pausa; F2 mantenida corre
+	// el tiempo x4 (con Mayus, x8). Si se ha usado, los puntos de control no se guardan en disco (bDebugTainted).
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pruebas")
+	bool bDebugMenu = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pruebas")
+	int32 DebugPage = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pruebas")
+	int32 DebugSel = 0;
+	/** Invisible: no te ven ni oyen tus pasos. Inmortal: los tiros y los golpes no te tumban. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadWrite, Category = "Tarsis|Pruebas")
+	bool bDebugGhost = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadWrite, Category = "Tarsis|Pruebas")
+	bool bDebugGod = false;
+	/** La moral de cada guardia, escrita sobre su cabeza. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadWrite, Category = "Tarsis|Pruebas")
+	bool bDebugMorale = false;
+	/** Se ha tocado algo desde el menu de pruebas: desde entonces los puntos de control no se guardan en disco. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pruebas")
+	bool bDebugTainted = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pruebas")
+	int32 DebugActions = 0;
+	/** Velocidad del tiempo ahora (1, o 4/8 con F2 mantenida). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pruebas")
+	float DebugSpeed = 1.0f;
+	/** Donde empezaste (la brecha): el primer fotograma con el jugador listo. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pruebas")
+	FVector DebugStart = FVector::ZeroVector;
+	/** Abre o cierra el panel (F1). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	void DebugToggle();
+	/** Pruebas automaticas: cierra el panel y deja todo como sin usar (invisible, inmortal, moral a la vista, tiempo, marca). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	void DebugReset();
+	/** Pone el reloj (segundos desde las 01:30) y recoloca lo que depende de la hora (los relevos que tocaban). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	void DebugJumpClock(float Seconds);
+	/** Te lleva a un sitio (clave: inicio, patio, barracon, capilla, enfermeria, hangar, cocina, trampilla, calabozo,
+	 *  guardia, jefatura, archivo, torre_ne, foco_so, huerto, desguace, control, antena, transmisiones). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	bool DebugGoTo(FName Place);
+	/** Escena de un clic: rehen, termo, antena, capilla, moral_rota, pase. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	bool DebugScene(FName Scene);
+	/** Datos: 0 aprender todos, 1 confirmar todos, 2 olvidar todos. Objetos: todos. Moral: todos a ese valor. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	void DebugFacts(int32 Mode);
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	void DebugGiveAll();
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	void DebugMoraleAll(float Value);
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Pruebas")
+	TArray<FString> DebugLines() const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Pruebas")
+	FString DebugTitle() const;
+	/** Lo que hace la linea elegida (Dir 0 Intro; -1/1 izquierda/derecha en las que cambian un valor). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	void DebugActivate(int32 Dir);
+	/** Los sitios de IR A: claves, nombres y puntos. */
+	void DebugPlaces(TArray<FName>& Keys, TArray<FString>& Labels, TArray<FVector>& Locs) const;
+	/** El HUD dice que linea tiene el raton encima (-1 ninguna). */
+	int32 DebugHover = -1;
+	void DebugKey(FKey Key);
+	void DebugF1();
+	void DebugClick();
+	void DebugTick(float DeltaSeconds);
+	void DebugBind();
+	void DebugOpen();
+	void DebugClose();
+	bool DebugTeleport(const FVector& At, float Yaw);
+	FVector DebugGround(const FVector& At) const;
+	void DebugLearn(FName Id, bool bConfirm);
+	void DebugGive(int32 Item);
+	uint64 DebugFrame = 0;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

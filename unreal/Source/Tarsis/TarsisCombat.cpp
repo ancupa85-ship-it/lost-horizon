@@ -383,7 +383,7 @@ void ATarsisDirector::ShotFired(ATarsisGuard* G, bool bHit, const FVector& MissA
 	MoraleShock(Muzzle, 0.0f, MoraleShot, ShotHeard * 0.6f);   // tanda «Charlas y moral»: los tiros cerca asustan
 	if (!bHit || !Pl) return;
 	++Hits;
-	++Wounds;
+	if (!bDebugGod) ++Wounds;   // menu de pruebas: inmortal
 	WoundT = 0.0f;
 	HitFlashT = 0.6f;
 	PlaySfx(TEXT("golpe"), Pl->GetActorLocation(), 0.9f, false);

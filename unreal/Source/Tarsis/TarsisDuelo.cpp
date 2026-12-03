@@ -334,7 +334,7 @@ void ATarsisDirector::DuelTick(float DeltaSeconds)
 				if (bHeroStepRule) HeroStepPending += (C->GetActorLocation() - G->GetActorLocation()).GetSafeNormal2D() * HeroHitPushCm;
 				else C->LaunchCharacter((C->GetActorLocation() - G->GetActorLocation()).GetSafeNormal2D() * HeroHitPushSpeed, true, false);   // tanda R
 				DuelNoise(At);
-				if (DuelStrikes >= MeleeStrikesToDown[DiffIdx()])
+				if (DuelStrikes >= MeleeStrikesToDown[DiffIdx()] && !bDebugGod)
 				{
 					// al ultimo culatazo caes: la detencion a golpes
 					DuelEnd();

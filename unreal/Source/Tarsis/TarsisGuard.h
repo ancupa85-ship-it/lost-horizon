@@ -1037,6 +1037,8 @@ public:
 	static float GSeenMul;
 	/** Tanda 44: a menos de esto (cm), de frente, la caja de carton ya no engana. */
 	static float GBoxNear;
+	/** Menu de pruebas: invisible (no te ve nadie). */
+	static bool GGhost;
 	static float GFarLimit;
 	/** Tanda 45: preso tras la reja cerrada. Nadie da la voz por ver a un preso en su celda. */
 	static bool GPrisoner;

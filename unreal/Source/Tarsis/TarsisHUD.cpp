@@ -105,6 +105,7 @@ void ATarsisHUD::DrawHUD()
 	DrawReport(D);
 	DrawCodec(D);
 	DrawMenu(D);
+	DrawDebug(D);   // menu de pruebas (F1), encima de todo
 }
 
 void ATarsisHUD::DrawReport(ATarsisDirector* D)
