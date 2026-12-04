@@ -106,6 +106,26 @@ Lo que se puede afinar sin compilar (propiedades del director, categoría «Tars
   que las físicas no rompen nada del camino.
 - A mano, lo primero: ver «Qué probar primero» en [`docs/recorrido-mision1.md`](recorrido-mision1.md).
 
+## Rendimiento
+
+Mismo método que esta mañana (`tools/unreal/medir.py`: Épico con los píxeles de 1440p, editor recién abierto). Entre
+paréntesis, la medida de antes de la tanda (bloque 4 de «Que tus actos cuenten»):
+
+| Sitio | fps medio / peor 1 % | VRAM de toda la tarjeta |
+|---|---|---|
+| entrada | 103,3 / 84,8 (100,4 / 86,7) | 7,2 GB |
+| patio central | 85,2 / 78,9 (82,5 / 74,7) | 7,2 GB |
+| barracón oeste | 86,2 / 79,9 (83,1 / 74,5) | 7,3 GB |
+| hangar | 80,8 / 75,4 (79,2 / 72,4) | 7,3 GB |
+| enfermería | 87,2 / 79,9 (84,3 / 57,6) | 7,4 GB |
+| camino con el camión | 96,0 / 85,9 (92,0 / 81,0) | 7,4 GB |
+| **patio con guardias andando** (7 de 17) | **86,2 / 77,4** (82,7 / 74,1) | 7,4 GB |
+| patio con 3 dormidos con ragdoll | 86,4 / 76,4 (83,2 / 73,8) | 7,4 GB |
+
+Lo nuevo no cuesta fotogramas: los trastos duermen hasta que algo los toca, las lámparas solo rehacen sus sombras
+mientras se mueven y las polillas solo existen cerca de la cámara. La memoria de vídeo sube unos 0,3 GB con el editor
+abierto. La medida de la build sin editor está en el bloque 5 de `docs/tanda-que-tus-actos-cuenten.md`.
+
 ## Capturas
 
 En `C:\LostHorizon\capturas-pcnuevo\` (no van al repositorio), con el prefijo `tanda_fis_`:

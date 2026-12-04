@@ -314,3 +314,50 @@ editor a la vista y sin NVIDIA Overlay ocupando memoria (entonces la tarjeta iba
 
 **Capturas:** `C:\LostHorizon\capturas-pcnuevo\actos_b4_caja_antes_*` y `actos_b4_caja_nueva_*` (de día, de noche y con
 linterna). `tools/unreal/foto.py` hace fotos sueltas de cualquier sitio del nivel.
+
+## Bloque 5, hecho (04-12-2026): la build empaquetada
+
+**Dónde está:** `C:\LostHorizon\builds\Windows\PruebaLumen.exe` (1,8 GB). Doble clic y arranca: no necesita el editor.
+Es de desarrollo, así que lleva el menú de pruebas del F1. Guarda sus partidas aparte de las del editor
+(`builds\Windows\PruebaLumen\Saved\SaveGames`).
+
+**Cómo se hace:** con el editor cerrado,
+
+    powershell -ExecutionPolicy Bypass -File tools\unreal\empaquetar.ps1
+
+Tarda unos dos minutos cuando solo ha cambiado el código (la primera vez, bastante más). Qué se cuece lo dice
+`Config\DefaultGame.ini` del proyecto: el nivel Tarsis y las carpetas que el C++ carga por su ruta en tiempo de juego
+(sonidos, materiales, armas, personas, animaciones y las formas básicas del motor).
+
+**Lo que hubo que arreglar para que cociera y se viera bien:**
+
+- Dos mezclas de animación (`BS_mover_peris` y `BS_mover_ramos`) tenían la muestra de correr un pelo fuera del eje, y
+  la cocción falla con un solo error de carga. `tools/unreal/mezclas_limite.py` sube el máximo del eje un 2 % en las
+  seis mezclas, y `animaciones.py` ya las crea así.
+- La herramienta de Epic se cae si su salida va por una tubería de PowerShell sin consola: `empaquetar.ps1` la lanza
+  con `cmd` y la salida a un archivo.
+- **Se dibujaba a 1707 x 960** en la pantalla de 2560 x 1440 (Windows está al 150 %) y se veía estirada. En
+  `Config\DefaultEngine.ini` del proyecto: `[/Script/Engine.UserInterfaceSettings] bAllowHighDPIInGameMode=True`. Ahora
+  trabaja en los píxeles de verdad. (Los archivos de `Config` no están en el repositorio: este cambio vive en el
+  proyecto, con copia en `DefaultEngine.ini.bak_20261204_dpi`.)
+- En la build no hay nombres de editor (las etiquetas de los actores): lo que el juego busque en el nivel tiene que
+  ir por etiqueta de actor (`trasto`, `colgante`, `polillas`...) o por nombre de malla, no por el nombre que se ve en
+  el editor.
+
+**Medida sin editor** (`PruebaLumen.exe -TarsisMedir -TarsisCalidad=N -fullscreen`; se coloca sola en cinco sitios, mide
+8 s en cada uno, escribe `Saved\Medidas\medida_<fecha>.txt` y se cierra). Pantalla completa a 2560 x 1440, RTX 5070:
+
+| Sitio | Épico: fps medio / peor 1 % | VRAM | Media: fps medio / peor 1 % | VRAM |
+|---|---|---|---|---|
+| entrada | 111,1 / 99,3 | 5,4 GB | 198,5 / 159,0 | 3,6 GB |
+| patio central | 88,6 / 82,0 | 5,5 GB | 205,2 / 165,3 | 3,7 GB |
+| barracón oeste | 92,5 / 83,3 | 5,5 GB | 201,9 / 158,7 | 3,7 GB |
+| hangar | 87,9 / 81,7 | 5,6 GB | 197,9 / 155,8 | 3,7 GB |
+| patio central con guardias andando | 88,0 / 82,1 | 5,5 GB | 201,4 / 163,6 | 3,7 GB |
+
+La VRAM es la de toda la tarjeta. Sin el editor abierto son 1,5 GB menos que midiendo dentro de él (7,0 GB), y entre
+un 5 y un 10 % más de fotogramas. En Épico a 1440p el peor 1 % no baja de 81 fps en ningún sitio.
+
+Lo que **no** se ha probado en la build: jugar la misión entera con las manos. La medida carga el nivel, recorre cinco
+sitios y pone a los guardias a andar, y el registro confirma que encuentra los 50 trastos, las 8 lámparas y las 36
+polillas; el recorrido automático de la misión se pasa en el editor, no en la build.
