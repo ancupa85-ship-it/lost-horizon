@@ -463,6 +463,7 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	HoldUpTick(DeltaSeconds);
 	SprintGaitTick();             // correr con Mayus (03-12-2026)
 	HostageTick(DeltaSeconds);    // tanda «Pulido + rehén»
+	PapersTick(DeltaSeconds);     // tanda «Que tus actos cuenten»: papeles falsos
 	FlareTick(DeltaSeconds);
 	TacticsTick(DeltaSeconds);
 	DogTick(DeltaSeconds);
@@ -579,6 +580,7 @@ FString ATarsisDirector::InteractPrompt() const
 	if (bCapturing) return FString();
 	if (bHiding) return Tx(TEXT("p_taquilla_salir"), TEXT("E   SALIR DE LA TAQUILLA"));
 	if (bRiding) return bDone ? FString() : Tx(TEXT("p_camion_bajar"), TEXT("E   BAJAR DEL CAMION"));
+	{ const FString RP = PapersReviewPrompt(); if (!RP.IsEmpty()) return RP; }   // tanda «Que tus actos cuenten»: te han pedido los papeles
 	if (HostageActive()) return HostagePrompt();   // tanda «Pulido + rehén»
 	{ const FString CP = CuerpoPrompt(); if (!CP.IsEmpty()) return CP; }   // tanda K: revolverse, golpear el fusil, recogerlo
 	{ const FString SP = StashPrompt(); if (!SP.IsEmpty()) return SP; }   // tanda G: meter el cuerpo en una taquilla o un cajon
@@ -606,6 +608,7 @@ FString ATarsisDirector::InteractPrompt() const
 	if (bCellPuzzle && InCell()) return CellPrompt();
 	{ const FString DP = DogPrompt(); if (!DP.IsEmpty()) return DP; }
 	{ const FString SP = SabotagePrompt(); if (!SP.IsEmpty()) return SP; }   // tanda F
+	{ const FString PP = PapersPrompt(); if (!PP.IsEmpty()) return PP; }      // tanda «Que tus actos cuenten»: sello, calco y la puerta
 	{ const FString CH = CharlasPrompt(); if (!CH.IsEmpty()) return CH; }     // tanda «Charlas y moral»
 	// puertas, notas y objetos de la misión (mision1.json)
 	if (const FTarsisPoint* Pt = PointNear())
@@ -637,6 +640,7 @@ void ATarsisDirector::Interact()
 	if (bDone || bCapturing) return;
 	if (bHiding) { ExitHide(); return; }
 	if (bRiding) { LeaveTruck(false); return; }
+	if (PapersReviewInteract()) return;   // tanda «Que tus actos cuenten»: ensenar los papeles
 	if (CuerpoInteract()) return;   // tanda K
 	if (StashInteract()) return;   // tanda G
 	if (Dragged) { StopDrag(); Teach(TEXT("ensena_cuerpo"), TEXT("CUERPO ESCONDIDO\nEn la sombra, los guardias no lo ven si no pasan muy cerca."), {}, 3.0f); return; }
@@ -703,6 +707,7 @@ void ATarsisDirector::Interact()
 	if (CellInteract()) return;
 	if (DogInteract()) return;
 	if (SabotageInteract()) return;   // tanda F
+	if (PapersInteract()) return;     // tanda «Que tus actos cuenten»
 	if (CharlasInteract()) return;    // tanda «Charlas y moral»
 	// puertas, notas y objetos de la misión (mision1.json)
 	if (const FTarsisPoint* Pt = PointNear()) { UsePoint(*Pt); return; }

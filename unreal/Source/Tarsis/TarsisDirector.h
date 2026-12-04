@@ -2431,6 +2431,96 @@ public:
 	void InteractKeyDown();
 	void InteractKeyUp();
 
+	// ---- tanda «Que tus actos cuenten», bloque 1 (TarsisPapeles.cpp): papeles falsos. Un salvoconducto son tres cosas:
+	// el impreso en blanco (transmisiones o jefatura), el sello del control (el de Sanz) y una firma calcada a contraluz
+	// (la de Ibarra, del cuadrante de relevos; la de Alarcon, de las fichas de la enfermeria o de la nota de su mesa).
+	// De uniforme, el guardia que se mosquea al verte da el alto y pide papeles: te acercas y los ensenas (E). Lobato y el
+	// que anda con miedo dejan pasar con cualquier cosa; Sanz e Ibarra miran sello y firma (e Ibarra conoce la suya); el
+	// resto, dos cosas de tres. Completo y con el capote, vale en el control como el pase azul sellado y en la puerta de la
+	// jefatura (llamas y te abren). Banderas: impreso, impreso_sellado, impreso_firmado, firma_ibarra o firma_alarcon,
+	// salvoconducto y entro_papeles.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Papeles")
+	bool bPapersRule = true;
+	/** Segundos para acercarte y ensenarlos desde que te dan el alto, y lo que tarda en leerlos. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Papeles")
+	float PapersAnswerSeconds = 10.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Papeles")
+	float PapersReadSeconds = 2.6f;
+	/** A menos de esto (cm) del guardia se le pueden ensenar; mas lejos de PapersLeaveDist es que te vas. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Papeles")
+	float PapersShowDist = 300.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Papeles")
+	float PapersLeaveDist = 1300.0f;
+	/** Por debajo de esta moral el guardia no mira lo que le ensenan. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Papeles")
+	float PapersLaxMorale = 35.0f;
+	/** Calcar una firma: segundos quieto junto al papel que la lleva, y la luz que hace falta sin linterna (0-1). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Papeles")
+	float PapersTraceSeconds = 5.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Papeles")
+	float PapersTraceLight = 0.42f;
+	/** El guardia que te ha dado el alto y espera los papeles; fase 1 esperando que te acerques, 2 leyendolos. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Papeles")
+	TObjectPtr<class ATarsisGuard> PapersGuard;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Papeles")
+	int32 PapersPhase = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Papeles")
+	float PapersT = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Papeles")
+	int32 PapersChecks = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Papeles")
+	int32 PapersPassed = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Papeles")
+	int32 PapersFailed = 0;
+	/** Calcando una firma (0 no, 1 si), lo que llevas y de quien es. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Papeles")
+	int32 PapersWork = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Papeles")
+	float PapersWorkT = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Papeles")
+	FString PapersWorkWho;
+	/** Lo que valen tus papeles ahora (0 a 3): el salvoconducto (impreso, sello, firma) o el pase azul (el sellado vale
+	 *  2, y 3 en el control de salida, que es para lo que es). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Papeles")
+	int32 PapersLevel() const;
+	/** Lo que exige este guardia (1 cualquier cosa, 2 dos de tres, 3 todo), segun su caracter y su moral. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Papeles")
+	int32 PapersNeed(const class ATarsisGuard* G) const;
+	/** Si este guardia daria por buenos los papeles que llevas ahora. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Papeles")
+	bool PapersVerdict(const class ATarsisGuard* G) const;
+	/** El guardia G te da el alto y pide los papeles (lo llama PapersTick cuando se mosquea; y las pruebas y la escena del F1). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Papeles")
+	bool PapersCheck(class ATarsisGuard* G);
+	/** Lo que llevas, para el HUD: «SALVOCONDUCTO: impreso, sello, firma de Ibarra». Vacio si nada. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Papeles")
+	FString PapersLine() const;
+	/** Junto a un papel que lleva una firma que ya has visto (devuelve de quien: «Ibarra», «Alarcon» o vacio). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Papeles")
+	FString PapersModelNear() const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Papeles")
+	float PapersTraceProgress() const { return PapersWork == 0 ? 0.0f : FMath::Clamp(PapersWorkT / FMath::Max(PapersTraceSeconds, 0.1f), 0.0f, 1.0f); }
+	/** Pruebas: quita una bandera de la mision. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	void ClearFlag(FName Flag);
+	FString PapersReviewPrompt() const;
+	bool PapersReviewInteract();
+	FString PapersPrompt() const;
+	bool PapersInteract();
+	void PapersTick(float DeltaSeconds);
+	void PapersPass();
+	void PapersFail(const TCHAR* Why);
+	void PapersEnd();
+	bool PapersHasLight() const;
+	const FTarsisPoint* PointById(FName Id) const;
+	/** Texto por clave si existe en mision1.json; si no, el de la segunda clave (que si se exige). */
+	FString TxOr(FName Key, FName Fallback, const TCHAR* Default, const FStringFormatOrderedArguments& Args = FStringFormatOrderedArguments()) const;
+	float PapersGestureT = 0.0f;
+	bool bPapersTaught = false;
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> PaperProps;
+	bool bPaperPropsMade = false;
+
 	// ---- tanda 47: cuerpo de Cuttlas y tercera persona (TarsisTercera.cpp). La G alterna
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Tercera")
 	bool bThirdRule = true;

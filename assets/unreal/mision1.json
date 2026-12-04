@@ -287,7 +287,8 @@
    "Lobato": {
     "morale_base": 55.0,
     "surrender_rule": 2,
-    "surrender_fact": "lobato_disparo"
+    "surrender_fact": "lobato_disparo",
+    "papers_rule": 0
    },
    "Carmona": {
     "morale_base": 60.0,
@@ -305,7 +306,8 @@
     "surrender_rule": 0,
     "hostage_ties": [
      "Moya"
-    ]
+    ],
+    "papers_rule": 2
    },
    "Moya": {
     "morale_base": 80.0,
@@ -323,7 +325,8 @@
     "hostage_ties": [
      "Lobato"
     ],
-    "gate_for": "Lobato"
+    "gate_for": "Lobato",
+    "papers_rule": 2
    }
   },
   "montaje": {
@@ -715,6 +718,39 @@
    "sonido": "recoger",
    "texto": "pase_azul",
    "segundos": 7.0
+  },
+  {
+   "id": "impreso_transmisiones",
+   "nota": "tanda «Que tus actos cuenten»: taco de impresos de salvoconducto en blanco, en transmisiones, sobre la caja de madera del fondo (Atrezo_tx_caja; medido en el editor). Sitio abierto: la via que no pide llave",
+   "pos": [
+    6728,
+    2096,
+    0
+   ],
+   "radio": 130,
+   "aviso": "p_impreso",
+   "pone": "impreso",
+   "pone_tambien": "dato_papel_impreso",
+   "sonido": "papel",
+   "texto": "impreso_cogido",
+   "segundos": 10.0
+  },
+  {
+   "id": "impreso_jefatura",
+   "nota": "tanda «Que tus actos cuenten»: otro taco de impresos en el despacho de la jefatura, sobre el baul de junto a la puerta (Atrezo_jef_baul; medido en el editor). Solo con la puerta abierta",
+   "pos": [
+    1095,
+    3320,
+    0
+   ],
+   "radio": 130,
+   "aviso": "p_impreso",
+   "necesita": "jefatura_abierta",
+   "pone": "impreso",
+   "pone_tambien": "dato_papel_impreso",
+   "sonido": "papel",
+   "texto": "impreso_cogido",
+   "segundos": 10.0
   }
  ],
  "textos": {
@@ -1096,7 +1132,7 @@
   "p_tablon": "E   LEER EL TABLON DE TURNOS",
   "tablon_hangar": "TURNOS - TALLER\n\"Santana: junta de culata, pendiente de pieza. NO SE SACA.\nCamion de suministros: para ante el hangar. Se descarga y no se mira.\nTrampilla y cajas LH: NO SE TOCAN sin orden de Control.\"\nEn la lista de mecanicos hay un nombre tachado a boligrafo.",
   "p_fichas": "E   LEER LAS FICHAS MEDICAS",
-  "fichas_medicas": "FICHAS MEDICAS\nLH-04 - VIDAL, J. Varon. Apto. Un sello de octubre: \"Traslado a nivel -2\". Sin firma del medico.\nLH-08 - Sin nombre ni datos. Solo el numero y otro sello: RESERVADO.",
+  "fichas_medicas": "FICHAS MEDICAS\nLH-04 - VIDAL, J. Varon. Apto. Un sello de octubre: \"Traslado a nivel -2\". Sin firma del medico: firma el jefe de la base, una A. grande y una raya.\nLH-08 - Sin nombre ni datos. Solo el numero y otro sello: RESERVADO.",
   "p_camara_fria": "E   PUERTA METALICA",
   "camara_fria": "CAMARA FRIA\nCerrada con candado. Hace frio al lado de la puerta.",
   "p_libro_difuntos": "E   LEER EL LIBRO DE DIFUNTOS",
@@ -1268,7 +1304,74 @@
   "uso_foco_so": "cruzar bajo la torre SO en los segundos en que se apaga su foco.",
   "uso_vidal_grito": "vaciar la sala de guardia unos 40 s: golpea la puerta del calabozo (E) y Vidal grita.",
   "uso_cubos_trampilla": "entrar por la trampilla del hangar de 02:00 a 02:05: la dejan abierta.",
-  "uso_lobato_disparo": "rendir a Lobato apuntandole de cerca, o cogerle de rehen: Sanz abre el porton por el."
+  "uso_lobato_disparo": "rendir a Lobato apuntandole de cerca, o cogerle de rehen: Sanz abre el porton por el.",
+  "p_impreso": "E   COGER UN IMPRESO DE SALVOCONDUCTO",
+  "impreso_cogido": "IMPRESO EN BLANCO\n\"SALVOCONDUCTO. Valido con el sello del control y la firma del jefe de dia o del jefe de la base.\"\nLe faltan el sello y la firma. El sello esta en la garita de Sanz, en el control de salida.\nUna firma se calca a contraluz sobre un papel que la lleve. Eso lo sabes sin saber de que.",
+  "p_sello_impreso": "E   SELLAR EL IMPRESO CON EL SELLO DE SANZ",
+  "impreso_sellado": "IMPRESO SELLADO\nEl sello del control, algo corrido, como todos los de Sanz.\n{0}",
+  "impreso_ya_todo": "Ya lo tiene todo.",
+  "impreso_falta_firma": "Le falta la firma: se calca a contraluz sobre un papel que la lleve.",
+  "impreso_falta_sello": "Le falta el sello: el de caucho de la garita de Sanz, en el control de salida.",
+  "p_calcar": "E   CALCAR LA FIRMA DE {0} A CONTRALUZ",
+  "p_calcar_luz": "PARA CALCAR LA FIRMA HACE FALTA LUZ DETRAS DEL PAPEL: una lampara cerca o tu linterna ({0})",
+  "p_calcando": "CALCANDO LA FIRMA DE {0}... {1}%      {2}   DEJARLO",
+  "calco_dejado": "LO DEJAS A MEDIAS",
+  "calco_sin_luz": "SIN LUZ NO SE VE LA FIRMA\nEnciende la linterna ({0}) o acercate a una lampara. La luz tambien te ve a ti.",
+  "impreso_firmado": "FIRMA CALCADA\nLa de {0}, con el pulso de quien lo ha hecho otras veces.\n{1}",
+  "salvoconducto_listo": "SALVOCONDUCTO COMPLETO\nImpreso, sello y firma de {0}. Con el capote puesto: el control de salida, la puerta de la jefatura y quien te de el alto.\n{1}",
+  "salvoconducto_ojo_alarcon": "No se lo ensenes a Alarcon: conoce su firma.",
+  "salvoconducto_ojo_ibarra": "No se lo ensenes a Ibarra: conoce su firma.",
+  "hud_salvoconducto": "SALVOCONDUCTO (firma de {0})",
+  "hud_impreso_sello": "IMPRESO con sello, sin firma",
+  "hud_impreso_firma": "IMPRESO con firma de {0}, sin sello",
+  "hud_impreso": "IMPRESO en blanco",
+  "hud_pase_sellado": "PASE AZUL sellado",
+  "hud_pase": "PASE AZUL sin sellar",
+  "ensena_papeles": "TE PIDEN LOS PAPELES\nDe uniforme no te reconocen de lejos, pero el que se mosquea te da el alto. Acercate andando y ensenalos ({0}).\nSegun quien sea, mira mas o menos: Lobato y el que tiene miedo, nada; Sanz e Ibarra, sello y firma; los demas, dos cosas de tres.",
+  "papeles_alto": "Alto ahi. Papeles.",
+  "papeles_alto_lobato": "Eh... alto. Me ensena los papeles? Por favor.",
+  "papeles_alto_sanz": "Alto. Papeles. Despacio.",
+  "papeles_alto_ibarra": "Tu. Quieto ahi. Papeles.",
+  "papeles_alto_peris": "Un momento, un momento. Papeles.",
+  "papeles_alto_moya": "Alto. Los papeles, y las manos donde las vea.",
+  "papeles_pasa": "En regla. Siga.",
+  "papeles_pasa_lobato": "Vale, vale. Pase, pase.",
+  "papeles_pasa_sanz": "Sello y firma. Adelante.",
+  "papeles_pasa_ibarra": "Sello del control y firma del teniente coronel. Siga, y no se pare.",
+  "papeles_pasa_peris": "Bueno... estar, esta. Tira.",
+  "papeles_pasa_miedo": "Si, si. Pasa. Yo no quiero saber nada.",
+  "papeles_ok_aviso": "{0} YA TE HA MIRADO LOS PAPELES\nMientras lleves el capote y no haya alarma, no volvera a pararte.",
+  "papeles_falla_firma": "Esta firma es la mia. Y yo no he firmado esto.",
+  "papeles_falla_tarde": "He dicho papeles. A mi la guardia!",
+  "papeles_falla_huye": "Eh! Adonde vas? Alto!",
+  "papeles_falla_falta": "Aqui falta {0}. Esto no vale. Alto!",
+  "papeles_falta_todo": "el sello y la firma",
+  "papeles_falta_sello": "el sello",
+  "papeles_falta_firma": "la firma",
+  "p_papeles": "{0}   ENSENAR LOS PAPELES A {1}      {2} s",
+  "p_papeles_lejos": "{0} TE HA DADO EL ALTO: ACERCATE ANDANDO Y ENSENA LOS PAPELES      {1} s",
+  "p_papeles_lee": "{0} LEE TUS PAPELES. QUIETO.",
+  "p_jefatura_llamar": "E   LLAMAR A LA PUERTA Y ENSENAR EL SALVOCONDUCTO",
+  "jefatura_llamas": "Sello del control y firma de Ibarra. Adelante: esta abierto para quien trae papeles.",
+  "jefatura_papeles": "ALARCON TE ABRE\nHa mirado el salvoconducto por la rendija y ha descorrido el cerrojo. Te toma por un oficial de Rota.",
+  "jefatura_firma_suya": "Esa firma es la mia. Y yo no he firmado nada esta semana.",
+  "jefatura_no_abre": "ALARCON NO ABRE\nConoce su firma. Avisa por el telefono de campana: la base queda en guardia.",
+  "sanz_salvoconducto": "Salvoconducto, con mi sello y con firma. Adelante.",
+  "dt_papel_impreso": "Un salvoconducto es un impreso de los de transmisiones con dos cosas: el sello del control y una firma, la de Ibarra o la de Alarcon.",
+  "dt_papel_firma": "Una firma se calca a contraluz, con una lampara o con tu linterna, sobre un papel que la lleve. La de Ibarra: el cuadrante de relevos del barracon. La de Alarcon: las fichas de la enfermeria y la nota de su mesa.",
+  "dt_papel_puertas": "Con el salvoconducto completo y el capote, en el control de salida no te miran, y en la jefatura llamas y te abren.",
+  "dt_papel_revision": "Al que va de uniforme y no le suena, le piden papeles. Lobato no mira nada, y el que anda con miedo, tampoco. Sanz e Ibarra miran sello y firma. Los demas se conforman con dos cosas de tres.",
+  "uso_papel_impreso": "hacerte un salvoconducto: coge un impreso en blanco en transmisiones (o en la jefatura), sellalo y firmalo.",
+  "uso_papel_firma": "firmar el impreso: lee uno de esos papeles y, con el impreso en la mano y luz detras, calca la firma (E, quieto unos segundos).",
+  "uso_papel_puertas": "salir por el control sin el pase azul, o entrar en la jefatura sin la llave de Ibarra: llama a la puerta (E). Con la firma de Alarcon calcada, a el no: conoce la suya.",
+  "uso_papel_revision": "andar de uniforme por la base: si te dan el alto, acercate andando y ensena los papeles (E). Ojo: Ibarra conoce su firma.",
+  "ch_papeles_1": "Mi sargento, para bajar el jueves con los partes, que papel me hace falta?",
+  "ch_papeles_2": "Salvoconducto. Un impreso de los de transmisiones, el sello del control y una firma: la mia o la del teniente coronel.",
+  "ch_papeles_3": "Y con eso me abren en todas partes?",
+  "ch_papeles_4": "Con eso y el capote, en el control ni te miran. Y en la jefatura llamas, lo ensenas y te abren.",
+  "ch_papeles_5": "Y si me para alguno por el camino?",
+  "ch_papeles_6": "Lobato no mira nada, y el que anda con miedo, menos. Sanz y yo miramos sello y firma. Los demas, con dos cosas de tres se conforman.",
+  "cuadrante_firma": "Lo firma el sargento de guardia: Ibarra."
  },
  "datos": [
   {
@@ -1453,6 +1556,32 @@
    "ficha": "Lobato",
    "texto": "dt_lobato_disparo",
    "clase": "debilidad"
+  },
+  {
+   "id": "papel_impreso",
+   "ficha": "Papeles",
+   "texto": "dt_papel_impreso",
+   "clase": "objeto"
+  },
+  {
+   "id": "papel_firma",
+   "ficha": "Papeles",
+   "texto": "dt_papel_firma",
+   "clase": "objeto"
+  },
+  {
+   "id": "papel_puertas",
+   "ficha": "Papeles",
+   "texto": "dt_papel_puertas",
+   "clase": "costumbre",
+   "enlace": "Alarcon"
+  },
+  {
+   "id": "papel_revision",
+   "ficha": "Papeles",
+   "texto": "dt_papel_revision",
+   "clase": "debilidad",
+   "enlace": "Sanz"
   }
  ],
  "charlas": [
@@ -1812,6 +1941,47 @@
     [
      "Carmona",
      "ch_lobato_3"
+    ]
+   ]
+  },
+  {
+   "id": "papeles",
+   "nota": "tanda «Que tus actos cuenten»: Ramos pregunta a Ibarra que papel hace falta para bajar el jueves. Mismo sitio que la charla «antena» (medido: los dos llegan)",
+   "a": "Ramos",
+   "b": "Ibarra",
+   "sitio": [
+    2700,
+    2100,
+    0
+   ],
+   "desde": 200,
+   "frases": [
+    [
+     "Ramos",
+     "ch_papeles_1"
+    ],
+    [
+     "Ibarra",
+     "ch_papeles_2",
+     "papel_impreso"
+    ],
+    [
+     "Ramos",
+     "ch_papeles_3"
+    ],
+    [
+     "Ibarra",
+     "ch_papeles_4",
+     "papel_puertas"
+    ],
+    [
+     "Ramos",
+     "ch_papeles_5"
+    ],
+    [
+     "Ibarra",
+     "ch_papeles_6",
+     "papel_revision"
     ]
    ]
   }

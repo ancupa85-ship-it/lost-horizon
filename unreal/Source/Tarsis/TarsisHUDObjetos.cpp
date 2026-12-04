@@ -2,6 +2,7 @@
 #include "TarsisHUD.h"
 #include "TarsisDirector.h"
 #include "Engine/Canvas.h"
+#include "Engine/Engine.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "EngineUtils.h"
 #include "TarsisGuard.h"
@@ -33,6 +34,20 @@ void ATarsisHUD::DrawItems(ATarsisDirector* D)
 		const float W = 384.0f * S, H = 256.0f * S, Mx = X - W - 30.0f * S, My = Y - H - 150.0f * S;
 		Panel(Mx - 4.0f * S, My - 4.0f * S, W + 8.0f * S, H + 8.0f * S, FLinearColor(0.05f, 0.05f, 0.05f, 0.9f));
 		DrawTexture(D->MirrorRT, Mx, My, W, H, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor::White, BLEND_Opaque);
+	}
+	// tanda «Que tus actos cuenten»: los papeles que llevas (impreso, sello, firma; pase azul), sobre la tira del objeto
+	{
+		const FString Papers = D->PapersLine();
+		if (!Papers.IsEmpty())
+		{
+			UFont* F = GEngine ? GEngine->GetMediumFont() : nullptr;
+			float Tw = 300.0f * S, Th = 0.0f;
+			if (F) GetTextSize(Papers, Tw, Th, F, 0.62f * S);
+			const float Pw = Tw + 28.0f * S, Ph = 28.0f * S, Px0 = X - Pw - 30.0f * S, Py0 = Y - Ph - 142.0f * S;
+			Panel(Px0, Py0, Pw, Ph, FLinearColor(0.03f, 0.025f, 0.015f, 0.72f));
+			Panel(Px0, Py0, 3.0f * S, Ph, FLinearColor(0.95f, 0.8f, 0.45f, 0.9f));
+			Text(Papers, Px0 + 14.0f * S, Py0 + 5.0f * S, FLinearColor(0.95f, 0.9f, 0.75f), 0.62f * S);
+		}
 	}
 	// cuantos tipos llevas: con uno solo (los dardos) no hace falta la tira
 	int32 Owned = 0;

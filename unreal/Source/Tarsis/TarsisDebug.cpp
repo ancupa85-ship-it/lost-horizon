@@ -27,7 +27,8 @@ namespace
 	enum EDbgPage { PMain = 0, PClock, PGo, PFacts, PItems, PMorale, PScenes };
 
 	const TCHAR* DbgItemLabels[] = { TEXT("SOMNIFERO (2 dosis)"), TEXT("UNIFORME"), TEXT("PASE AZUL (sin sellar)"), TEXT("PASE AZUL SELLADO"),
-		TEXT("CIZALLA"), TEXT("WALKIE"), TEXT("ESPEJO"), TEXT("PLANO DE RONDAS"), TEXT("LINTERNA"), TEXT("CAJA DE CARTON"), TEXT("PISTOLA DE DARDOS (+10)") };
+		TEXT("CIZALLA"), TEXT("WALKIE"), TEXT("ESPEJO"), TEXT("PLANO DE RONDAS"), TEXT("LINTERNA"), TEXT("CAJA DE CARTON"), TEXT("PISTOLA DE DARDOS (+10)"),
+		TEXT("IMPRESO EN BLANCO (salvoconducto sin sello ni firma)"), TEXT("SALVOCONDUCTO COMPLETO (firma de Ibarra)") };
 	constexpr int32 NumDbgItems = UE_ARRAY_COUNT(DbgItemLabels);
 
 	const float DbgClockJumps[] = { 0.0f, 1740.0f, 1800.0f, 2400.0f };
@@ -39,7 +40,8 @@ namespace
 		{ TEXT("antena"), TEXT("ANTENA: junto a la antena, con cizalla y el dato") },
 		{ TEXT("capilla"), TEXT("02:00: a las 01:59 junto a la capilla (Moya)") },
 		{ TEXT("moral_rota"), TEXT("MORAL ROTA: todos a 15 y dos guardias cerca") },
-		{ TEXT("pase"), TEXT("PASE: pase azul y uniforme junto al sello de Sanz") } };
+		{ TEXT("pase"), TEXT("PASE: pase azul y uniforme junto al sello de Sanz") },
+		{ TEXT("papeles"), TEXT("PAPELES: de uniforme, con impreso y sello, Vega te da el alto") } };
 
 	ATarsisGuard* DbgGuard(UWorld* W, const TCHAR* Name)
 	{
@@ -220,7 +222,7 @@ TArray<FString> ATarsisDirector::DebugLines() const
 		L.Add(TEXT("TODO"));
 		const bool Has[] = { SleepDoses > 0, HasFlag(TEXT("uniforme")), HasFlag(TEXT("pase_azul")), HasFlag(TEXT("pase_sellado")),
 			HasFlag(TEXT("obj_cizalla")), HasFlag(TEXT("obj_walkie")), HasFlag(TEXT("obj_espejo")), HasFlag(TEXT("dato_plano_rondas")),
-			bHasTorch, HasFlag(TEXT("caja")), Darts > 0 };
+			bHasTorch, HasFlag(TEXT("caja")), Darts > 0, HasFlag(TEXT("impreso")), HasFlag(TEXT("salvoconducto")) };
 		for (int32 i = 0; i < NumDbgItems; ++i)
 		{
 			FString S = DbgItemLabels[i];
@@ -502,6 +504,8 @@ void ATarsisDirector::DebugGive(int32 Item)
 	case 8: bHasTorch = true; break;
 	case 9: Flag(TEXT("caja")); break;
 	case 10: Darts += 10; break;
+	case 11: Flag(TEXT("impreso")); break;
+	case 12: Flag(TEXT("impreso")); Flag(TEXT("impreso_sellado")); Flag(TEXT("impreso_firmado")); Flag(TEXT("firma_ibarra")); Flag(TEXT("salvoconducto")); break;
 	default: return;
 	}
 	if (Item >= 0 && Item < NumDbgItems) ShowMessage(FString::Printf(TEXT("PRUEBAS: %s"), DbgItemLabels[Item]), 1.5f);
@@ -511,10 +515,10 @@ void ATarsisDirector::DebugGive(int32 Item)
 void ATarsisDirector::DebugGiveAll()
 {
 #if !UE_BUILD_SHIPPING
-	// todo menos el pase sellado (se prueba a sellarlo); los dardos, una vez
+	// todo menos el pase sellado y el salvoconducto completo (se prueba a sellarlos y firmarlos); los dardos, una vez
 	for (int32 i = 0; i < NumDbgItems; ++i)
 	{
-		if (i == 3 || (i == 10 && Darts >= 10)) continue;
+		if (i == 3 || i == 12 || (i == 10 && Darts >= 10)) continue;
 		DebugGive(i);
 	}
 	ShowMessage(TEXT("PRUEBAS: todos los objetos (el pase sin sellar)"), 2.0f);
@@ -631,6 +635,29 @@ bool ATarsisDirector::DebugScene(FName Scene)
 		DebugLearn(FName(TEXT("pase_sello")), false);
 		if (!DebugTeleport(SelloLoc - FVector(0.0f, 140.0f, 0.0f), 90.0f)) return false;
 		return Done(TEXT("PASE\nPase azul sin sellar y uniforme, junto al sello: E para sellarlo; luego, al control."));
+	}
+	if (S == TEXT("papeles"))
+	{
+		// de uniforme, con el impreso sellado y sin firma (dos cosas de tres), a seis metros delante de Vega, que te da el alto
+		ATarsisGuard* Ve = DbgGuard(W, TEXT("Vega"));
+		if (!Ve || Ve->State == ETarsisGuardState::Down)
+		{
+			ShowMessage(TEXT("PRUEBAS: no esta Vega (o esta derribado)"), 3.0f);
+			return false;
+		}
+		DebugGive(1);
+		DebugGive(11);
+		SetFlag(FName(TEXT("impreso_sellado")));
+		if (PapersGuard) PapersEnd();
+		Ve->bPapersOk = false;
+		Ve->Meter = 0.0f;
+		if (Ve->State != ETarsisGuardState::Patrol) Ve->SetState(ETarsisGuardState::Patrol);
+		const FVector Vl = Ve->GetActorLocation();
+		const FVector Fw = Ve->GetActorForwardVector().GetSafeNormal2D();
+		if (!DebugTeleport(Vl + Fw * 600.0f, (-Fw).Rotation().Yaw)) return false;
+		bUniformNow = true;   // BoxTick lo recalcula en el fotograma siguiente
+		PapersCheck(Ve);
+		return Done(TEXT("PAPELES\nVega te ha dado el alto: acercate andando y ensenale los papeles (E). Con dos cosas de tres, a Vega le vale; a Sanz y a Ibarra, no."));
 	}
 	ShowMessage(FString::Printf(TEXT("PRUEBAS: no hay escena %s"), *S), 2.0f);
 	return false;

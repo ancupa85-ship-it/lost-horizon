@@ -184,6 +184,7 @@ bool ATarsisDirector::HostageAskGate()
 
 void ATarsisDirector::InteractKeyDown()
 {
+	if (PapersGuard && PapersPhase > 0) { Interact(); return; }   // te han pedido los papeles: la E los ensena
 	if (bHostageRule && !bCine && !bDone && !bCapturing && !bHiding && !bRiding && !bChoice && !Dragged && !bClimbing && !HostageActive())
 	{
 		ATarsisGuard* T = TakedownTarget();

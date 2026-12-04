@@ -337,7 +337,8 @@ void ATarsisGuard::GestureTick(float DeltaSeconds)
 	static const FName NAlto(TEXT("alto")), NPapeles(TEXT("papeles")), NLeer(TEXT("leer")), NPase(TEXT("pase")), NLona(TEXT("lona")), NManos(TEXT("manos"));
 	if (!Pose) return;
 	if (GestureLeft > 0.0f) GestureLeft -= DeltaSeconds;
-	const bool bCalm = (State == ETarsisGuardState::Patrol || State == ETarsisGuardState::Return) && StunT <= 0.0f
+	// tanda «Que tus actos cuenten»: plantado y mosqueado (te ha pedido los papeles) tambien gesticula
+	const bool bCalm = (State == ETarsisGuardState::Patrol || State == ETarsisGuardState::Return || (State == ETarsisGuardState::Suspicious && HoldT > 0.0f)) && StunT <= 0.0f
 		&& (Gesture == NAlto || GetVelocity().Size2D() < 45.0f);
 	// manos arriba (interrogado): es justo mientras esta aturdido
 	const bool bOn = GestureLeft > 0.0f && (bCalm || (Gesture == NManos && State != ETarsisGuardState::Down));
@@ -1532,6 +1533,7 @@ float ATarsisGuard::GBoxNear = 0.0f;
 bool ATarsisGuard::GGhost = false;
 float ATarsisGuard::GFarLimit = 0.0f;
 bool ATarsisGuard::GPrisoner = false;
+bool ATarsisGuard::GUniformOn = false;
 
 float ATarsisGuard::Visibility(const AActor* Target) const
 {
@@ -1545,6 +1547,8 @@ float ATarsisGuard::Visibility(const AActor* Target) const
 	{
 		if ((GPrisoner || GGhost) && TP->IsPlayerControlled()) return 0.0f;
 		if (TP->IsPlayerControlled() && ((GSeenMul <= 0.0f && D > GBoxNear) || (GFarLimit > 0.0f && D > GFarLimit && State != ETarsisGuardState::Alert))) return 0.0f;
+		// tanda «Que tus actos cuenten»: ya te ha mirado los papeles: de uniforme eres uno mas (si no hay alarma)
+		if (bPapersOk && GUniformOn && State != ETarsisGuardState::Alert && TP->IsPlayerControlled()) return 0.0f;
 	}
 	// en el cono de su linterna te ve de más lejos que a simple vista (pero solo de frente: el cono es estrecho)
 	bool bTorch = false;

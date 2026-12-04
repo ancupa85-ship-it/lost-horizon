@@ -207,7 +207,8 @@ void ATarsisDirector::ReliefTexts()
 		Rows += FString::Printf(TEXT("%s: %s. "), *P.Name.ToUpper(), *ClockText(P.NextAt));
 	}
 	Texts.Add(TEXT("dt_relevo_cuadrante"), FString::Printf(TEXT("Proximos relevos (cada %d min): %s"), FMath::RoundToInt(ReliefEvery / 60.0f), *Rows));
-	Texts.Add(TEXT("nota_cuadrante"), FString::Printf(TEXT("CUADRANTE DE RELEVOS\nCada torre, cada %d minutos. Ahora son las %s.\n%s"), FMath::RoundToInt(ReliefEvery / 60.0f), *ClockText(MissionTime), *Rows));
+	Texts.Add(TEXT("nota_cuadrante"), FString::Printf(TEXT("CUADRANTE DE RELEVOS\nCada torre, cada %d minutos. Ahora son las %s.\n%s"), FMath::RoundToInt(ReliefEvery / 60.0f), *ClockText(MissionTime), *Rows)
+		+ TEXT("\n") + Tx(TEXT("cuadrante_firma"), TEXT("Lo firma el sargento de guardia: Ibarra.")));   // tanda «Que tus actos cuenten»: una firma que calcar
 }
 
 void ATarsisDirector::ReliefSay(FTarsisPost& P, ATarsisGuard* G, const FString& Line)

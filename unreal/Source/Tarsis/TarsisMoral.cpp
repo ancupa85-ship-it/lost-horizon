@@ -108,7 +108,8 @@ void ATarsisDirector::CharlasSetup()
 
 bool ATarsisDirector::PassActive() const
 {
-	return HasFlag(TEXT("pase_sellado")) && bUniformNow && NearPlayer(ControlLoc, ControlRadius);
+	// tanda «Que tus actos cuenten»: el salvoconducto completo vale en el control como el pase azul sellado
+	return (HasFlag(TEXT("pase_sellado")) || HasFlag(TEXT("salvoconducto"))) && bUniformNow && NearPlayer(ControlLoc, ControlRadius);
 }
 
 bool ATarsisDirector::HatchOpen() const
@@ -295,8 +296,16 @@ void ATarsisDirector::CharlasTick(float DeltaSeconds)
 		{
 			++PassShown;
 			if (ATarsisGuard* S = FindGuard(TEXT("Sanz"))) { S->PlayGesture(FName(TEXT("papeles")), 2.0f, Pl->GetActorLocation()); }
-			SaySubtitle(TEXT("SANZ"), Tx(TEXT("sanz_pase"), TEXT("Pase azul, con mi sello. Adelante.")), 3.0f);
-			ConfirmFact(FPase);
+			if (HasFlag(TEXT("pase_sellado")))
+			{
+				SaySubtitle(TEXT("SANZ"), Tx(TEXT("sanz_pase"), TEXT("Pase azul, con mi sello. Adelante.")), 3.0f);
+				ConfirmFact(FPase);
+			}
+			else
+			{
+				SaySubtitle(TEXT("SANZ"), Tx(TEXT("sanz_salvoconducto"), TEXT("Salvoconducto, con mi sello y con firma. Adelante.")), 3.0f);
+				ConfirmFact(TEXT("papel_puertas"));
+			}
 		}
 	}
 	// 4) Moya reza en la capilla de 02:00 a 02:10

@@ -1042,6 +1042,14 @@ public:
 	static float GFarLimit;
 	/** Tanda 45: preso tras la reja cerrada. Nadie da la voz por ver a un preso en su celda. */
 	static bool GPrisoner;
+	/** Tanda «Que tus actos cuenten»: llevas el uniforme puesto y vale ahora (lo pone el director cada tick). El guardia
+	 *  que ya te ha mirado los papeles (bPapersOk) no vuelve a fijarse en ti mientras sea asi. */
+	static bool GUniformOn;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Papeles")
+	bool bPapersOk = false;
+	/** Como mira los papeles: 0 no mira nada (Lobato), 1 se conforma con dos cosas de tres, 2 quiere sello y firma (Sanz, Ibarra). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Papeles")
+	int32 PapersRule = 1;
 
 	/** Dormido con un dardo: se le puede quitar (E) y vuelve a la pistola. */
 	bool bDarted = false;

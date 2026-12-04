@@ -96,6 +96,7 @@ void ATarsisDirector::BoxTick(float DeltaSeconds)
 	// tanda H: con el santo y sena de esta noche (oido en el relevo de las torres) te dejan acercarte mucho mas
 	const bool bPass = bUniformNow && HasFlag(FName(TEXT("dato_relevo_santo"))) && !PasswordA.IsEmpty();
 	ATarsisGuard::GFarLimit = bUniformNow ? (bPass ? FMath::Min(UniformPassDist, UniformDist) : UniformDist) : 0.0f;
+	ATarsisGuard::GUniformOn = bUniformNow;   // tanda «Que tus actos cuenten»: el que ya te miro los papeles no te para otra vez
 	if (bPass) ChallengeTick();
 }
 

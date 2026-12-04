@@ -27,7 +27,8 @@ F1 y F2 eran del motor (vista de alambre y sin luz): el juego las quita al empez
   transmisiones. Te deja en el suelo por trazado y mirando al patio.
 - **DATOS**: aprender todos (oídos), confirmar todos u olvidar todos.
 - **OBJETOS**: todo de una vez (el pase sin sellar, para probar el sello) o uno a uno: somnífero, uniforme,
-  pase azul, pase sellado, cizalla, walkie, espejo, plano, linterna, caja y dardos (+10).
+  pase azul, pase sellado, cizalla, walkie, espejo, plano, linterna, caja, dardos (+10), impreso en blanco y
+  salvoconducto completo (firma de Ibarra). «Todo» no da el salvoconducto completo, para poder sellarlo y firmarlo.
 - **MORAL**: todos a 70, 35 o 15, y ver la moral escrita sobre cada guardia.
 - **INVISIBLE** (no te ven ni oyen tus pasos) e **INMORTAL** (los tiros y culatazos no te tumban).
   Mientras están puestos, abajo a la izquierda pone `PRUEBAS: INVISIBLE ...`.
@@ -38,6 +39,7 @@ F1 y F2 eran del motor (vista de alambre y sin luz): el juego las quita al empez
   - 02:00: a las 01:59 junto a la capilla;
   - moral rota: todos a 15 y dos guardias delante;
   - pase: pase azul y uniforme junto al sello de Sanz.
+  - papeles: de uniforme, con impreso y sello, a seis metros de Vega, que te da el alto.
 
 ## Puntos de control
 

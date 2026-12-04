@@ -170,7 +170,7 @@ def prueba_datos():
     """La misión en datos: todo texto del C++ está en mision1.json, y el director tiene lo que dice el .json."""
     d = director()
     src = ''
-    for f in ('TarsisDirector.cpp', 'TarsisGuard.cpp', 'TarsisHUD.cpp', 'TarsisCodec.cpp', 'TarsisTorch.cpp', 'TarsisEmisora.cpp', 'TarsisCalabozo.cpp', 'TarsisCombat.cpp', 'TarsisEquipo.cpp', 'TarsisCaja.cpp', 'TarsisCharlas.cpp', 'TarsisBengala.cpp', 'TarsisTactica.cpp', 'TarsisMoral.cpp', 'TarsisRehen.cpp'):
+    for f in ('TarsisDirector.cpp', 'TarsisGuard.cpp', 'TarsisHUD.cpp', 'TarsisCodec.cpp', 'TarsisTorch.cpp', 'TarsisEmisora.cpp', 'TarsisCalabozo.cpp', 'TarsisCombat.cpp', 'TarsisEquipo.cpp', 'TarsisCaja.cpp', 'TarsisCharlas.cpp', 'TarsisBengala.cpp', 'TarsisTactica.cpp', 'TarsisMoral.cpp', 'TarsisRehen.cpp', 'TarsisPapeles.cpp'):
         src += open(os.path.join(ROOT, 'unreal', 'Source', 'Tarsis', f), encoding='utf-8').read()
     claves = set(re.findall(r'(?:Tx|Teach)\(TEXT\("([a-z0-9_]+)"\)', src))
     claves |= {'voz_' + k for k in re.findall(r'Key == TEXT\("([a-z]+)"\)\) T = TEXT', src)}
@@ -5901,10 +5901,159 @@ def prueba_mapa_pestanas():
     check('M lo cierra', not P('mind_map'))
     d.debug_reset()
 
+def _calma(nombre, tmax=25.0):
+    """Aparta al jugador y espera a que el guardia deje la alerta y vuelva a lo suyo."""
+    aparte()
+    yield ('hasta', lambda: estado(guardia(nombre)) in ('PATROL', 'RETURN'), tmax)
+    yield 0.5
+
+def prueba_papeles():
+    """Tanda «Que tus actos cuenten», bloque 1: papeles falsos. El impreso (transmisiones), el sello de Sanz y la firma
+    calcada a contraluz; lo que vale ante cada guardia según su carácter y su moral; la revisión (alto, acercarse,
+    enseñarlos, pasa o no); el salvoconducto completo en el control y en la puerta de la jefatura; y la escena del F1."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    for g in guardias():
+        g.hold(0.0)
+    nuevos = {'papel_impreso', 'papel_firma', 'papel_puertas', 'papel_revision'}
+    ids = {q['id'] for q in MISION['datos']}
+    check('los cuatro datos de los papeles están en mision1.json, cada uno con su «te permite»', nuevos <= ids and all(MISION['textos'].get('uso_' + k) for k in nuevos), sorted(nuevos - ids))
+    check('y se oyen en una charla (el de la firma lo recuerda Cuttlas al coger el impreso)',
+          {'papel_impreso', 'papel_puertas', 'papel_revision'} <= {f[2] for c in MISION['charlas'] for f in c['frases'] if len(f) > 2})
+    lo, sa, ib, ve, pe = (guardia(n) for n in ('Lobato', 'Sanz', 'Ibarra', 'Vega', 'Peris'))
+    reglas = [g.get_editor_property('papers_rule') for g in (lo, ve, sa, ib)]
+    check('cada guardia mira los papeles a su manera (Lobato 0, Vega 1, Sanz e Ibarra 2)', reglas == [0, 1, 2, 2], reglas)
+    check('sin papeles no hay nada que enseñar', d.papers_level() == 0 and str(d.papers_line()) == '', d.papers_line())
+    # 1) el impreso en blanco, en transmisiones (sitio abierto)
+    pt = next(q for q in MISION['puntos'] if q['id'] == 'impreso_transmisiones')
+    tp(pt['pos'][0] - 85, pt['pos'][1] - 35); yield 0.4   # delante de la caja en la que está el taco
+    check('en transmisiones hay impresos de salvoconducto en blanco', 'IMPRESO' in str(d.interact_prompt()), d.interact_prompt())
+    d.interact(); yield 0.5
+    check('lo coges: vale 1, y queda apuntado qué es un salvoconducto y cómo se calca una firma',
+          d.has_flag('impreso') and d.papers_level() == 1 and d.fact_confirmed('papel_impreso') and d.fact_known('papel_firma'),
+          (d.has_flag('impreso'), d.papers_level(), d.fact_confirmed('papel_impreso'), d.fact_known('papel_firma')))
+    check('el HUD dice lo que llevas', 'IMPRESO' in str(d.papers_line()), d.papers_line())
+    check('con el impreso solo: a Lobato le vale; a Vega, a Sanz y a Ibarra, no',
+          d.papers_verdict(lo) and not d.papers_verdict(ve) and not d.papers_verdict(sa) and not d.papers_verdict(ib),
+          [d.papers_verdict(g) for g in (lo, ve, sa, ib)])
+    ve.set_editor_property('morale', 20.0)
+    check('a Vega con miedo (moral 20) también le vale: no mira', d.papers_verdict(ve) and d.papers_need(ve) == 1, d.papers_need(ve))
+    ve.set_editor_property('morale', 70.0)
+    # 2) el sello de la garita de Sanz
+    quietos('Sanz')
+    sl = P('sello_loc'); tp(sl.x, sl.y); yield 0.4
+    check('en la garita de Sanz: sellar el impreso (sin saber nada del pase azul)', 'SELLAR EL IMPRESO' in str(d.interact_prompt()), d.interact_prompt())
+    d.interact(); yield 0.3
+    check('sellado: dos cosas de tres', d.has_flag('impreso_sellado') and d.papers_level() == 2, d.papers_level())
+    check('ahora a Vega le vale; a Sanz y a Ibarra, todavía no', d.papers_verdict(ve) and not d.papers_verdict(sa) and not d.papers_verdict(ib),
+          [d.papers_verdict(g) for g in (ve, sa, ib)])
+    aparte(); yield 0.3
+    guardia('Sanz').hold(0.0)
+    # 3) la revisión: de uniforme, Vega te ve, da el alto, te acercas, los enseñas y pasa
+    d.set_flag('uniforme'); yield 0.3
+    det0 = P('detections')
+    a_la_vista_de(ve, 600); yield 0.2
+    yield ('hasta', lambda: director().get_editor_property('papers_guard') is not None, 12.0)
+    check('de uniforme y con papeles, Vega no da la alarma al verte: da el alto y los pide',
+          P('papers_guard') == ve and P('papers_phase') == 1 and estado(ve) != 'ALERT' and ('ALTO' in str(d.interact_prompt()) or 'ENSENAR' in str(d.interact_prompt())),
+          '%s, fase %s, %s / %s' % (P('papers_guard').get_actor_label() if P('papers_guard') else None, P('papers_phase'), estado(ve), d.interact_prompt()))
+    a_la_vista_de(ve, 180); yield 0.4
+    check('de cerca, la E enseña los papeles', 'ENSENAR' in str(d.interact_prompt()), d.interact_prompt())
+    d.simulate_key('E'); yield 0.3
+    check('los lee (gesto de leer)', P('papers_phase') == 2 and str(ve.current_gesture()) == 'leer', '%s, %s' % (P('papers_phase'), ve.current_gesture()))
+    yield P('papers_read_seconds') + 0.6
+    check('y te deja pasar sin que cuente como que te han visto',
+          P('papers_passed') == 1 and ve.get_editor_property('papers_ok') and P('papers_guard') is None and estado(ve) in ('RETURN', 'PATROL') and P('detections') == det0,
+          '%s pasadas, ok %s, %s, vistas %s -> %s' % (P('papers_passed'), ve.get_editor_property('papers_ok'), estado(ve), det0, P('detections')))
+    check('la revisión superada queda comprobada en el mapa mental', d.fact_confirmed('papel_revision'))
+    a_la_vista_de(ve, 300); yield 1.5
+    check('el que ya te los miró no vuelve a fijarse en ti (con el capote y sin alarma)', ve.visibility(jugador()) == 0.0 and estado(ve) != 'ALERT', '%s, %s' % (ve.visibility(jugador()), estado(ve)))
+    aparte(); yield 0.4
+    # 4) a Sanz le falta la firma: alto
+    sa = guardia('Sanz')
+    a_la_vista_de(sa, 250); yield 0.2
+    check('Sanz te pide los papeles', d.papers_check(sa) and P('papers_guard') == sa)
+    yield 0.3
+    d.simulate_key('E')
+    yield ('hasta', lambda: director().get_editor_property('papers_failed') >= 1, P('papers_read_seconds') + 3.0)
+    yield 0.05
+    falla = (P('papers_failed'), estado(sa), P('papers_guard'))
+    aparte()   # ya: en alerta viene corriendo a cogerte
+    check('le falta la firma: no cuela y da el alto de verdad', falla[0] == 1 and falla[1] == 'ALERT' and falla[2] is None, falla[:2])
+    yield 0.3
+    check('con la alarma, lo que miró Vega ya no vale', not ve.get_editor_property('papers_ok'))
+    yield from _calma('Sanz')
+    # si no te acercas, se le acaba la paciencia
+    d.set_editor_property('papers_answer_seconds', 1.5)
+    a_la_vista_de(ve, 700); yield 0.3
+    ok = d.papers_check(ve)
+    yield ('hasta', lambda: director().get_editor_property('papers_failed') >= 2, 5.0)
+    yield 0.05
+    falla = (P('papers_failed'), estado(ve))
+    aparte()
+    check('si no te acercas a enseñarlos, se le acaba la paciencia', ok and falla == (2, 'ALERT'), '%s, %s' % (ok, falla))
+    d.set_editor_property('papers_answer_seconds', 10.0)
+    yield from _calma('Vega')
+    # lo que sigue se mide sin nadie mirando: todos quietos
+    for g in guardias():
+        g.hold(3600.0)
+    # 5) la firma: se calca a contraluz sobre un papel que la lleve y que hayas leído (las fichas de la enfermería: Alarcón)
+    pf = next(q for q in MISION['puntos'] if q['id'] == 'fichas_medicas')
+    tp(pf['pos'][0], pf['pos'][1]); yield 0.4
+    check('las fichas, sin leerlas, no dan firma que calcar', 'CALCAR' not in str(d.interact_prompt()) and str(d.papers_model_near()) == '', d.interact_prompt())
+    d.interact(); yield 0.4
+    check('leídas: llevan la firma de Alarcón', d.has_flag('vio_fichas') and str(d.papers_model_near()) == 'Alarcon', d.papers_model_near())
+    d.set_torch(False); d.set_editor_property('papers_trace_light', 5.0); yield 0.2
+    check('sin luz detrás del papel no se puede calcar (y lo dice)', 'HACE FALTA LUZ' in str(d.interact_prompt()), d.interact_prompt())
+    d.set_torch(True); yield 0.3
+    check('con tu linterna, sí', 'CALCAR LA FIRMA DE ALARCON' in str(d.interact_prompt()), d.interact_prompt())
+    d.set_editor_property('papers_trace_seconds', 1.2)
+    d.interact(); yield 0.5
+    check('calcando: lleva su tiempo, quieto', P('papers_work') == 1 and 0.0 < d.papers_trace_progress() < 1.0 and 'CALCANDO' in str(d.interact_prompt()), '%s %.2f' % (P('papers_work'), d.papers_trace_progress()))
+    yield 1.4
+    check('firma calcada: salvoconducto completo (impreso, sello y firma de Alarcón)',
+          d.has_flag('impreso_firmado') and d.has_flag('firma_alarcon') and d.has_flag('salvoconducto') and d.papers_level() == 3 and d.fact_confirmed('papel_firma'),
+          (d.has_flag('impreso_firmado'), d.has_flag('firma_alarcon'), d.has_flag('salvoconducto'), d.papers_level()))
+    d.set_torch(False); d.set_editor_property('papers_trace_light', 0.42); d.set_editor_property('papers_trace_seconds', 5.0)
+    check('completo y con firma de Alarcón: les vale a Sanz y a Ibarra', d.papers_verdict(sa) and d.papers_verdict(ib), (d.papers_verdict(sa), d.papers_verdict(ib)))
+    d.clear_flag('firma_alarcon'); d.set_flag('firma_ibarra')
+    check('con la firma de Ibarra calcada: a Sanz sí; a Ibarra no (conoce la suya)', d.papers_verdict(sa) and not d.papers_verdict(ib), (d.papers_verdict(sa), d.papers_verdict(ib)))
+    ib.set_editor_property('morale', 10.0)
+    check('salvo que Ibarra ande con miedo: entonces ni mira', d.papers_verdict(ib))
+    ib.set_editor_property('morale', 85.0)
+    # 6) completo: en el control de salida vale como el pase azul sellado
+    cl = P('control_loc'); tp(cl.x - 500, cl.y + 200); yield 1.0
+    check('con el capote y el salvoconducto, en el control te dejan pasar', d.pass_active() and P('pass_shown') == 1 and d.fact_confirmed('papel_puertas'), '%s, %s' % (d.pass_active(), P('pass_shown')))
+    aparte(); yield 0.3
+    # 7) y en la puerta de la jefatura: llamas y Alarcón abre... salvo que la firma calcada sea la suya
+    jx, jy = 4 * 200 + 100, 15 * 200 + 100
+    d.clear_flag('firma_ibarra'); d.set_flag('firma_alarcon')
+    tp(jx, jy - 120); yield 0.4
+    check('ante la jefatura, sin llave y con el salvoconducto: llamar', 'LLAMAR' in str(d.interact_prompt()), d.interact_prompt())
+    d.interact(); yield 0.4
+    check('con la firma de Alarcón calcada, él no abre y la base queda en guardia', not d.has_flag('jefatura_abierta') and d.base_state() >= 1 and not d.has_flag('salvoconducto'), (d.has_flag('jefatura_abierta'), d.base_state()))
+    d.clear_flag('salvoconducto_quemado'); d.clear_flag('firma_alarcon'); d.set_flag('firma_ibarra'); d.set_editor_property('tension_t', 0.0); yield 0.4
+    check('con la de Ibarra vuelve a ser un salvoconducto', d.has_flag('salvoconducto') and 'LLAMAR' in str(d.interact_prompt()), d.interact_prompt())
+    d.interact(); yield 0.4
+    check('Alarcón abre: la jefatura abierta sin la llave de Ibarra', d.has_flag('jefatura_abierta') and d.has_flag('entro_papeles') and not d.has_flag('llave_jefatura'))
+    aparte(); yield 0.3
+    # 8) la escena del menú de pruebas
+    for g in guardias():
+        g.hold(0.0)
+    d.clear_flag('impreso_firmado'); d.clear_flag('firma_ibarra'); d.clear_flag('salvoconducto')
+    ok = d.debug_scene('papeles'); yield 0.5
+    ve = guardia('Vega')
+    check('ESCENA papeles (F1): Vega te ha dado el alto y llevas dos cosas de tres', ok and P('papers_guard') == ve and d.papers_level() == 2 and dist2d(jugador().get_actor_location(), ve.get_actor_location()) < 750,
+          '%s, %s, nivel %s' % (ok, P('papers_guard').get_actor_label() if P('papers_guard') else None, d.papers_level()))
+    a_la_vista_de(ve, 180); yield 0.4
+    d.simulate_key('E'); yield P('papers_read_seconds') + 0.8
+    check('y enseñándolos, pasa', P('papers_passed') == 2 and ve.get_editor_property('papers_ok'), P('papers_passed'))
+    d.debug_reset(); aparte(); yield 0.3
+
 FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_guardias], [prueba_menu, prueba_musica, prueba_controles, prueba_opciones],
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas],
-            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas]]
+            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles]]
 PRUEBAS = []
 
 
@@ -5953,7 +6102,9 @@ def _limpieza(siguiente):
         # tanda «Charlas y moral»: la moral y lo que abren las charlas nuevas, solo en sus pruebas (las demás derriban,
         # disparan y cortan la antena para medir otra cosa: con la moral rota los guardias irían en pareja y se quedarían helados)
         d.set_editor_property('morale_rule', siguiente in (prueba_moral,))
-        d.set_editor_property('charlas_rule', siguiente in (prueba_charlas2, prueba_depuracion))
+        d.set_editor_property('charlas_rule', siguiente in (prueba_charlas2, prueba_depuracion, prueba_papeles))
+        # tanda «Que tus actos cuenten»: la revisión de papeles, solo en su prueba (las demás se ponen el uniforme para medir otra cosa)
+        d.set_editor_property('papers_rule', siguiente in (prueba_papeles,))
         # tanda «Pulido + rehén»: el rehén solo en su prueba (las demás derriban con la E y miden quién dispara)
         d.set_editor_property('hostage_rule', siguiente in (prueba_rehen, prueba_depuracion, prueba_correr))
         # tu sombra (tanda 26) solo en su prueba: las demás plantan al jugador bajo farolas para medir otra cosa
