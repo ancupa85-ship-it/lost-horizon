@@ -119,6 +119,8 @@ Lo que se puede afinar sin compilar (propiedades del director, categoría «Tars
   (la lata que sonaba al apartarla agachado, corregido) y **1466 de 1467 a las 20:04, con la versión final**: el
   único fallo, un guardia que debía recoger un fusil del suelo en 30 segundos, pasa al repetir su familia sola (24
   de 24): es una prueba que depende de por dónde ande el guardia.
+  Y la última, a las 21:05, sobre la versión que se queda (con el arreglo de los dos sonidos que faltaban): **1466
+  de 1466**.
 - A mano, lo primero: ver «Qué probar primero» en [`docs/recorrido-mision1.md`](recorrido-mision1.md).
 
 ## Rendimiento
