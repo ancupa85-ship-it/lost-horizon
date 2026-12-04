@@ -20,6 +20,7 @@
 #include "TarsisGuard.h"
 #include "TarsisSave.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/PointLightComponent.h"
@@ -61,6 +62,13 @@ bool ATarsisDirector::ArchiveBurned() const
 bool ATarsisDirector::CanLeave() const
 {
 	return bFile || ArchiveBurned();
+}
+
+bool ATarsisDirector::FacedSomeone() const
+{
+	// alguien te ha tenido delante sin dar la voz: Alarcon (cedio, te tomo por un oficial o negocio por el rehen), un
+	// guardia que dio por buenos tus papeles, o un rehen
+	return HasFlag(TEXT("alarcon_cede")) || HasFlag(TEXT("alarcon_papeles")) || HasFlag(TEXT("alarcon_rehen")) || PapersPassed > 0 || HostageNames.Num() > 0;
 }
 
 int32 ATarsisDirector::FireFlamesOn() const
@@ -140,11 +148,16 @@ void ATarsisDirector::EndBy(ETarsisEnding Forced, FName Via)
 	if (Hostage) ReleaseHostage();
 	if (bBinoculars) ToggleBinoculars();
 	FString GateLine;
+	// la barrera se le levanta al camion y a quien trae papeles en regla (pase sellado o salvoconducto, y el capote); a
+	// escondidas pasas por debajo y el de la garita mira a otro lado. Antes la levantaba siempre, tambien a quien no veia
+	bLeftWithPapers = Via == VControl && (HasFlag(TEXT("pase_sellado")) || HasFlag(TEXT("salvoconducto"))) && bUniformNow;
 	if (Via == VControl || Via == VCamion)
 	{
-		// en el control, el de la garita levanta la barrera y mira hacia otro lado (sale en el plano de LS_Salida)
-		if (BarrierTarget < 1.0f) PlaySfx(TEXT("barrera"), ExitBarrierLoc + FVector(0.0f, 0.0f, 100.0f));
-		BarrierTarget = 1.0f;
+		if (Via == VCamion || bLeftWithPapers)
+		{
+			if (BarrierTarget < 1.0f) PlaySfx(TEXT("barrera"), ExitBarrierLoc + FVector(0.0f, 0.0f, 100.0f));
+			BarrierTarget = 1.0f;
+		}
 		if (GateLamp && GateLamp->GetLightComponent())
 		{
 			// que el plano final se vea aunque cortaras la luz; si rompiste el farol, solo la bombilla de dentro de la garita
@@ -166,7 +179,9 @@ void ATarsisDirector::EndBy(ETarsisEnding Forced, FName Via)
 			Best->SetActorLocationAndRotation(FVector(Spot.X, Spot.Y, Best->GetActorLocation().Z), FRotator(0.0f, ExitBarrierYaw + 150.0f, 0.0f), false, nullptr, ETeleportType::TeleportPhysics);
 			Best->SetFlashlight(false);
 			Best->Hold(3600.0f);
-			GateLine = Tx(TEXT("final_garita"), TEXT("En la garita, {0} levanta la barrera y mira hacia la marisma."), { Best->GuardName });
+			GateLine = Via == VCamion ? Tx(TEXT("final_garita_camion"), TEXT("En la garita, {0} mira los papeles del conductor y levanta la barrera."), { Best->GuardName })
+				: bLeftWithPapers ? Tx(TEXT("final_garita_pase"), TEXT("En la garita, {0} mira el papel, levanta la barrera y no te mira la cara."), { Best->GuardName })
+				: Tx(TEXT("final_garita"), TEXT("En la garita, {0} mira hacia la marisma. No te ve pasar bajo la barrera."), { Best->GuardName });
 		}
 	}
 	// la cinematica de la salida: la carretera o el agua. Entregarse no tiene plano: se queda donde estas
@@ -210,7 +225,8 @@ void ATarsisDirector::EndBy(ETarsisEnding Forced, FName Via)
 		break;
 	case ETarsisEnding::Seneca:
 		AddText(Via == VAlarcon ? Tx(K(TEXT("alarcon")), TEXT("Se lo dices a Alarcon, y el descuelga el telefono sin volverse. Vienen a por ti en diez minutos, sin prisa."))
-			: Tx(K(TEXT("radio")), TEXT("Descuelgas la emisora y dices tu numero. Vienen a por ti en diez minutos, sin prisa: nunca han tenido que correr detras de nadie.")));
+			: bRead ? Tx(K(TEXT("radio")), TEXT("Descuelgas la emisora y dices tu numero. Vienen a por ti en diez minutos, sin prisa: nunca han tenido que correr detras de nadie."))
+			: Tx(K(TEXT("radio_sin")), TEXT("Descuelgas la emisora y dices donde estas. Vienen a por ti en diez minutos, sin prisa: nunca han tenido que correr detras de nadie.")));
 		AddText(Tx(K(TEXT("silla")), TEXT("Te sientan en la silla. Obedeces. Es la unica acusacion que te dejan hacer, y la haces entera.")));
 		if (bTruth) AddText(Tx(K(TEXT("verdad")), TEXT("Lo que sabes de ALEPH-07 se queda contigo. Lo leeran ellos. Ya lo conocen.")));
 		else if (bFile) AddText(Tx(K(TEXT("expediente")), TEXT("El expediente vuelve al archivo. Por la manana no te acordaras de haberlo tenido.")));
@@ -233,8 +249,11 @@ void ATarsisDirector::EndBy(ETarsisEnding Forced, FName Via)
 		: Ending == ETarsisEnding::Incendio ? TEXT("Sin archivo no hay lista, y sin lista no hay a quien bajar. Abajo, la Fuente se queda sola por primera vez.\nTu no sabras nunca si eso fue soltarla o abandonarla.")
 		: TEXT("Abajo, la Fuente sigue como estaba: los grupos en marcha, y nadie que la oiga.")));
 	// lo que llevas hecho esta noche
+	// «nadie te vio» solo si nadie te tuvo delante: ni Alarcon (que te tomo por un oficial, o cedio, o negocio por el rehen),
+	// ni un guardia que diera por buenos tus papeles, ni un rehen
+	const bool bFaced = FacedSomeone();
 	if (Kills >= 2) AddText(Tx(TEXT("final_comun_muertos"), TEXT("Has dejado {0} cuerpos en Tarsis. La Compania ya sabe que funcionas."), { Kills }));
-	else if (Kills == 0 && Detections == 0 && Captures == 0 && Ending != ETarsisEnding::Seneca) AddText(Tx(TEXT("final_comun_fantasma"), TEXT("Nadie te vio. Nadie sabra nunca que estuviste dentro.")));
+	else if (Kills == 0 && Detections == 0 && Captures == 0 && !bFaced && Ending != ETarsisEnding::Seneca) AddText(Tx(TEXT("final_comun_fantasma"), TEXT("Nadie te vio. Nadie sabra nunca que estuviste dentro.")));
 	if (HasFlag(TEXT("alarcon_cede"))) AddText(Tx(TEXT("final_comun_alarcon"), TEXT("Alarcon se queda sobre la Vulgata. Sabe para quien firma, y no ha dado la alarma.")));
 	if (bRamosAlly && Via != VPortillo && Ending != ETarsisEnding::Seneca) AddText(Tx(TEXT("final_ramos"), TEXT("Ramos sale solo por la marisma y os espera en el camino de Trebujena.")));
 	L.Add(TEXT("~") + Tx(K(TEXT("sorolla")), TEXT("Laura Sorolla, 2026: \"El expediente dice que volvio. No dice adonde.\"")));
@@ -288,18 +307,29 @@ void ATarsisDirector::BuildReport()
 	L.Add(Tx(TEXT("inf_cabecera"), TEXT("Base de Tarsis - Del teniente coronel Alarcon al Mando de la Zona Sur")));
 	L.Add(TEXT(""));
 	// por donde saliste
-	if (EndVia == VRadio) L.Add(Tx(TEXT("inf_sale_radio"), TEXT("Anoche un intruso llamo por la emisora de la base y dio un numero: LH-07. Se le recogio en transmisiones a los diez minutos. No opuso resistencia.")));
-	else if (EndVia == VAlarcon) L.Add(Tx(TEXT("inf_sale_alarcon"), TEXT("Anoche un intruso entro en la jefatura y se entrego al que suscribe. Dio un numero: LH-07. No opuso resistencia.")));
+	// si no habias leido el expediente no diste ningun numero: no sabias que LH-07 eres tu
+	const bool bGaveNumber = HasFlag(TEXT("expediente_leido"));
+	if (EndVia == VRadio) L.Add(bGaveNumber ? Tx(TEXT("inf_sale_radio"), TEXT("Anoche un intruso llamo por la emisora de la base y dio un numero: LH-07. Se le recogio en transmisiones a los diez minutos. No opuso resistencia."))
+		: Tx(TEXT("inf_sale_radio_sin"), TEXT("Anoche un intruso llamo por la emisora de la base y se entrego. Se le recogio en transmisiones a los diez minutos. No opuso resistencia.")));
+	else if (EndVia == VAlarcon) L.Add(bGaveNumber ? Tx(TEXT("inf_sale_alarcon"), TEXT("Anoche un intruso entro en la jefatura y se entrego al que suscribe. Dio un numero: LH-07. No opuso resistencia."))
+		: Tx(TEXT("inf_sale_alarcon_sin"), TEXT("Anoche un intruso entro en la jefatura y se entrego al que suscribe. No dio nombre ni numero. No opuso resistencia.")));
 	else if (EndVia == VBote) L.Add(bFile ? Tx(TEXT("inf_sale_bote"), TEXT("Anoche un intruso salio por la brecha del muro norte, por donde habia entrado, y se hizo a la mar con el expediente LH-07."))
 		: Tx(TEXT("inf_sale_bote_sin"), TEXT("Anoche un intruso salio por la brecha del muro norte, por donde habia entrado, y se hizo a la mar.")));
 	else if (EndVia == VPortillo) L.Add(bFile ? Tx(TEXT("inf_sale_marisma"), TEXT("Anoche un intruso huyo por la marisma con el expediente LH-07. Se le perdio el rastro en los canales."))
 		: Tx(TEXT("inf_sale_marisma_sin"), TEXT("Anoche un intruso huyo por la marisma. Se le perdio el rastro en los canales.")));
 	else if (EndVia == VCamion) L.Add(bFile ? Tx(TEXT("inf_sale_camion"), TEXT("Anoche un intruso salio de la base en la caja del camion de suministros, con el expediente LH-07. En el control miraron los papeles del conductor y nada mas."))
 		: Tx(TEXT("inf_sale_camion_sin"), TEXT("Anoche un intruso salio de la base en la caja del camion de suministros. En el control miraron los papeles del conductor y nada mas.")));
+	else if (bLeftWithPapers) L.Add(bFile ? Tx(TEXT("inf_sale_control_pase"), TEXT("Anoche un intruso salio por el control de salida con papeles en regla y el expediente LH-07. El de la garita le levanto la barrera."))
+		: Tx(TEXT("inf_sale_control_pase_sin"), TEXT("Anoche un intruso salio por el control de salida con papeles en regla. El de la garita le levanto la barrera.")));
 	else L.Add(bFile ? Tx(TEXT("inf_sale_control"), TEXT("Anoche un intruso salio por el control de salida con el expediente LH-07. El de la garita no vio nada."))
 		: Tx(TEXT("inf_sale_control_sin"), TEXT("Anoche un intruso salio por el control de salida. El de la garita no vio nada.")));
 	if (bBurn) L.Add(Tx(TEXT("inf_incendio"), TEXT("El archivo de la jefatura ardio hasta el techo. No queda un papel. Se da parte de incendio; del contenido no se da parte.")));
-	if (Detections == 0) L.Add(Tx(TEXT("inf_nadie"), TEXT("Nadie llego a verlo. Hay quien duda de que existiera.")));
+	// «nadie llego a verlo» solo si nadie lo tuvo delante; si alguien lo tuvo y no dio la voz, se dice eso
+	// y si se entrego (por la emisora o ante Alarcon), «nadie llego a verlo, hay quien duda de que existiera» no pega con
+	// la linea de arriba, que dice que lo recogieron: lo que no lo vio nadie fue hasta entonces
+	if (Detections == 0 && (EndVia == VRadio || EndVia == VAlarcon)) L.Add(Tx(TEXT("inf_nadie_entrega"), TEXT("Hasta que se entrego, nadie lo habia visto dentro de la base.")));
+	else if (Detections == 0) L.Add(FacedSomeone() ? Tx(TEXT("inf_nadie_alarma"), TEXT("Nadie dio la voz de alarma. Quien lo tuvo delante no supo, o no quiso, decir quien era."))
+		: Tx(TEXT("inf_nadie"), TEXT("Nadie llego a verlo. Hay quien duda de que existiera.")));
 	else L.Add(Tx(TEXT("inf_visto"), TEXT("Fue visto {0} {1}, pero las descripciones no coinciden."), { Detections, Detections == 1 ? Tx(TEXT("inf_vez"), TEXT("vez")) : Tx(TEXT("inf_veces"), TEXT("veces")) }));
 	if (Captures > 0) L.Add(Tx(TEXT("inf_calabozo"), TEXT("Estuvo en el calabozo y salio de el. Se abre expediente al cabo Vidal.")));
 	TArray<FString> DownedList = Downed;
@@ -504,6 +534,23 @@ void ATarsisDirector::BurnDone()
 	PlaySfx(TEXT("bengala"), BurnLoc + FVector(0.0f, 0.0f, 120.0f), 1.0f);
 	ShowMessage(bFile ? Tx(TEXT("archivo_arde"), TEXT("EL ARCHIVO ARDE\nCuatro anos de papel. Lo veran desde las torres: sal de aqui.\nYa puedes irte de Tarsis por donde quieras."))
 		: Tx(TEXT("archivo_arde_sin"), TEXT("EL ARCHIVO ARDE\nCuatro anos de papel, y tu expediente con ellos. Lo veran desde las torres: sal de aqui.\nYa puedes irte de Tarsis por donde quieras.")), 8.0f);
+	// Alarcon esta a ocho metros, en su mesa: antes seguia rezando con el archivo en llamas. Si habia cedido, lo deja
+	// arder; si no, sale gritando y la alarma no espera a que lo vean desde las torres
+	if (AlarconPresent())
+	{
+		if (HasFlag(TEXT("alarcon_cede")))
+		{
+			SaySubtitle(Tx(TEXT("alarcon_nombre"), TEXT("TENIENTE CORONEL ALARCON")), Tx(TEXT("alarcon_fuego_cede"), TEXT("Que arda. Lo que hay ahi no debio escribirse nunca.")), 5.0f);
+		}
+		else
+		{
+			SaySubtitle(Tx(TEXT("alarcon_nombre"), TEXT("TENIENTE CORONEL ALARCON")), Tx(TEXT("alarcon_fuego"), TEXT("Fuego! El archivo! A mi la guardia!")), 4.0f);
+			bAlarconFled = true;
+			if (bAsk) AskClose();
+			++Detections;        // ha visto quien lo ha hecho
+			FireT = 7.0f;        // la voz de la central llega enseguida (FinalesTick la da pasados 8 s de fuego)
+		}
+	}
 	Checkpoint(Tx(TEXT("cp_incendio"), TEXT("EL ARCHIVO ARDE")));
 }
 
@@ -533,6 +580,8 @@ void ATarsisDirector::FinalesTick(float DeltaSeconds)
 		FireSeats.Reset();
 		for (UStaticMeshComponent* M : FireSmoke) { if (M) M->DestroyComponent(); }
 		FireSmoke.Reset();
+		for (UStaticMeshComponent* M : FireSparks) { if (M) M->DestroyComponent(); }
+		FireSparks.Reset();
 		if (FireGlow) { FireGlow->DestroyComponent(); FireGlow = nullptr; }
 		if (FireAudio) { FireAudio->Stop(); FireAudio = nullptr; }
 		bFireAlarm = false;
@@ -541,6 +590,13 @@ void ATarsisDirector::FinalesTick(float DeltaSeconds)
 	if (ArchiveBurned())
 	{
 		FireT += DeltaSeconds;
+		// el tiro del fuego mueve el aire: las lamparas de la jefatura y del archivo se balancean mientras arde
+		FireDraftT -= DeltaSeconds;
+		if (FireDraftT <= 0.0f)
+		{
+			FireDraftT = FMath::FRandRange(0.5f, 1.3f);
+			LampPush(FVector(1750.0f + FMath::FRandRange(-220.0f, 220.0f), 3600.0f + FMath::FRandRange(-220.0f, 220.0f), 150.0f), FMath::FRandRange(0.12f, 0.42f) * FMath::Clamp(FireT / 5.0f, 0.2f, 1.0f), 1500.0f);
+		}
 		if (FireLights.Num() == 0)
 		{
 			const FVector Spots[] = { FVector(1560.0f, 3330.0f, 150.0f), FVector(1900.0f, 3320.0f, 120.0f), FVector(1740.0f, 3880.0f, 140.0f), FVector(1330.0f, 3500.0f, 170.0f) };
@@ -566,25 +622,30 @@ void ATarsisDirector::FinalesTick(float DeltaSeconds)
 			const float F = 0.72f + 0.2f * FMath::Sin(FireT * (9.0f + i * 2.3f) + i * 1.7f) + 0.12f * FMath::Sin(FireT * (23.0f + i * 3.1f));
 			FireLights[i]->SetIntensity(FMath::Lerp(180.0f, 800.0f, FMath::Clamp(F, 0.0f, 1.0f)) * FMath::Clamp(FireT / 6.0f, 0.25f, 1.0f));
 		}
-		// las llamas: lenguas de brasa (M_Ascua) sobre el papel de las estanterias, los archivadores, la mesa y el reguero
-		// de gasolina, que se van prendiendo una tras otra y tiemblan. El humo sale por el tejado en columna (M_Humo, que
-		// solo se ve donde le da luz: se la da el resplandor de encima del tejado, que ademas tine el patio de naranja)
+		// las llamas, el humo y las chispas: planos que miran a la camara (tools/unreal/visual_fuego.py hace los materiales).
+		// Antes eran esferas con M_Ascua y M_Humo y se veian como globos de luz. Dos lenguas por asiento (una grande y
+		// otra menor, desfasadas), que prenden una tras otra; el humo llena el techo del archivo y sale en columna por el
+		// tejado, iluminado por el resplandor (luz volumetrica: solo se ve donde le da luz); y las chispas suben y se apagan
 		if (FireFlames.Num() == 0 && !FireGlow)
 		{
 			static const FVector Seats[] = {
-				FVector(1510.0f, 3232.0f, 97.0f), FVector(1565.0f, 3232.0f, 147.0f), FVector(1530.0f, 3232.0f, 198.0f),
-				FVector(1715.0f, 3232.0f, 147.0f), FVector(1760.0f, 3232.0f, 198.0f),
-				FVector(1915.0f, 3232.0f, 97.0f), FVector(1960.0f, 3232.0f, 147.0f), FVector(1930.0f, 3232.0f, 198.0f),
+				FVector(1510.0f, 3238.0f, 97.0f), FVector(1565.0f, 3238.0f, 147.0f), FVector(1530.0f, 3238.0f, 198.0f),
+				FVector(1715.0f, 3238.0f, 147.0f), FVector(1760.0f, 3238.0f, 198.0f),
+				FVector(1915.0f, 3238.0f, 97.0f), FVector(1960.0f, 3238.0f, 147.0f), FVector(1930.0f, 3238.0f, 198.0f),
 				FVector(1875.0f, 3518.0f, 80.0f), FVector(1700.0f, 3520.0f, 2.0f), FVector(1790.0f, 3700.0f, 2.0f),
-				FVector(1613.0f, 3958.0f, 190.0f), FVector(1858.0f, 3958.0f, 190.0f), FVector(1960.0f, 3960.0f, 212.0f),
-				FVector(2116.0f, 3905.0f, 68.0f), FVector(1480.0f, 3958.0f, 190.0f) };
-			UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-			UMaterialInterface* Ember = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tarsis/Materiales/M_Ascua.M_Ascua"));
-			UMaterialInterface* Smoke = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tarsis/Materiales/M_Humo.M_Humo"));
-			auto Make = [this, Sphere](UMaterialInterface* Mat, const FVector& P) -> UStaticMeshComponent*
+				FVector(1613.0f, 3952.0f, 190.0f), FVector(1858.0f, 3952.0f, 190.0f), FVector(1960.0f, 3954.0f, 212.0f),
+				FVector(2116.0f, 3905.0f, 68.0f), FVector(1480.0f, 3952.0f, 190.0f) };
+			UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+			UMaterialInterface* Flame = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tarsis/Materiales/M_Llama.M_Llama"));
+			UMaterialInterface* Smoke = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tarsis/Materiales/M_HumoFuego.M_HumoFuego"));
+			UMaterialInterface* Spark = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tarsis/Materiales/M_Chispa.M_Chispa"));
+			if (!Flame) Flame = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tarsis/Materiales/M_Ascua.M_Ascua"));
+			if (!Smoke) Smoke = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tarsis/Materiales/M_Humo.M_Humo"));
+			if (!Spark) Spark = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tarsis/Materiales/M_Ascua.M_Ascua"));
+			auto Make = [this, Plane](UMaterialInterface* Mat, const FVector& P, float Seed) -> UStaticMeshComponent*
 			{
 				UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
-				M->SetStaticMesh(Sphere);
+				M->SetStaticMesh(Plane);
 				M->SetMobility(EComponentMobility::Movable);
 				M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				M->SetCastShadow(false);
@@ -593,14 +654,22 @@ void ATarsisDirector::FinalesTick(float DeltaSeconds)
 				M->SetWorldScale3D(FVector(0.01f));
 				if (Mat) M->SetMaterial(0, Mat);
 				M->RegisterComponent();
-				M->CreateDynamicMaterialInstance(0);
+				if (UMaterialInstanceDynamic* Dm = M->CreateDynamicMaterialInstance(0)) Dm->SetScalarParameterValue(TEXT("Semilla"), Seed);
 				M->SetVisibility(false);
 				return M;
 			};
-			if (Sphere)
+			if (Plane)
 			{
-				for (const FVector& P : Seats) { FireFlames.Add(Make(Ember, P)); FireSeats.Add(P); }
-				for (int32 i = 0; i < 12; ++i) FireSmoke.Add(Make(Smoke, FVector(1750.0f, 3600.0f, 420.0f)));
+				int32 n = 0;
+				for (const FVector& P : Seats)
+				{
+					FireSeats.Add(P);
+					FireFlames.Add(Make(Flame, P, 0.37f * n + 0.11f));        // la lengua grande
+					FireFlames.Add(Make(Flame, P, 0.53f * n + 0.71f));        // y la menor, a su lado
+					++n;
+				}
+				for (int32 i = 0; i < 19; ++i) FireSmoke.Add(Make(Smoke, FVector(1750.0f, 3600.0f, 420.0f), 0.29f * i + 0.05f));
+				for (int32 i = 0; i < 22; ++i) FireSparks.Add(Make(Spark, FVector(1750.0f, 3600.0f, 100.0f), 0.0f));
 			}
 			FireGlow = NewObject<UPointLightComponent>(this);
 			FireGlow->SetMobility(EComponentMobility::Movable);
@@ -612,36 +681,90 @@ void ATarsisDirector::FinalesTick(float DeltaSeconds)
 			FireGlow->SetWorldLocation(FVector(1750.0f, 3600.0f, 480.0f));
 			FireGlow->RegisterComponent();
 		}
+		// hacia donde mira la camara: los planos se ponen de cara a ella
+		FVector Cam = FVector(1750.0f, 3000.0f, 160.0f);
+		if (const APlayerCameraManager* Pcm = UGameplayStatics::GetPlayerCameraManager(this, 0)) Cam = Pcm->GetCameraLocation();
+		// de pie y de cara a la camara, girando solo en vertical (una llama no se tumba al mirarla desde arriba)
+		auto Upright = [&Cam](UStaticMeshComponent* M, const FVector& Base, float Wd, float Hg)
+		{
+			FVector To = Cam - Base;
+			To.Z = 0.0f;
+			if (!To.Normalize()) To = FVector(0.0f, -1.0f, 0.0f);
+			const FVector Right = FVector::CrossProduct(FVector::UpVector, To).GetSafeNormal();
+			// el plano del motor esta tumbado (normal +Z): su X va a la derecha y su Y hacia abajo, que es como viene su UV
+			M->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXY(Right, -FVector::UpVector).Rotator(), Base + FVector(0.0f, 0.0f, Hg * 0.5f), FVector(Wd / 100.0f, Hg / 100.0f, 1.0f)));
+		};
+		// de cara a la camara del todo (el humo y las chispas)
+		auto Facing = [&Cam](UStaticMeshComponent* M, const FVector& At, float Size)
+		{
+			FVector N = Cam - At;
+			if (!N.Normalize()) N = FVector(0.0f, -1.0f, 0.0f);
+			FVector Right = FVector::CrossProduct(FVector::UpVector, N);
+			if (!Right.Normalize()) Right = FVector(1.0f, 0.0f, 0.0f);
+			M->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(N, Right).Rotator(), At, FVector(Size / 100.0f, Size / 100.0f, 1.0f)));
+		};
 		for (int32 i = 0; i < FireFlames.Num(); ++i)
 		{
 			UStaticMeshComponent* M = FireFlames[i];
-			if (!M || !FireSeats.IsValidIndex(i)) continue;
-			const float Grow = FMath::Clamp((FireT - 0.45f * i) / 4.0f, 0.0f, 1.0f);
+			const int32 s = i / 2;
+			if (!M || !FireSeats.IsValidIndex(s)) continue;
+			const bool bSmall = (i % 2) == 1;
+			const float Grow = FMath::Clamp((FireT - 0.45f * s - (bSmall ? 1.2f : 0.0f)) / 4.0f, 0.0f, 1.0f);
 			if (Grow <= 0.02f) { M->SetVisibility(false); continue; }
-			const float F = 0.7f + 0.2f * FMath::Sin(FireT * (11.0f + i * 1.9f) + i * 2.1f) + 0.1f * FMath::Sin(FireT * (27.0f + i * 2.3f));
-			const float Wd = (0.2f + 0.035f * (i % 4)) * Grow;
-			const float Hg = Wd * (2.0f + 1.5f * F);
+			const FVector Seat = FireSeats[s];
+			const bool bFloor = Seat.Z < 20.0f;
+			// respira: la altura sube y baja con dos senos desfasados por llama
+			const float F = 0.78f + 0.14f * FMath::Sin(FireT * (5.0f + s * 0.7f) + s * 2.1f) + 0.08f * FMath::Sin(FireT * (11.0f + i * 1.3f));
+			const float Wd = (bFloor ? 105.0f : 62.0f) * (bSmall ? 0.62f : 1.0f) * (0.85f + 0.07f * (s % 4)) * Grow;
+			const float Hg = (bFloor ? 215.0f : 125.0f) * (bSmall ? 0.7f : 1.0f) * F * Grow;
+			const FVector Side = bSmall ? FVector(34.0f * FMath::Sin(s * 1.9f), 6.0f, 0.0f) : FVector::ZeroVector;
 			M->SetVisibility(true);
-			M->SetWorldScale3D(FVector(Wd, Wd * 0.8f, Hg));
-			M->SetWorldLocation(FireSeats[i] + FVector(2.5f * FMath::Sin(FireT * 7.0f + i), 2.5f * FMath::Cos(FireT * 5.3f + i * 2.0f), Hg * 42.0f));
-			if (UMaterialInstanceDynamic* Dm = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0))) Dm->SetScalarParameterValue(TEXT("Brillo"), 5.0f + 9.0f * F);
+			Upright(M, Seat + Side + FVector(0.0f, 0.0f, -4.0f), Wd, Hg);
+			if (UMaterialInstanceDynamic* Dm = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0))) Dm->SetScalarParameterValue(TEXT("Brillo"), (bSmall ? 6.0f : 8.5f) * (0.75f + 0.5f * F));
 		}
-		const float SmokeLife = 16.0f;
+		// el humo: cinco bocanadas se quedan bajo el techo del archivo y las demas salen por el tejado en columna, crecen,
+		// derivan con el viento y se deshacen
+		const float SmokeLife = 15.0f;
 		for (int32 i = 0; i < FireSmoke.Num(); ++i)
 		{
 			UStaticMeshComponent* M = FireSmoke[i];
 			if (!M) continue;
-			// cada bocanada sale a su tiempo (la primera, a los 6 s), sube, crece y se deshace; luego vuelve a salir
-			const float T = FireT - 5.0f + i * SmokeLife / FireSmoke.Num();
-			if (T < SmokeLife) { M->SetVisibility(false); continue; }
-			const float Age = FMath::Fmod(T, SmokeLife);
-			M->SetVisibility(true);
-			M->SetWorldLocation(FVector(1750.0f + 90.0f * FMath::Sin(i * 2.4f) + 14.0f * Age, 3600.0f + 120.0f * FMath::Cos(i * 1.7f) + 6.0f * Age, 400.0f + 95.0f * Age));
-			M->SetWorldScale3D(FVector(1.6f + 0.38f * Age));
-			if (UMaterialInstanceDynamic* Dm = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0)))
+			UMaterialInstanceDynamic* Dm = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0));
+			if (i < 5)
 			{
-				Dm->SetScalarParameterValue(TEXT("Opacidad"), 0.55f * FMath::Min(1.0f, Age * 1.2f) * (1.0f - Age / SmokeLife));
+				const float In = FMath::Clamp((FireT - 2.0f - i * 0.8f) / 6.0f, 0.0f, 1.0f);
+				if (In <= 0.01f) { M->SetVisibility(false); continue; }
+				M->SetVisibility(true);
+				const FVector At(1560.0f + 115.0f * i + 30.0f * FMath::Sin(FireT * 0.21f + i), 3420.0f + 95.0f * ((i * 3) % 5) + 26.0f * FMath::Cos(FireT * 0.17f + i * 1.3f), 262.0f + 9.0f * FMath::Sin(FireT * 0.4f + i));
+				Facing(M, At, 330.0f + 40.0f * (i % 3));
+				if (Dm) Dm->SetScalarParameterValue(TEXT("Opacidad"), 0.5f * In);
+				continue;
 			}
+			const int32 k = i - 5, Nk = FireSmoke.Num() - 5;
+			const float T = FireT - 4.0f + k * SmokeLife / Nk;
+			if (T < SmokeLife) { M->SetVisibility(false); continue; }
+			const float Age = FMath::Fmod(T, SmokeLife), U = Age / SmokeLife;
+			M->SetVisibility(true);
+			const FVector At(1750.0f + 80.0f * FMath::Sin(k * 2.4f) + 22.0f * Age + 4.0f * Age * Age * 0.2f, 3600.0f + 110.0f * FMath::Cos(k * 1.7f) + 9.0f * Age, 380.0f + 105.0f * Age);
+			Facing(M, At, 260.0f + 62.0f * Age);
+			if (Dm) Dm->SetScalarParameterValue(TEXT("Opacidad"), 0.75f * FMath::Min(1.0f, Age * 0.9f) * FMath::Square(1.0f - U));
+		}
+		// las chispas: cada una sale de un asiento, sube bailando y se apaga; luego sale de otro
+		for (int32 i = 0; i < FireSparks.Num(); ++i)
+		{
+			UStaticMeshComponent* M = FireSparks[i];
+			if (!M || FireSeats.Num() == 0) continue;
+			const float Life = 1.7f + 0.11f * (i % 7);
+			const float T = FireT - 3.0f + i * 0.31f;
+			if (T < 0.0f) { M->SetVisibility(false); continue; }
+			const int32 Cycle = FMath::FloorToInt(T / Life);
+			const float U = FMath::Fmod(T, Life) / Life;
+			const FVector Seat = FireSeats[(i * 5 + Cycle * 3) % FireSeats.Num()];
+			const float Ph = i * 1.7f + Cycle * 2.3f;
+			const FVector At = Seat + FVector(18.0f * FMath::Sin(Ph) + 26.0f * U * FMath::Sin(FireT * 3.1f + Ph), 12.0f * FMath::Cos(Ph * 1.3f) + 20.0f * U * FMath::Cos(FireT * 2.7f + Ph), 30.0f + (150.0f + 14.0f * (i % 5)) * U);
+			M->SetVisibility(true);
+			Facing(M, At, 7.0f + 3.0f * (i % 3));
+			if (UMaterialInstanceDynamic* Dm = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0))) Dm->SetScalarParameterValue(TEXT("Brillo"), 16.0f * FMath::Square(1.0f - U));
 		}
 		if (FireGlow)
 		{

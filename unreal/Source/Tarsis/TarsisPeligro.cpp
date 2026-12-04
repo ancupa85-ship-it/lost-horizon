@@ -66,9 +66,12 @@ void ATarsisDirector::ShotFx(ATarsisGuard* G, const FVector& Muzzle, bool bHit, 
 		bImpact = GetWorld()->LineTraceSingleByChannel(H, Muzzle, Muzzle + Dir * 6000.0f, ECC_Visibility, Q);
 		End = bImpact ? H.ImpactPoint : Muzzle + Dir * 6000.0f;
 	}
+	LampPush(Muzzle, 0.45f, 550.0f);   // tanda de fisicas: el fogonazo mueve la lampara que tenga encima
 	if (bImpact)
 	{
 		++ShotImpacts;
+		TrastoStruck(H.GetComponent(), (End - Muzzle).GetSafeNormal() * 9000.0f, 0.04f, false);   // y la bala, la lata en la que da
+		LampPush(H.ImpactPoint, 0.3f, 300.0f);
 		const TCHAR* K = ImpactKind(H);
 		if (!ImpactFxPath.IsEmpty())
 		{

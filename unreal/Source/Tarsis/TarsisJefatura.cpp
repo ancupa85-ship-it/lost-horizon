@@ -185,7 +185,7 @@ bool ATarsisDirector::InJefatura() const
 
 bool ATarsisDirector::AlarconPresent() const
 {
-	return bJefaturaRule && AlarconBody != nullptr && AlarconT <= 0.0f;
+	return bJefaturaRule && AlarconBody != nullptr && AlarconT <= 0.0f && !bAlarconFled;
 }
 
 float ATarsisDirector::AlarconFacing() const
@@ -276,7 +276,9 @@ void ATarsisDirector::JefaturaReset(bool bFlags)
 		if (bVaultOpen && !bFile)
 		{
 			bVaultOpen = false;
+			DoorForget(TEXT("puerta_archivo"));   // la hoja que se quedo abierta
 			DoorV = AddBlock(Cell(6, 17, 110.0f), FVector(0.12f, 2.0f, 2.2f), FLinearColor(0.12f, 0.13f, 0.14f), true);
+			DoorStyle(DoorV, true);
 			Blocks.Add(TEXT("puerta_archivo"), DoorV);
 		}
 	}
@@ -287,7 +289,7 @@ void ATarsisDirector::OpenVaultByAlarcon()
 	if (bVaultOpen) return;
 	bVaultOpen = true;
 	bKeypad = false;
-	if (DoorV) { DoorV->DestroyComponent(); DoorV = nullptr; }
+	if (DoorV) { RemoveBlockNamed(TEXT("puerta_archivo")); if (DoorV) { DoorV->DestroyComponent(); DoorV = nullptr; } }   // gira y se queda abierta (TarsisMundoFisico.cpp)
 	Blocks.Remove(TEXT("puerta_archivo"));
 	PlaySfx(TEXT("clave_ok"), Cell(6, 17, 120.0f), 0.8f);
 	PlaySfx(TEXT("puerta_blindada"), Cell(6, 17, 110.0f));
@@ -360,7 +362,9 @@ void ATarsisDirector::JefaturaAsk(bool bAgain)
 		JefOptionKinds.Add(1);
 	}
 	// 2) entregarte
-	Opts.Add(Tx(TEXT("alarcon_o_entrega"), TEXT("\"Aqui LH-07. No corro mas. Avise a quien tenga que avisar.\"")));
+	// sin haber leido el expediente no sabes que LH-07 eres tu: te entregas sin numero
+	Opts.Add(HasFlag(FLeido) ? Tx(TEXT("alarcon_o_entrega"), TEXT("\"Aqui LH-07. No corro mas. Avise a quien tenga que avisar.\""))
+		: Tx(TEXT("alarcon_o_entrega_sin"), TEXT("\"Soy el que buscan esta noche. No corro mas. Avise a quien tenga que avisar.\"")));
 	JefOptionKinds.Add(2);
 	// 3) callar
 	Opts.Add(Tx(TEXT("alarcon_o_callar"), TEXT("(Callar. Has venido a por otra cosa.)")));
@@ -496,7 +500,7 @@ void ATarsisDirector::JefaturaTick(float DeltaSeconds)
 	if (JefPhase == 0 && (HasFlag(FCede) || HasFlag(FAbrePapeles) || HasFlag(FAbreRehen))) JefPhase = 2;
 	else if (JefPhase == 0 && HasFlag(FAlarma)) JefPhase = 3;
 	// sale a la antena y vuelve: su cuerpo va con el
-	const bool bAway = AlarconT > 0.0f;
+	const bool bAway = AlarconT > 0.0f || bAlarconFled;   // mirando la antena, o ha salido gritando «fuego»
 	if (AlarconBody)
 	{
 		if (AlarconBody->IsVisible() == bAway) AlarconBody->SetVisibility(!bAway);
@@ -527,6 +531,9 @@ void ATarsisDirector::JefaturaTick(float DeltaSeconds)
 		if (JefAlarmT <= 0.0f)
 		{
 			++AlarconAlarms;
+			// te ha tenido en su despacho y da la voz: cuenta como que te han visto. Antes la tarjeta del final decia «Nadie
+			// te vio» y el parte, que firma el, «Nadie llego a verlo»
+			++Detections;
 			TensionT = FMath::Max(TensionT, 180.0f);
 			SaySubtitle(TEXT("ALARCON (TELEFONO)"), Tx(TEXT("alarcon_telefono"), TEXT("Guardia a la jefatura. Hay un hombre en mi despacho. Vivo.")), 4.0f);
 			// los dos de a pie mas cercanos acuden corriendo

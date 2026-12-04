@@ -77,7 +77,7 @@ bool ATarsisDirector::ConfirmFact(FName Id)
 	SetFlag(FName(*(FString(TEXT("conf_")) + Id.ToString())));
 	++FactsConfirmedN;
 	PlaySfx(TEXT("tecla"), FVector::ZeroVector, 0.4f, false);
-	ShowMessage(Tx(TEXT("mapa_confirmado_aviso"), TEXT("COMPROBADO: {0}\n{1}\nEn el mapa (M) pasa a blanco."), { Found->Card.ToUpper(), Tx(Found->Text, TEXT("")) }), 4.5f);
+	FactNote(Tx(TEXT("mapa_confirmado_aviso"), TEXT("COMPROBADO: {0}\n{1}\nEn el mapa (M) pasa a blanco."), { Found->Card.ToUpper(), Tx(Found->Text, TEXT("")) }), 4.5f);
 	return true;
 }
 
@@ -169,7 +169,8 @@ FString ATarsisDirector::CharlasPrompt() const
 	}
 	if (FactKnown(FVidal) && VidalCoolT <= 0.0f && !InCell() && !CellDoor.IsZero() && NearPlayer(CellDoor, 220.0f))
 	{
-		return Tx(TEXT("p_vidal"), TEXT("E   GOLPEAR LA PUERTA DEL CALABOZO (Vidal gritara)"));
+		// clave propia: con «p_vidal», la de hablar con el por la reja, preso se te ofrecia golpear la puerta
+		return Tx(TEXT("p_vidal_golpear"), TEXT("E   GOLPEAR LA PUERTA DEL CALABOZO (Vidal gritara)"));
 	}
 	if (HatchOpen() && NearPlayer(HatchLoc, 200.0f)) return Tx(TEXT("p_trampilla_abierta"), TEXT("E   BAJAR POR LA TRAMPILLA (la han dejado abierta)"));
 	return FString();
@@ -254,6 +255,7 @@ void ATarsisDirector::CharlasTick(float DeltaSeconds)
 		bAlarconUsed = true;
 		AlarconT = AlarconAwaySeconds;
 		++AlarconOuts;
+		SetFlag(TEXT("alarcon_fuera"));   // el objetivo lo dice mientras dura: «registra su mesa antes de que vuelva»
 		if (!HasFlag(TEXT("jefatura_abierta")))
 		{
 			RemoveBlockNamed(TEXT("puerta_jefatura"));
@@ -288,12 +290,15 @@ void ATarsisDirector::CharlasTick(float DeltaSeconds)
 					if (bool* B = FlagBool(J)) *B = false;   // algunas banderas van en un bool del director
 					Flags.Remove(J);
 				}
+				DoorForget(TEXT("puerta_jefatura"));   // cierra: la hoja que se quedo abierta vuelve a su sitio
 				DoorL = AddBlock(Cell(4, 15, 110.0f), FVector(2.0f, 0.12f, 2.2f), FLinearColor(0.09f, 0.06f, 0.04f), true);
+				DoorStyle(DoorL, false);
 				Blocks.Add(TEXT("puerta_jefatura"), DoorL);
 				SaySubtitle(TEXT("ALARCON"), Tx(TEXT("alarcon_vuelve"), TEXT("Nada. Ni un cable en su sitio en esta base.")), 3.0f);
 			}
 		}
 	}
+	if (AlarconT <= 0.0f && HasFlag(TEXT("alarcon_fuera"))) ClearFlag(TEXT("alarcon_fuera"));   // ya ha vuelto
 	// 3) el pase azul sellado: con el uniforme, en el control solo te miran de muy cerca
 	if (PassActive())
 	{

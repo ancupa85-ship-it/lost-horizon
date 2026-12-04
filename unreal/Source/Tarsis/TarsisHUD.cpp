@@ -762,7 +762,9 @@ void ATarsisHUD::DrawMindMap(ATarsisDirector* D)
 	const TArray<FString> Tabs = D->MindTabs();
 	const int32 Sel = FMath::Clamp(D->MindTab, 0, Tabs.Num() - 1);
 	const float Mx = 40.0f * S, Top = 104.0f * S;
-	Text(FString::Printf(TEXT("MAPA MENTAL   %d de %d datos   (%d comprobados)"), D->FactsKnown(), D->Facts.Num(), D->FactsConfirmedCount()), Mx, 26.0f * S, FLinearColor(0.6f, 0.9f, 0.7f), 1.25f * S);
+	// con la hora: hay datos que dependen de ella (Moya reza de 02:00 a 02:10, los cubos salen a las 02:00) y el HUD no la ensena
+	Text(FString::Printf(TEXT("MAPA MENTAL   %d de %d datos   (%d comprobados)      %s"), D->FactsKnown(), D->Facts.Num(), D->FactsConfirmedCount(),
+		*D->Tx(TEXT("mapa_hora"), TEXT("Son las {0}."), { D->ClockText(D->MissionTime) })), Mx, 26.0f * S, FLinearColor(0.6f, 0.9f, 0.7f), 1.25f * S);
 	Text(D->Tx(TEXT("mapa_leyenda2"), TEXT("Lo oido sale en gris hasta que lo compruebas (verlo, leerlo o sacarlo interrogando): entonces pasa a blanco.")), Mx, 64.0f * S, FLinearColor(0.72f, 0.72f, 0.66f), 0.8f * S);
 	// las pestañas
 	const float Lw = FMath::Min(440.0f * S, X * 0.3f), Bottom = Y - 56.0f * S;

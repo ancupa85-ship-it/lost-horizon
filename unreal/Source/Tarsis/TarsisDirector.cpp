@@ -170,8 +170,29 @@ void ATarsisDirector::ShowMessage(const FString& Text, float Seconds)
 		RadioT = Seconds;
 		return;
 	}
+	// un apunte del mapa mental que estaba en pantalla y lo pisa otro cartel no se pierde: vuelve cuando ese acabe
+	if (bMessageIsNote && MessageT > 0.8f && !Message.IsEmpty() && !Text.IsEmpty() && PendingNotes.Num() < 6)
+	{
+		PendingNotes.Insert(Message, 0);
+		PendingNoteSecs.Insert(FMath::Max(MessageT, 3.0f), 0);
+	}
+	bMessageIsNote = false;
 	Message = Text;
 	MessageT = Seconds;
+	MessageAge = 0.0f;
+}
+
+void ATarsisDirector::FactNote(const FString& Text, float Seconds)
+{
+	// «APUNTADO» y «COMPROBADO» no pisan el cartel que estes leyendo (al coger el impreso, el apunte de la firma tapaba
+	// el texto que dice donde esta el sello): esperan a que acabe
+	if (MessageT > 0.8f && !bMessageIsNote && !Message.IsEmpty())
+	{
+		if (PendingNotes.Num() < 6) { PendingNotes.Add(Text); PendingNoteSecs.Add(Seconds); }
+		return;
+	}
+	ShowMessage(Text, Seconds);
+	bMessageIsNote = true;
 }
 
 void ATarsisDirector::Captured(APawn* Player)
@@ -375,7 +396,17 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 		PlayerLight = FMath::Lerp(PlayerLight, bTorch ? FMath::Max(L, 0.85f) : L, 0.5f);   // con tu linterna encendida eres tu la luz
 	}
 
-	if (MessageT > 0.0f) MessageT -= DeltaSeconds;
+	if (MessageT > 0.0f) { MessageT -= DeltaSeconds; MessageAge += DeltaSeconds; }
+	// los apuntes del mapa mental que esperaban a que acabara el cartel
+	if (MessageT <= 0.0f && PendingNotes.Num() > 0 && !bPaper && !bAsk && !bCodec && !bMenu && !bDone && !bCine && !bCellAsk && !bRadioAsk && !bChoice)
+	{
+		const FString Note = PendingNotes[0];
+		const float NoteSecs = PendingNoteSecs.IsValidIndex(0) ? PendingNoteSecs[0] : 4.0f;
+		PendingNotes.RemoveAt(0);
+		if (PendingNoteSecs.Num() > 0) PendingNoteSecs.RemoveAt(0);
+		ShowMessage(Note, NoteSecs);
+		bMessageIsNote = true;
+	}
 	if (RadioT > 0.0f) RadioT -= DeltaSeconds;
 	if (CheckT > 0.0f) CheckT -= DeltaSeconds;
 	if (SubtitleT > 0.0f) SubtitleT -= DeltaSeconds;
@@ -446,7 +477,9 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 		{
 			bRamosSent = true;
 			R->GoTo(FVector(WicketLoc.X, WicketLoc.Y, R->GetActorLocation().Z));
-			ShowMessage(Tx(TEXT("ramos_radio"), TEXT("RAMOS, POR RADIO\n\"Ya lo tiene? Le espero en el portillo de la marisma, en el muro sur, junto al agua.\"")), 6.0f);
+			// con la antena cortada o la emisora muda no hay radio por la que avisarte: es lo que quedo dicho al aliarse
+			ShowMessage(RadioDead() ? Tx(TEXT("ramos_sin_radio"), TEXT("RAMOS YA VA AL PORTILLO\nSin radio no puede avisarte, pero lo dijo: con el expediente en tu mano, el deja la ronda y te espera\nen el portillo de la marisma, en el muro sur, junto al agua."))
+				: Tx(TEXT("ramos_radio"), TEXT("RAMOS, POR RADIO\n\"Ya lo tiene? Le espero en el portillo de la marisma, en el muro sur, junto al agua.\"")), 6.0f);
 		}
 	}
 	if (CellT > 0.0f)
@@ -483,6 +516,7 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	ArmedTick(DeltaSeconds);
 	ClimbTick(DeltaSeconds);
 	DebugTick(DeltaSeconds);      // menu de pruebas (F1): tiempo x4/x8, invisible
+	MundoFisicoTick(DeltaSeconds);   // puertas que giran, trastos que suenan y lamparas que se balancean
 }
 
 // ---------------------------------------------------------------- misión 1
@@ -522,6 +556,8 @@ void ATarsisDirector::SetupMission()
 	const FLinearColor Wood(0.09f, 0.06f, 0.04f);
 	DoorL = AddBlock(Cell(4, 15, 110.0f), FVector(2.0f, 0.12f, 2.2f), Wood, true);
 	DoorV = AddBlock(Cell(6, 17, 110.0f), FVector(0.12f, 2.0f, 2.2f), FLinearColor(0.12f, 0.13f, 0.14f), true);
+	DoorStyle(DoorL, false);
+	DoorStyle(DoorV, true);
 	// la nota en la mesa de Alarcón y el expediente en el archivo: se apoyan en lo que haya debajo (mesa o suelo)
 	auto Rest = [this](const FVector& P) -> FVector
 	{
@@ -582,6 +618,9 @@ static bool IsIbarra(const ATarsisGuard* G)
 FString ATarsisDirector::InteractPrompt() const
 {
 	if (bCapturing) return FString();
+	// con la noche acabada o una conversacion abierta (Alarcon, la emisora) no hay nada que ofrecer con la E: antes
+	// asomaba debajo el aviso de lo que hubiera a mano («AFLOJAR UNA VALVULA» bajo las opciones de la emisora)
+	if (bDone || bAsk) return FString();
 	if (bHiding) return Tx(TEXT("p_taquilla_salir"), TEXT("E   SALIR DE LA TAQUILLA"));
 	if (bRiding) return bDone ? FString() : Tx(TEXT("p_camion_bajar"), TEXT("E   BAJAR DEL CAMION"));
 	{ const FString RP = PapersReviewPrompt(); if (!RP.IsEmpty()) return RP; }   // tanda «Que tus actos cuenten»: te han pedido los papeles
@@ -662,6 +701,7 @@ void ATarsisDirector::Interact()
 		{
 			bRamosTalked = true;
 			bRamosKnown = true;
+			SetFlag(TEXT("ramos_hablado"));   // va con el punto de control: al continuar no vuelve a presentarse
 			bChoice = true;
 			T->Hold(25.0f);
 			ShowMessage(Tx(TEXT("ramos_dialogo"), TEXT("RAMOS, EL CUARTELERO\n\"No me haga nada. El jueves bajo con los partes y no pienso volver.\"\n\"Llevo la llave del botiquin del veterinario: dentro hay una pistola de dardos. Si me saca de aqui, es suya.\"\n1   \"Vente conmigo\"          2   Derribarlo")), 25.0f);
@@ -820,7 +860,7 @@ void ATarsisDirector::KeypadDigit(int32 Digit)
 	{
 		bVaultOpen = true;
 		bKeypad = false;
-		if (DoorV) { DoorV->DestroyComponent(); DoorV = nullptr; }
+		if (DoorV) { RemoveBlockNamed(TEXT("puerta_archivo")); if (DoorV) { DoorV->DestroyComponent(); DoorV = nullptr; } }   // gira y se queda abierta (TarsisMundoFisico.cpp)
 		AddChange(Cell(6, 17, 110.0f), TEXT("puerta"));
 		PlaySfx(TEXT("clave_ok"), Cell(6, 17, 120.0f), 0.8f);
 		PlaySfx(TEXT("puerta_blindada"), Cell(6, 17, 110.0f));
@@ -951,6 +991,8 @@ void ATarsisDirector::ThrowStone()
 		{
 			bHit = true;
 			P = Hit.ImpactPoint;
+			// tanda de fisicas: si da en un cubo o una lata, lo tira (y suena bastante mas que la piedra sola)
+			TrastoStruck(Hit.GetComponent(), Vel, 0.25f, true);
 			// si da en una pared (o el canto de algo), rebota un poco hacia fuera y cae al suelo: no se queda pegada en el aire
 			if (Hit.ImpactNormal.Z < 0.7f)
 			{
@@ -1057,7 +1099,10 @@ void ATarsisDirector::Choose(int32 Option)
 		bVetKey = true;
 		R->bAlly = true;
 		R->Hold(1.5f);
-		ShowMessage(Tx(TEXT("ramos_contigo"), TEXT("RAMOS ESTA CONTIGO\nTe da la llave del botiquin del veterinario (muro norte del patio este).\nSigue su ronda para que no le echen en falta, y ya no te delatara.")), 7.0f);
+		// la alianza va en una bandera para que se guarde con el punto de control: antes, al continuar otro dia, Ramos
+		// volvia a ser un guardia mas y el portillo de la marisma (el final EL MAR con el) quedaba cerrado para siempre
+		SetFlag(TEXT("ramos_aliado"));
+		ShowMessage(Tx(TEXT("ramos_contigo"), TEXT("RAMOS ESTA CONTIGO\nTe da la llave del botiquin del veterinario (muro norte del patio este).\nSigue su ronda para que no le echen en falta, y ya no te delatara.\n\"Cuando tenga lo que ha venido a buscar, le espero en el portillo de la marisma.\"")), 9.0f);
 	}
 	else
 	{
@@ -1065,6 +1110,7 @@ void ATarsisDirector::Choose(int32 Option)
 		R->KnockOut();
 		++Takedowns;
 		bRamosDowned = true;
+		SetFlag(TEXT("ramos_derribado"));
 		ShowMessage(Tx(TEXT("ramos_derribado"), TEXT("RAMOS DERRIBADO\nLleva encima la llave del botiquin.")), 3.5f);
 	}
 }
@@ -1208,6 +1254,18 @@ void ATarsisDirector::NoiseTick(ACharacter* C, float DeltaSeconds)
 		const float Surf = SurfNoise[FMath::Clamp(PlayerSurface, 0, 4)] * (Weather == 1 && !bIndoor ? 0.6f : 1.0f);
 		static const float DiffHear[] = { 0.75f, 1.0f, 1.25f };
 		PlayerNoise = (bDebugGhost || C->bIsCrouched || bAir || Speed < 60.0f) ? 0.0f : Speed * 1.15f * Surf * DiffHear[FMath::Clamp(Difficulty, 0, 2)];
+		// tanda de fisicas: junto al camion en marcha o al generador, el ruido de alrededor tapa tus pasos
+		if (PlayerNoise > 0.0f)
+		{
+			const float Mask = AmbientMask(P);
+			if (Mask < 0.95f)
+			{
+				PlayerNoise *= Mask;
+				LastMask = Mask;
+				++MaskedSteps;
+				if (Mask < 0.75f) Teach(TEXT("ensena_ruido_tapa"), TEXT("EL RUIDO TE TAPA\nJunto al camion en marcha o al generador encendido, tus pasos se oyen mucho menos: mira el medidor de ruido.\nMientras pasa el camion, se puede correr a su lado."), {}, 6.0f);
+			}
+		}
 		if (PlayerNoise > 0.0f)
 		{
 			for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It)
@@ -2860,8 +2918,13 @@ void ATarsisDirector::TruckTick(float DeltaSeconds)
 	case 6:
 		StopX = TruckStayX;
 		TruckStayT += DeltaSeconds;
-		if (TruckStayT > TruckStaySeconds)
+		// Recorrido de la mision (04-12-2026): el camion espera diez minutos ante el hangar (mision1.json) para que te de
+		// tiempo a llegar con el expediente, y contigo ya en la caja seguia esperandolos enteros. Ahora, si has subido y
+		// puedes irte, el conductor cierra el porton de la caja y arranca a los TruckRideLeave segundos.
+		TruckRideT = (bRiding && CanLeave() && !bCapturing) ? TruckRideT + DeltaSeconds : 0.0f;
+		if (TruckStayT > TruckStaySeconds || TruckRideT > TruckRideLeave)
 		{
+			TruckRideT = 0.0f;
 			bTruckStayed = true;
 			TruckState = 3;
 			StopX = TruckBarrierStopX;
@@ -2883,7 +2946,7 @@ void ATarsisDirector::TruckTick(float DeltaSeconds)
 		break;
 	}
 	// alguien delante (tú, un guardia o un cuerpo en el suelo): frena en seco y, si no se aparta, claxon
-	bool bBlocked = false, bBlockedByPlayer = false;
+	bool bBlocked = false, bBlockedByPlayer = false, bSomeoneAhead = false;
 	FVector BlockLoc = Loc;
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (Want > 0.0f)
@@ -2894,19 +2957,37 @@ void ATarsisDirector::TruckTick(float DeltaSeconds)
 			const FVector R = It->GetActorLocation() - Loc;
 			if (R.X > 150.0f && R.X < Ahead && FMath::Abs(R.Y) < 175.0f && FMath::Abs(R.Z) < 320.0f)
 			{
+				if (*It == Player) { bBlocked = true; bBlockedByPlayer = true; BlockLoc = It->GetActorLocation(); continue; }
+				// Recorrido de la mision (04-12-2026): dos guardias de charla en el camino dejaban el camion parado para
+				// siempre (el claxon los mandaba a mirar... a donde ya estaban). Ahora el que esta en medio se aparta al
+				// arcen, y si lo que hay es un cuerpo (o alguien que no puede moverse), a los TruckPatience segundos el
+				// conductor lo rodea despacio y sigue.
+				bSomeoneAhead = true;
+				if (TruckStuckT > TruckPatience) continue;
 				bBlocked = true;
 				BlockLoc = It->GetActorLocation();
-				if (*It == Player) bBlockedByPlayer = true;
+				ATarsisGuard* BG = Cast<ATarsisGuard>(*It);
+				if (BG && TruckStuckT > 1.2f && BG->State != ETarsisGuardState::Down && !(BG->IsOnErrand() && FMath::Abs(BG->ErrandSpot().Y - TruckStart.Y) > 200.0f))
+				{
+					const float SideY = TruckStart.Y + (R.Y >= 0.0f ? 270.0f : -270.0f);
+					const FVector Aside(It->GetActorLocation().X + 60.0f, SideY, It->GetActorLocation().Z);
+					if (BG->Errand(Aside, FVector(TruckX, TruckStart.Y, Aside.Z), 9.0f)) ++TruckAsides;
+				}
 			}
 		}
 	}
+	TruckStuckT = bSomeoneAhead ? TruckStuckT + DeltaSeconds : 0.0f;
 	if (bBlocked)
 	{
 		Want = 0.0f;
 		TruckBlockT += DeltaSeconds;
 		if (TruckBlockT > (bBlockedByPlayer ? 1.2f : 3.5f) && TruckHornT <= 0.0f && !bDone && !bCine) TruckHorn(BlockLoc, bBlockedByPlayer ? 1 : 2);
 	}
-	else TruckBlockT = 0.0f;
+	else
+	{
+		TruckBlockT = 0.0f;
+		if (bSomeoneAhead) Want = FMath::Min(Want, 140.0f);   // lo rodea despacio
+	}
 	// frena a tiempo para parar justo en su sitio
 	const float Left = StopX - TruckX;
 	if (TruckState != 5 && Want > 0.0f) Want = FMath::Min(Want, FMath::Sqrt(2.0f * 240.0f * FMath::Max(0.0f, Left)) + 25.0f);
@@ -3013,6 +3094,9 @@ void ATarsisDirector::TruckControlTick(float DeltaSeconds)
 			PlaySfx(TEXT("barrera"), ExitBarrierLoc + FVector(0.0f, 0.0f, 100.0f));
 		}
 	};
+	// por si nadie acaba de hacerse cargo (el que viene deja el recado una y otra vez): pasado un buen rato, el conductor
+	// se baja y la levanta el. El camion no puede quedarse en el control toda la noche.
+	if (TruckCheck < 5 && TruckWaitT > TruckSelfWait + 45.0f && !(bRiding && bCapturing)) Lift();
 	ATarsisGuard* G = TruckInspector;
 	// el que venía ha dejado el recado (te ha visto, ha oído algo, lo han tumbado): se espera a otro
 	if (TruckCheck >= 1 && TruckCheck <= 4 && (!G || !G->IsOnErrand()))
@@ -3543,10 +3627,18 @@ void ATarsisDirector::Checkpoint(const FString& Name)
 	CheckDarts = Darts;
 	CheckpointName = Name;
 	CheckT = 3.0f;
-	if (bDebugTainted) return;   // con el menu de pruebas usado, el punto vale para esta partida pero no se guarda en disco
 	UTarsisSave* S = Cast<UTarsisSave>(UGameplayStatics::CreateSaveGameObject(UTarsisSave::StaticClass()));
 	if (!S) return;
 	S->Checkpoint = Name;
+	// lo que llevas hecho esta noche: el parte del final lo cuenta, y al continuar otro dia no puede decir «nadie llego a verlo»
+	S->Detections = Detections;
+	S->Takedowns = Takedowns;
+	S->Kills = Kills;
+	S->Killed = Killed;
+	S->Hostages = HostageNames;
+	S->PapersPassed = PapersPassed;
+	S->PapersFailed = PapersFailed;
+	S->bPowerCut = bPowerCutOnce;
 	S->Loc = CheckLoc;
 	S->Rot = CheckRot;
 	S->MissionTime = MissionTime;
@@ -3568,12 +3660,17 @@ void ATarsisDirector::Checkpoint(const FString& Name)
 	S->Weather = Weather;
 	S->Flags = FlagList();
 	SaveItems(S);   // tanda J: objetos, trampas puestas y cortes de la malla
+	// en memoria siempre. Con el menu de pruebas usado el punto vale para esta partida pero no se guarda en disco, y
+	// «cargar punto de control» cargaba entonces la partida del disco, que era la de otro dia
+	CheckSave = S;
+	if (bDebugTainted) return;
 	bHasSave = UGameplayStatics::SaveGameToSlot(S, TEXT("TarsisPartida"), 0) || bHasSave;
 }
 
 bool ATarsisDirector::LoadCheckpoint()
 {
-	UTarsisSave* S = Cast<UTarsisSave>(UGameplayStatics::LoadGameFromSlot(TEXT("TarsisPartida"), 0));
+	// con el menu de pruebas usado, el punto de esta sesion (que no llego al disco); si no, la partida guardada
+	UTarsisSave* S = (bDebugTainted && CheckSave) ? CheckSave.Get() : Cast<UTarsisSave>(UGameplayStatics::LoadGameFromSlot(TEXT("TarsisPartida"), 0));
 	APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!S || !P) return false;
 	if (bRiding) LeaveTruck(true);
@@ -3585,6 +3682,8 @@ bool ATarsisDirector::LoadCheckpoint()
 	// tanda «Que tus actos cuenten»: lo que estuviera abierto o a medias (conversacion, hoja, revision de papeles, calco, rociar)
 	AskClose();
 	bPaper = false;
+	PendingNotes.Reset();
+	PendingNoteSecs.Reset();
 	if (PapersGuard) PapersEnd();
 	PapersWork = 0;
 	BurnWork = 0;
@@ -3610,16 +3709,38 @@ bool ATarsisDirector::LoadCheckpoint()
 		bVetOpen = S->bVetOpen;
 	}
 	bRamosKnown = bRamosKnown || bLetter || bVetKey;
+	// lo que llevas hecho esta noche: al continuar otro dia se recupera; en la misma sesion, cargar no lo deshace
+	Detections = FMath::Max(Detections, S->Detections);
+	Takedowns = FMath::Max(Takedowns, S->Takedowns);
+	Kills = FMath::Max(Kills, S->Kills);
+	for (const FString& N : S->Killed) Killed.AddUnique(N);
+	for (const FString& N : S->Hostages) HostageNames.AddUnique(N);
+	PapersPassed = FMath::Max(PapersPassed, S->PapersPassed);
+	PapersFailed = FMath::Max(PapersFailed, S->PapersFailed);
+	bPowerCutOnce = bPowerCutOnce || S->bPowerCut;
+	// Ramos: lo acordado con el va en banderas (ramos_aliado, ramos_hablado, ramos_derribado)
+	if (HasFlag(TEXT("ramos_aliado"))) { bRamosAlly = true; bRamosTalked = true; bRamosKnown = true; }
+	if (HasFlag(TEXT("ramos_hablado")) || HasFlag(TEXT("ramos_derribado"))) { bRamosTalked = true; bRamosKnown = true; }
+	if (HasFlag(TEXT("ramos_derribado"))) bRamosDowned = true;
+	bRamosSent = false;   // si ya tenias con que irte, vuelve a ir al portillo
+	if (ATarsisGuard* Ramos = FindGuard(TEXT("Ramos"))) { if (bRamosAlly) Ramos->bAlly = true; }
+	// y los muertos siguen muertos
+	for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It)
+	{
+		if (!It->bDead && Killed.Contains(It->GuardName)) It->Kill();
+	}
 	LoadItems(S);   // tanda J
 	Darts = S->Darts;
 	MissionTime = S->MissionTime;
 	Captures = FMath::Max(Captures, S->Captures);
 	// lo que quitaron los puntos ya usados (puertas abiertas, carta y expediente cogidos) y la puerta del archivo
+	bDoorSnap = true;   // las puertas que ya estaban abiertas aparecen abiertas, sin girar
 	for (const FTarsisPoint& Pt : Points)
 	{
 		if (!Pt.RemoveBlock.IsNone() && !Pt.Sets.IsNone() && HasFlag(Pt.Sets)) RemoveBlockNamed(Pt.RemoveBlock);
 	}
 	if (bVaultOpen) RemoveBlockNamed(TEXT("puerta_archivo"));
+	bDoorSnap = false;
 	if (S->bLampBroken && GateLamp && GateLamp->GetLightComponent() && !bLampBroken)
 	{
 		bLampBroken = true;
@@ -3698,7 +3819,7 @@ void ATarsisDirector::TogglePause()
 	MenuSel = 0;
 	MenuPage = 0;
 	WaitKeyFor = -1;
-	if (bMenu) bHasSave = UGameplayStatics::DoesSaveGameExist(TEXT("TarsisPartida"), 0);
+	if (bMenu) bHasSave = UGameplayStatics::DoesSaveGameExist(TEXT("TarsisPartida"), 0) || CheckSave != nullptr;
 	UGameplayStatics::SetGamePaused(this, bMenu);
 }
 
@@ -4199,6 +4320,14 @@ void ATarsisDirector::Teach(FName Key, const TCHAR* Default, const FStringFormat
 	const FString T = Tx(Key, Default, Args);
 	if (Taught.Contains(Key)) return;   // ya lo sabes: la segunda vez no sale
 	Taught.Add(Key);
+	// un consejo no pisa un cartel que acaba de salir y aun no has podido leer (te han cogido, un punto de control, lo
+	// que acabas de coger): espera a que acabe, como los apuntes del mapa mental. El recorrido de la mision lo cazo: a
+	// los dos segundos de «TE HAN COGIDO» salia «PARTE OIDO» encima
+	if (bTeachWaits && MessageT > 1.0f && MessageAge < TeachWaitAge && !bMessageIsNote && !Message.IsEmpty())
+	{
+		if (PendingNotes.Num() < 6) { PendingNotes.Add(T); PendingNoteSecs.Add(Seconds); }
+		return;
+	}
 	ShowMessage(T, Seconds);
 }
 
@@ -4289,6 +4418,8 @@ void ATarsisDirector::RemoveBlockNamed(FName Name)
 	if (B == NoteProp) NoteProp = nullptr;
 	if (B == LetterProp) LetterProp = nullptr;
 	if (B == FileProp) FileProp = nullptr;
+	// las puertas no desaparecen: giran sobre su bisagra y se quedan abiertas (TarsisMundoFisico.cpp)
+	if (DoorSwingBegin(Name, B)) return;
 	B->DestroyComponent();
 }
 

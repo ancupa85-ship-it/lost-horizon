@@ -6361,11 +6361,165 @@ def prueba_final_rota():
     yield ('hasta', lambda: director().get_editor_property('done'), 5.0)
     yield from _tarjeta_y_parte(d, 'LA CARRETERA DE ROTA', 'rota', 'control', 'No lo has abierto', 'control de salida')
 
+def prueba_fisicas():
+    """Tanda de fisicas (04-12-2026). Trastos: los objetos sueltos son cuerpos fisicos que suenan (agachado no los haces
+    sonar; de pie, el que este cerca viene a mirar; una patada que no es tuya no alarma). Puertas: la de la jefatura y la
+    blindada del archivo giran y se quedan abiertas, y vuelven a cerrarse enteras. Lamparas: las de los cuartos cuelgan
+    de su cable y se balancean cuando algo mueve el aire. Camion: el que tiene delante se aparta al arcen, y si no puede,
+    el conductor lo rodea (antes se quedaba parado para siempre)."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    for g in guardias():
+        g.hold(3600.0)
+    aparte(); yield 0.8
+    # ---- (a) trastos. Todo se monta en la marisma del oeste (donde aparca aparte()): suelo llano, sin muebles ni rondas
+    n = d.trasto_count()
+    check('hay trastos sueltos por la base', n >= 40, n)
+    nombre = lambda i: ''
+    cerca = lambda q: min(range(n), key=lambda i: dist2d(d.trasto_location(i), q))
+    lata, olla, cubo = cerca(V(2050, 2645, 0)), cerca(V(1650, 2765, 0)), cerca(V(2215, -1650, 0))
+    l_casa = d.trasto_location(lata)
+    check('la lata del pasillo del barracon esta en su sitio', dist2d(l_casa, V(2050, 2645, 0)) < 40 and l_casa.z < 40, '(%d, %d, %d)' % (l_casa.x, l_casa.y, l_casa.z))
+    b = jugador().get_actor_location()
+    suelo = b.z - jugador().get_component_by_class(unreal.CapsuleComponent).get_scaled_capsule_half_height()
+    BX, BY = b.x, b.y
+    LATA = V(BX + 300, BY, suelo + 1.0)
+    d.trasto_place(lata, LATA); yield 0.3
+    # un guardia quieto y de espaldas a 4,5 m de la lata: que la oiga, no que te vea (ni oiga tus pasos, que llegan a menos)
+    g = guardia('Vega') or guardias()[0]
+    g.set_actor_location(V(LATA.x - 450, BY, b.z), False, True)
+    g.set_actor_rotation(unreal.Rotator(0, 0, 180), True); yield 0.4
+    e0 = estado(g)
+    # agachado: la empujas con el pie pero no suena
+    tp(LATA.x + 150, BY, 180.0); yield 0.3
+    if not agachado():
+        jugador().crouch(); yield 0.5
+    h0, r0, k0, v0 = P('trasto_hits'), P('trasto_noises'), P('trasto_kicks'), P('trasto_events')
+    yield from _anda(V(LATA.x - 40, BY, 0), 6.0)
+    yield 0.6
+    l1 = d.trasto_location(lata)
+    check('agachado la mueves...', P('trasto_kicks') > k0 and dist2d(l1, LATA) > 8, 'patadas %d, se ha movido %.0f cm (avisos de choque %d)' % (P('trasto_kicks') - k0, dist2d(l1, LATA), P('trasto_events') - v0))
+    check('...pero no suena ni lo oye nadie', P('trasto_noises') == r0 and estado(g) == e0, 'golpes %d, ruidos %d, %s -> %s' % (P('trasto_hits') - h0, P('trasto_noises') - r0, e0, estado(g)))
+    # de pie y andando: suena, y el de cerca viene a mirar
+    jugador().un_crouch(); yield 0.5
+    d.trasto_place(lata, LATA); yield 0.3
+    tp(LATA.x + 170, BY, 180.0); yield 0.3
+    h0, r0 = P('trasto_hits'), P('trasto_noises')
+    yield from _anda(V(LATA.x - 30, BY, 0), 6.0)
+    yield 0.8
+    check('de pie suena', P('trasto_hits') > h0, 'golpes %d a %.0f cm/s' % (P('trasto_hits') - h0, P('last_trasto_speed')))
+    check('y el guardia de cerca lo oye y va a mirar', P('trasto_noises') > r0 and estado(g) != e0, 'ruidos %d (radio %.0f cm), %s -> %s' % (P('trasto_noises') - r0, P('last_trasto_radius'), e0, estado(g)))
+    # una patada que no es tuya (un guardia que pasa) suena pero no alarma a los demas
+    aparte(); yield 0.4
+    g2 = guardia('Moya') or guardias()[1]
+    OLLA = V(BX + 300, BY + 900, suelo + 1.0)
+    d.trasto_place(olla, OLLA)
+    g2.set_actor_location(V(OLLA.x - 350, OLLA.y, b.z), False, True); yield 0.4
+    e2 = estado(g2)
+    h0, r0 = P('trasto_hits'), P('trasto_noises')
+    d.trasto_kick(olla, V(420.0, 60.0, 300.0), False); yield 1.8
+    check('lo que tira otro suena pero no es ruido tuyo', P('trasto_hits') > h0 and P('trasto_noises') == r0 and estado(g2) == e2, 'golpes %d (impulso %.0f), ruidos %d, %s -> %s' % (P('trasto_hits') - h0, P('last_trasto_impulse'), P('trasto_noises') - r0, e2, estado(g2)))
+    # la piedra contra un cubo: el cubo sale despedido y suena por ti
+    CUBO = V(BX, BY - 900, suelo + 1.0)
+    d.trasto_place(cubo, CUBO); yield 0.3
+    tp(CUBO.x, CUBO.y + 420, -90.0); yield 0.3
+    mirar(V(CUBO.x, CUBO.y, suelo + 4.0)); yield 0.4
+    h0, r0 = P('trasto_hits'), P('trasto_noises')
+    d.throw_stone(); yield 1.2
+    c1 = d.trasto_location(cubo)
+    ls = d.get_editor_property('last_stone')
+    check('una piedra contra el cubo lo mueve y suena (ruido tuyo)', P('trasto_hits') > h0 and P('trasto_noises') > r0 and dist2d(CUBO, c1) > 5, 'golpes %d, ruidos %d, movido %.0f cm; la piedra cae a %.0f cm del cubo' % (P('trasto_hits') - h0, P('trasto_noises') - r0, dist2d(CUBO, c1), dist2d(ls, CUBO)))
+    # con la regla apagada vuelven a su sitio, quietos (asi los ven las demas pruebas)
+    d.set_editor_property('trastos_rule', False); yield 0.3
+    l2 = d.trasto_location(lata)
+    check('apagada la regla, cada cosa vuelve a su sitio', dist2d(l2, l_casa) < 2, '%.1f cm' % dist2d(l2, l_casa))
+    d.set_editor_property('trastos_rule', True); yield 0.2
+    for x in guardias():
+        x.hold(3600.0)
+    # ---- (b) puertas
+    aparte(); yield 0.2
+    s0 = P('door_swings')
+    tp(900, 2990); yield 0.2
+    d.set_flag('llave_jefatura'); d.interact(); yield 0.25
+    y_medio = abs(d.door_open_yaw('puerta_jefatura'))
+    yield 1.4
+    y_fin = abs(d.door_open_yaw('puerta_jefatura'))
+    check('la puerta de la jefatura gira (no desaparece) y se queda abierta', d.has_flag('jefatura_abierta') and P('door_swings') == s0 + 1 and 2 < y_medio < 96 and 95 < y_fin < 99, 'a los 0,25 s %.0f grados; al acabar %.0f' % (y_medio, y_fin))
+    mal = yield from _ruta([V(900, 3300, 0)])
+    check('y abierta no estorba el paso', not mal, mal)
+    tp(1150, 3480); yield 0.2
+    d.interact(); yield 0.2
+    for c in str(d.get_editor_property('vault_code')):
+        d.keypad_digit(int(c))
+    yield 0.8
+    y_medio = abs(d.door_open_yaw('puerta_archivo'))
+    yield 2.6
+    y_fin = abs(d.door_open_yaw('puerta_archivo'))
+    check('la blindada del archivo gira despacio (pesa)', P('vault_open') and 3 < y_medio < 60 and 92 < y_fin < 96, 'a 1 s %.0f grados; al acabar %.0f' % (y_medio, y_fin))
+    # ---- (c) lamparas colgantes
+    nl = d.swing_lamp_count()
+    check('las siete luces de los cuartos cuelgan de su cable', nl == 7, nl)
+    cerca = min(range(nl), key=lambda i: dist2d(d.swing_lamp_location(i), V(600, 3500, 0))) if nl else 0
+    b0 = d.swing_lamp_location(cerca)
+    a0 = d.swing_lamp_angle(cerca)
+    d.lamp_push(V(b0.x - 300, b0.y, b0.z - 150), 0.7, 900.0)
+    amax = [0.0]
+    def mira():
+        amax[0] = max(amax[0], director().swing_lamp_angle(cerca))
+        return False
+    yield ('hasta', mira, 2.5)
+    b1 = d.swing_lamp_location(cerca)
+    check('un golpe de aire la balancea (y la luz va con la bombilla)', amax[0] > a0 + 3.0 and dist2d(b0, b1) > 1.0, 'de %.1f a %.1f grados; la luz se ha movido %.1f cm' % (a0, amax[0], dist2d(b0, b1)))
+    yield 14.0
+    a2 = d.swing_lamp_angle(cerca)
+    check('y se va parando sola', a2 < amax[0] * 0.5, '%.1f grados a los 16 s (maximo %.1f)' % (a2, amax[0]))
+    # ---- (d) el camion no se queda parado para siempre
+    aparte(); yield 0.2
+    d.set_editor_property('truck', True)
+    d.set_editor_property('truck_stay_seconds', 0.0)
+    d.truck_skip_wait()
+    yield ('hasta', lambda: director().get_editor_property('truck_state') == 3 and director().truck_location().x > 1500, 60.0)
+    tl = d.truck_location()
+    v = guardia('Vega') or guardias()[0]
+    # como los dos de la charla: de recado EN el camino (antes el claxon lo mandaba a mirar... a donde ya estaba)
+    zz = max(v.get_actor_location().z, 96.0)
+    v.set_actor_location(V(tl.x + 700, tl.y + 20, zz), False, True); v.hold(0.0)
+    v.errand(V(tl.x + 700, tl.y + 20, zz), V(tl.x, tl.y, zz), 90.0)
+    a0 = P('truck_asides')
+    ok = yield ('hasta', lambda: director().get_editor_property('truck_asides') > a0, 12.0)
+    check('un guardia parado delante del camion se aparta al arcen', P('truck_asides') > a0, 'apartados %d; camion en %d, guardia en (%d, %d)' % (P('truck_asides') - a0, d.truck_location().x, v.get_actor_location().x, v.get_actor_location().y))
+    x0 = d.truck_location().x
+    yield ('hasta', lambda: director().truck_location().x > x0 + 900, 20.0)
+    check('y el camion sigue su camino', d.truck_location().x > x0 + 900, '%d -> %d' % (x0, d.truck_location().x))
+    # un cuerpo en el camino: espera un rato y lo rodea
+    d.set_editor_property('truck_patience', 6.0)
+    tl = d.truck_location()
+    derribar(v); yield 0.3
+    v.set_actor_location(V(tl.x + 800, tl.y, max(v.get_actor_location().z, 60.0)), False, True)
+    x0 = tl.x
+    yield ('hasta', lambda: director().truck_location().x > x0 + 1300, 40.0)
+    check('con un cuerpo en el camino espera y luego lo rodea', d.truck_location().x > x0 + 1300, '%d -> %d (estado %s, atasco %.0f s)' % (x0, d.truck_location().x, P('truck_state'), P('truck_stuck_t')))
+    d.set_editor_property('truck_patience', 22.0)
+    # ---- (e) el ruido de alrededor tapa el tuyo
+    d.set_editor_property('truck', False); yield 0.3
+    m_gen, m_lejos = d.ambient_mask(GEN), d.ambient_mask(V(GEN.x + 2500, GEN.y, 0))
+    check('junto al generador encendido lo tuyo se oye menos; lejos, como siempre', abs(m_gen - P('mask_generator')) < 0.02 and m_lejos == 1.0 and not P('power_off'), 'junto %.2f, lejos %.2f' % (m_gen, m_lejos))
+    n0 = P('masked_steps')
+    tp(GEN.x + 260, GEN.y + 60, 0.0); yield 0.3
+    if agachado():
+        jugador().un_crouch(); yield 0.4
+    yield from _anda(V(GEN.x + 260, GEN.y + 420, 0), 5.0)
+    check('andando junto al generador, el medidor de ruido baja', P('masked_steps') > n0 and P('last_mask') < 0.95, 'pasos tapados %d, factor %.2f' % (P('masked_steps') - n0, P('last_mask')))
+    d.set_editor_property('mask_rule', False)
+    check('con la regla apagada no tapa', d.ambient_mask(GEN) == 1.0, d.ambient_mask(GEN))
+    d.set_editor_property('mask_rule', True)
+    aparte()
+
 FINALES = (prueba_final_mar, prueba_final_incendio, prueba_final_seneca, prueba_final_ninive, prueba_final_rota)
 
 FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_guardias], [prueba_menu, prueba_musica, prueba_controles, prueba_opciones],
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
-            [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas],
+            [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas], [prueba_fisicas],
             [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles], [prueba_jefatura], [prueba_final_mar], [prueba_final_incendio], [prueba_final_seneca], [prueba_final_ninive], [prueba_final_rota]]
 PRUEBAS = []
 
@@ -6412,6 +6566,14 @@ def _limpieza(siguiente):
     # el camión (tanda 21) solo en sus pruebas: en las demás cruzaría la base a mitad de una medida de luz o de una captura
     if d:
         d.set_editor_property('truck', siguiente in (prueba_camion, prueba_viaje))
+        # tanda de fisicas: los trastos (cuerpos fisicos que suenan) solo en su prueba; en las demas vuelven a su
+        # sitio, quietos y sin colision, que es el atrezo que eran cuando se escribieron
+        d.set_editor_property('trastos_rule', siguiente is prueba_fisicas)
+        # y el ruido de alrededor que tapa el tuyo (el generador, el camion): las demas miden a que distancia te oyen
+        d.set_editor_property('mask_rule', siguiente is prueba_fisicas)
+        # los consejos (Teach) salen al momento, como cuando se escribieron las pruebas; en el juego esperan a que acabe
+        # el cartel que acaba de salir (lo recorre tools/unreal/recorrido.py)
+        d.set_editor_property('teach_waits', False)
         # tanda «Charlas y moral»: la moral y lo que abren las charlas nuevas, solo en sus pruebas (las demás derriban,
         # disparan y cortan la antena para medir otra cosa: con la moral rota los guardias irían en pareja y se quedarían helados)
         d.set_editor_property('morale_rule', siguiente in (prueba_moral,))

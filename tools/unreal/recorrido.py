@@ -232,7 +232,7 @@ def anda(x, y, tmax=12.0, cerca=55.0):
                 # si lo que estorba es un guardia en su ronda (en modo invisible no te ve, pero ocupa la puerta), se le
                 # deja pasar, como haría un jugador escondido, y se sigue
                 cerca_g = [g for g in guardias() if d2(g.get_actor_location(), l) < 190.0 and estado(g) != 'DOWN']
-                if cerca_g and esperas < 4:
+                if cerca_g and esperas < 2:
                     esperas += 1
                     nota('un guardia (%s) ocupa el paso en (%d, %d): se espera a que siga su ronda' % (cerca_g[0].get_actor_label()[8:], l.x, l.y))
                     t1 = treal()
@@ -241,6 +241,11 @@ def anda(x, y, tmax=12.0, cerca=55.0):
                     t0 += 6.0
                     ult, tu = p.get_actor_location(), treal()
                     continue
+                if cerca_g:
+                    # los dos quieren pasar por la misma puerta y, invisible, el no se aparta: se le rodea de un salto
+                    nota('el guardia (%s) y tu os cruzais en la puerta: se le rodea (en modo invisible no se aparta)' % cerca_g[0].get_actor_label()[8:])
+                    salto(x, y)
+                    return ''
                 return 'atascado en (%d, %d) yendo a (%d, %d)' % (l.x, l.y, x, y)
             ult, tu = l, treal()
         yield 0.0
@@ -450,10 +455,15 @@ def llave_de_ibarra():
     l = ib.get_actor_location()
     nota('Ibarra anda por (%d, %d), estado %s' % (l.x, l.y, estado(ib)))
     yield from agachar(True)
-    for _ in range(12):
+    # a su espalda hasta que la E ofrezca derribarlo: si esta girando en una esquina de la ronda, «detras» cambia de
+    # un fotograma a otro y la E ofrece empujarlo (de frente); se espera a que eche a andar, como haria cualquiera
+    aviso = ''
+    for k in range(160):
         detras_de(ib, 95.0)
         yield 0.05
-    aviso = limpio(d.interact_prompt())
+        aviso = limpio(d.interact_prompt())
+        if k >= 11 and 'DERRIBAR' in aviso.upper():
+            break
     d.simulate_key('E')
     yield from espera(0.4)
     ok = yield from hasta(lambda: estado(guardia('Ibarra')) == 'DOWN', 8.0)
@@ -891,7 +901,7 @@ def ruta_camion():
     if not ok:
         for _ in range(60):
             tl = d.truck_location()
-            salto(tl.x - 520.0, tl.y, 0.0)
+            salto(tl.x - 290.0, tl.y, 0.0)     # la trasera esta a 2 m del morro; se sube desde menos de 2 m por detras
             yield from espera(1.0)
             if d.can_board_truck():
                 ok = True
@@ -957,6 +967,16 @@ def ruta_captura():
     junto_a(V(gs.x, gs.y, 0.0), 80.0)
     yield from espera(0.4)
     av = limpio(d.interact_prompt())
+    if 'CAJON' not in av.upper() and 'DERRIBAR' in av.upper():
+        # Peris esta en su mesa, pegado al cajon: la E lo derriba a el primero (como haria quien juega) y luego va el cajon
+        nota('Peris esta junto al cajon: la E lo derriba primero (aviso: «%s»)' % av)
+        d.interact()
+        yield from espera(0.5)
+        yield from hasta(lambda: not director().takedown_scene_playing(), 6.0)
+        yield from espera(0.6)
+        junto_a(V(gs.x, gs.y, 0.0), 80.0)
+        yield from espera(0.4)
+        av = limpio(d.interact_prompt())
     d.interact()
     ok = yield from hasta(lambda: not director().get_editor_property('gear_taken'), 20.0)
     paso('el cajon de Peris devuelve el equipo', ok and 'CAJON' in av.upper(), 'aviso: «%s»; cartel: %s' % (av, limpio(P('message'))[:200]))

@@ -282,6 +282,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Tarsis")
 	bool AtErrand() const { return bErrand && bErrandThere; }
 
+	/** A donde va con el recado. */
+	FVector ErrandSpot() const { return ErrandLoc; }
+
 	/** El recado se acaba dentro de Seconds como mucho (para que termine un gesto antes de volver a la ronda). */
 	UFUNCTION(BlueprintCallable, Category = "Tarsis")
 	void EndErrandIn(float Seconds) { if (bErrand) ErrandT = FMath::Min(ErrandT, Seconds); }

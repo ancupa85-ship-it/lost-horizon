@@ -684,6 +684,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Camion")
 	float TruckSelfWait = 30.0f;
 
+	/** Parado ante el hangar, contigo en la caja y pudiendo irte (el expediente, o el archivo quemado): arranca a estos segundos. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Camion")
+	float TruckRideLeave = 12.0f;
+	float TruckRideT = 0.0f;
+	/** Segundos que el camion espera a que se aparte quien tiene delante (un guardia parado, un cuerpo) antes de rodearlo. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Camion")
+	float TruckPatience = 22.0f;
+	/** Segundos seguidos con alguien (que no eres tu) delante del camion, y veces que un guardia se ha apartado al arcen. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Camion")
+	float TruckStuckT = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Camion")
+	int32 TruckAsides = 0;
+
 	/** Nombre del guardia que está con el camión en el control («» si ninguno). */
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Camion")
 	FString TruckInspectorName() const;
@@ -2732,6 +2745,10 @@ public:
 	/** Tienes con que irte: el expediente, o el archivo quemado (ya no queda expediente que llevarse). */
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Finales")
 	bool CanLeave() const;
+	/** Alguien te ha tenido delante sin dar la voz (Alarcon, un guardia que dio por buenos tus papeles, un rehen): la
+	 *  tarjeta del final y el parte no pueden decir «nadie te vio». */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Finales")
+	bool FacedSomeone() const;
 	FString FinalesPrompt() const;
 	bool FinalesInteract();
 	FString BurnPrompt() const;
@@ -2747,6 +2764,10 @@ public:
 	TArray<FVector> FireSeats;
 	UPROPERTY()
 	TArray<TObjectPtr<class UStaticMeshComponent>> FireSmoke;
+	// las chispas que suben de las llamas
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> FireSparks;
+	float FireDraftT = 0.0f;
 	UPROPERTY()
 	TObjectPtr<class UPointLightComponent> FireGlow;
 	UPROPERTY()
@@ -4004,6 +4025,10 @@ public:
 	/** Pruebas automaticas: cierra el panel y deja todo como sin usar (invisible, inmortal, moral a la vista, tiempo, marca). */
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
 	void DebugReset();
+	/** Pruebas automaticas (tools/unreal/recorrido.py): pone o quita el modo invisible sin pasar por el panel. Como en el
+	 *  panel, deja la partida marcada (los puntos de control no se guardan en disco). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	void DebugSetGhost(bool bOn);
 	/** Pone el reloj (segundos desde las 01:30) y recoloca lo que depende de la hora (los relevos que tocaban). */
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
 	void DebugJumpClock(float Seconds);
@@ -4708,4 +4733,182 @@ private:
 	void SkipCine();
 	void IntroText();
 	bool bRamosSent = false;
+
+	// ---- recorrido de la mision de principio a fin (04-12-2026): lo que no encajaba al jugarla entera
+	/** El ultimo punto de control, en memoria. Con el menu de pruebas usado no va al disco, y «cargar punto de control»
+	 *  cargaba entonces la partida del disco, que era la de otro dia. */
+	UPROPERTY()
+	TObjectPtr<class UTarsisSave> CheckSave;
+	/** Los apuntes del mapa mental («APUNTADO», «COMPROBADO») no pisan el cartel que se esta leyendo: esperan aqui. */
+	TArray<FString> PendingNotes;
+	TArray<float> PendingNoteSecs;
+	bool bMessageIsNote = false;
+	float MessageAge = 0.0f;
+	void FactNote(const FString& Text, float Seconds);
+	/** Saliste por el control con papeles en regla (pase sellado o salvoconducto, y el capote): te levantan la barrera. */
+	bool bLeftWithPapers = false;
+	/** Alarcon ha salido del despacho gritando «fuego» y ya no vuelve. */
+	bool bAlarconFled = false;
+
+public:
+	// ---- tanda de fisicas y experiencia visual (04-12-2026): TarsisMundoFisico.cpp
+	/** Un consejo (Teach) espera a que acabe el cartel que acaba de salir, si lleva en pantalla menos de TeachWaitAge segundos. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	bool bTeachWaits = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float TeachWaitAge = 3.5f;
+	/** 1) Las puertas (jefatura, archivo, botiquin) giran sobre su bisagra al abrirse, en vez de desaparecer. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	bool bDoorSwingRule = true;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	int32 DoorSwings = 0;
+	/** Cuanto ha girado ya esa puerta (grados; 0 si no se ha abierto). Para las pruebas. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
+	float DoorOpenYaw(FName Name) const;
+	/** 2) Trastos: los actores con la etiqueta «trasto» son cuerpos fisicos que suenan al golpearse, y lo oyen los guardias. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	bool bTrastosRule = true;
+	/** Velocidad de choque (cm/s) por debajo de la cual no suena, y a la que suena a todo volumen (el volumen va con el cuadrado). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float TrastoMinSpeed = 150.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float TrastoFullSpeed = 650.0f;
+	/** A que velocidad tiene que ir quien lo pisa para que suene (cm/s): agachado se va a 200 como mucho, y no suena. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float TrastoKickMinSpeed = 215.0f;
+	/** Cuanto tiempo (s) los golpes de un objeto que has movido tu cuentan como ruido tuyo. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float TrastoBlameSeconds = 4.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	int32 TrastoKicks = 0;
+	/** Avisos de choque recibidos de los trastos (todos, suenen o no) y el impulso del ultimo (kg cm/s): para afinar. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	int32 TrastoEvents = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	float LastTrastoImpulse = 0.0f;
+	/** Pausa entre dos golpes del mismo objeto (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float TrastoCooldown = 0.12f;
+	/** A que distancia (cm) lo oye un guardia a todo volumen, segun el material. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float TrastoMetalRadius = 1300.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float TrastoWoodRadius = 850.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	int32 TrastoHits = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	int32 TrastoNoises = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	float LastTrastoSpeed = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	float LastTrastoRadius = 0.0f;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
+	int32 TrastoCount() const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
+	FVector TrastoLocation(int32 Index) const;
+	/** Pruebas: le da a un trasto esa velocidad (cm/s), como una patada (tuya, si bMine). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Fisicas")
+	void TrastoKick(int32 Index, FVector Velocity, bool bMine = true);
+	/** Pruebas: lleva un trasto a ese sitio y lo deja quieto. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Fisicas")
+	void TrastoPlace(int32 Index, FVector Location);
+	/** Una piedra o una bala le da a ese componente: si es un trasto, sale despedido y suena. */
+	bool TrastoStruck(class UPrimitiveComponent* Comp, const FVector& Velocity, float ProjectileKg, bool bMine);
+	UFUNCTION()
+	void OnTrastoHit(UPrimitiveComponent* HitComp, AActor* Other, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
+	/** 3) Lamparas colgantes: las luces con la etiqueta «colgante» se balancean (viento, puertas, disparos). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	bool bSwingLampsRule = true;
+	/** Cada cuanto llega una racha (s, de media), cuanto empuja (rad/s) y cuanto se amortigua el balanceo (1/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float LampGustEvery = 9.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float LampGust = 0.22f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float LampDamping = 0.32f;
+	/** La pantalla de chapa da sombra (la luz cae en un charco y el techo queda a oscuras) y cuanto queda la bombilla por debajo de su boca (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	bool bLampShadeShadow = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float LampShadeGap = 5.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	int32 LampPushes = 0;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
+	int32 SwingLampCount() const;
+	/** Cuanto se aparta ahora de la vertical (grados) y donde esta la bombilla. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
+	float SwingLampAngle(int32 Index) const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
+	FVector SwingLampLocation(int32 Index) const;
+	/** Un golpe de aire desde un sitio (una puerta, un disparo): empuja las lamparas a menos de Radius. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Fisicas")
+	void LampPush(const FVector& From, float Strength, float Radius);
+	/** 4) El ruido de alrededor tapa el tuyo (la regla de Splinter Cell: Chaos Theory): junto al camion en marcha o al
+	 *  generador encendido, tus pasos y lo que tires se oyen a menos distancia. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	bool bMaskRule = true;
+	/** A menos de esta distancia (cm) del camion en marcha, lo que haces se oye a MaskTruck veces la distancia de siempre. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float MaskTruckRadius = 1500.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float MaskTruck = 0.4f;
+	/** Lo mismo junto al generador, mientras hay corriente. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float MaskGeneratorRadius = 900.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float MaskGenerator = 0.6f;
+	/** Por cuanto se multiplica ahora la distancia a la que se oye un ruido hecho en ese sitio (1 = nada lo tapa). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
+	float AmbientMask(const FVector& At) const;
+	/** Veces que el ruido de alrededor ha tapado tus pasos (para las pruebas) y el factor de la ultima vez. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	int32 MaskedSteps = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	float LastMask = 1.0f;
+
+private:
+	void MundoFisicoTick(float DeltaSeconds);
+	void DoorStyle(class UStaticMeshComponent* Door, bool bVault);
+	void DoorForget(FName Name);
+	bool DoorSwingBegin(FName Name, class UStaticMeshComponent* Door);
+	void DoorTick(float DeltaSeconds);
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> SwingDoors;
+	TArray<FName> SwingNames;
+	TArray<FVector> SwingHinge;
+	TArray<FVector> SwingArm;
+	TArray<float> SwingTarget;
+	TArray<float> SwingT;
+	TArray<float> SwingSeconds;
+	bool bDoorSnap = false;
+	void TrastosSetup();
+	void TrastosTick(float DeltaSeconds);
+	void TrastoSound(int32 Idx, float Speed, bool bKick);
+	bool bTrastosReady = false;
+	bool bTrastosLive = false;
+	TArray<FTransform> TrastoHome;
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> Trastos;
+	TArray<double> TrastoLast;
+	TArray<double> TrastoBlame;
+	TArray<double> TrastoQuiet;
+	void SwingLampsSetup();
+	void SwingLampsPlace();
+	void SwingLampsTick(float DeltaSeconds);
+	bool bSwingLampsReady = false;
+	bool bLampsStill = false;
+	UPROPERTY()
+	TArray<TObjectPtr<class ALight>> SwingLamps;
+	TArray<FVector> LampPivot;
+	TArray<float> LampLen;
+	TArray<FVector2D> LampAng;
+	TArray<FVector2D> LampVel;
+	TArray<float> LampGustT;
+	TArray<bool> LampWind;
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> LampCord;
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> LampShade;
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> LampBulb;
 };

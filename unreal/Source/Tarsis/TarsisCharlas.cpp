@@ -48,7 +48,7 @@ bool ATarsisDirector::LearnFact(FName Id)
 		++FactsLearned;
 		LastFact = Id;
 		PlaySfx(TEXT("tecla"), FVector::ZeroVector, 0.5f, false);
-		ShowMessage(Tx(TEXT("mapa_nuevo"), TEXT("APUNTADO: {0}\n{1}\nM abre el mapa."), { F.Card.ToUpper(), Tx(F.Text, TEXT("")) }), 5.0f);
+		FactNote(Tx(TEXT("mapa_nuevo"), TEXT("APUNTADO: {0}\n{1}\nM abre el mapa."), { F.Card.ToUpper(), Tx(F.Text, TEXT("")) }), 5.0f);
 		return true;
 	}
 	return false;

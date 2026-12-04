@@ -127,6 +127,20 @@ void ATarsisDirector::DebugReset()
 	if (DebugSpeed != 1.0f && SlowMoUntil <= 0.0) UGameplayStatics::SetGlobalTimeDilation(this, 1.0f);
 	DebugSpeed = 1.0f;
 	DebugActions = 0;
+	// los apuntes del mapa mental que quedaran esperando: que no salgan en la prueba siguiente
+	PendingNotes.Reset();
+	PendingNoteSecs.Reset();
+}
+
+void ATarsisDirector::DebugSetGhost(bool bOn)
+{
+#if !UE_BUILD_SHIPPING
+	if (bDebugGhost == bOn) return;
+	bDebugGhost = bOn;
+	ATarsisGuard::GGhost = bOn;
+	bDebugTainted = true;
+	++DebugActions;
+#endif
 }
 
 void ATarsisDirector::DebugOpen()

@@ -347,6 +347,18 @@ void ATarsisDirector::FireRifle()
 			Killed.AddUnique(G->GuardName);
 		}
 	}
+	// tanda de fisicas: la bala tira lo que encuentre suelto, y el disparo mueve las lamparas de cerca
+	{
+		FHitResult WH;
+		FCollisionQueryParams WQ(SCENE_QUERY_STAT(TarsisBalaMundo), false, this);
+		WQ.AddIgnoredActor(P);
+		if (GetWorld()->LineTraceSingleByChannel(WH, Loc, Loc + Rot.Vector() * FMath::Min(BestT, 8000.0f), ECC_Visibility, WQ))
+		{
+			TrastoStruck(WH.GetComponent(), Rot.Vector() * 9000.0f, 0.04f, true);
+			LampPush(WH.ImpactPoint, 0.3f, 300.0f);
+		}
+		LampPush(Loc, 0.7f, 800.0f);
+	}
 	// 7,62: se oye en media base
 	USoundBase* S = Sfx(FString::Printf(TEXT("disparo_cerca_%d"), FMath::RandRange(1, 4)));
 	if (S) UGameplayStatics::PlaySound2D(this, S, 1.0f);
