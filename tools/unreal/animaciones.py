@@ -129,7 +129,9 @@ def _mezcla(carpeta, nombre, malla, muestras, maximo):
     p0 = params[0]
     p0.set_editor_property('display_name', 'Speed')
     p0.set_editor_property('min', 0.0)
-    p0.set_editor_property('max', maximo)
+    # un 2 % por encima de la muestra mas rapida: justo en el maximo, el redondeo dejaba la de correr «fuera de los
+    # limites» en dos personas y la coccion de la build fallaba por ese error de carga (tools/unreal/mezclas_limite.py)
+    p0.set_editor_property('max', float(round(maximo * 1.02 + 0.5)))
     p0.set_editor_property('grid_num', 4)
     params[0] = p0
     bs.set_editor_property('blend_parameters', params)
