@@ -4823,7 +4823,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
 	float LampGustEvery = 9.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
-	float LampGust = 0.22f;
+	float LampGust = 0.7f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
 	float LampDamping = 0.32f;
 	/** La pantalla de chapa da sombra (la luz cae en un charco y el techo queda a oscuras) y cuanto queda la bombilla por debajo de su boca (cm). */
@@ -4863,6 +4863,17 @@ public:
 	/** Por cuanto se multiplica ahora la distancia a la que se oye un ruido hecho en ese sitio (1 = nada lo tapa). */
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
 	float AmbientMask(const FVector& At) const;
+	/** 5) Polillas: en cada farola encendida (y en el farol de la obra) dan vueltas unas cuantas, de noche y sin lluvia. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	bool bMothsRule = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	int32 MothsPerLamp = 4;
+	/** A mas de esta distancia (cm) de la camara no se dibujan ni se mueven. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float MothRange = 3200.0f;
+	/** Polillas a la vista ahora (para las pruebas). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
+	int32 MothCount() const;
 	/** Veces que el ruido de alrededor ha tapado tus pasos (para las pruebas) y el factor de la ultima vez. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
 	int32 MaskedSteps = 0;
@@ -4908,6 +4919,14 @@ private:
 	TArray<FVector2D> LampVel;
 	TArray<float> LampGustT;
 	TArray<bool> LampWind;
+	void MothsSetup();
+	void MothsTick(float DeltaSeconds);
+	bool bMothsReady = false;
+	bool bMothsShown = false;
+	UPROPERTY()
+	TArray<TObjectPtr<class ALight>> MothLamps;
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> Moths;
 	UPROPERTY()
 	TArray<TObjectPtr<class UStaticMeshComponent>> LampCord;
 	UPROPERTY()

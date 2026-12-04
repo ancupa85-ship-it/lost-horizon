@@ -3209,16 +3209,19 @@ def prueba_cruce():
         g.hold(0.0 if g in (a, b) else 3600.0)
     yield ('hasta', lambda: director().get_editor_property('mission_time') > float(c.get('desde', 0)) + 1.0, float(c.get('desde', 0)) + 30.0)   # antes de su hora no hablan
     sx, sy = c['sitio'][0], c['sitio'][1]
-    juntos = lambda: (a.set_actor_location(V(sx - 900, sy - 250, a.get_actor_location().z), False, True), b.set_actor_location(V(sx - 900, sy + 250, b.get_actor_location().z), False, True))
+    # se cruzan a 7 m del sitio fijo, hacia dentro de la base. Antes era a 9 m hacia fuera: desde que el sitio de la
+    # charla «camion» se movio a (-1100, 5300) (bloque 0 de «Que tus actos cuenten») eso caia en el porton de entrada
+    # y no llegaban a juntarse
+    juntos = lambda: (a.set_actor_location(V(sx + 700, sy - 250, a.get_actor_location().z), False, True), b.set_actor_location(V(sx + 700, sy + 250, b.get_actor_location().z), False, True))
     n0 = P('talks_crossed')
     aparte(); juntos(); d.set_editor_property('talk_wait', 0.0)
     yield 4.5
     check('contigo lejos se cruzan y no se paran a hablar', P('talk_idx') < 0 and P('talks_crossed') == n0, '%s %s' % (P('talk_idx'), P('talks_crossed')))
-    tp(sx - 900, sy + 1100); juntos(); d.set_editor_property('talk_wait', 0.0)
+    tp(sx + 700, sy + 1100); juntos(); d.set_editor_property('talk_wait', 0.0)
     yield ('hasta', lambda: director().get_editor_property('talk_idx') >= 0, 8.0)
     sp = P('talk_spot_now')
     check('contigo cerca, al cruzarse se paran a hablar', P('talk_idx') == 0 and P('talks_crossed') == n0 + 1 and a.is_on_errand() and b.is_on_errand(), '%s %s' % (P('talk_idx'), P('talks_crossed')))
-    check('hablan donde se cruzan, no en el sitio fijo', math.hypot(sp.x - (sx - 900), sp.y - sy) < 500 and math.hypot(sp.x - sx, sp.y - sy) > 400, '%.0f %.0f frente a %s %s' % (sp.x, sp.y, sx, sy))
+    check('hablan donde se cruzan, no en el sitio fijo', math.hypot(sp.x - (sx + 700), sp.y - sy) < 500 and math.hypot(sp.x - sx, sp.y - sy) > 400, '%.0f %.0f frente a %s %s' % (sp.x, sp.y, sx, sy))
     yield ('hasta', lambda: director().get_editor_property('talk_phase') == 1 or director().get_editor_property('talk_idx') < 0, P('talk_gather') + 5.0)
     check('se juntan y empiezan', P('talk_phase') == 1, P('talk_phase'))
     # tanda 47b: junto a la emisora, con la base tranquila, se oye como si estuvieras al lado
@@ -3612,18 +3615,41 @@ def prueba_lobo_caricia():
     check('uno en alerta no lo acaricia', not a.is_petting() and d.dog_petter() != a, '%s %s' % (estado(a), a.is_petting()))
     # uno tranquilo, a 2,5 m
     g = None
-    for x in guardias():
-        if x != a and not x.get_editor_property('tower_sentry') and estado(x) == 'PATROL' and not x.is_on_errand():
+    # uno de ronda de verdad (Peris, que es de mesa, se vuelve a su sitio antes de que el lobo lo vea venir)
+    orden = [guardia(nm) for nm in ('Moya', 'Vega', 'Lobato', 'Carmona', 'Sanz')] + list(guardias())
+    for x in orden:
+        if x is not None and x != a and not x.get_editor_property('tower_sentry') and estado(x) == 'PATROL' and not x.is_on_errand():
             g = x
             break
     check('hay un guardia tranquilo', g is not None)
     if g is None:
         return
     l = d.dog_location()
-    g.set_actor_location(V(l.x - 250, l.y, g.get_actor_location().z), False, True)
-    yield ('hasta', lambda: d.dog_petter() is not None, 3.0)
+    # a 2,5 m del lobo, por el lado desde el que se le ve (04-12-2026: con las cajas grandes del bloque 4 el oeste, que
+    # era el lado de siempre, queda tapado por una; el juego pide verlo sin nada en medio)
+    zg = g.get_actor_location().z
+    lado = (-250, 0)
+    for dx, dy in ((-250, 0), (250, 0), (0, -250), (0, 250), (-180, -180), (180, 180), (-180, 180), (180, -180)):
+        tapa = unreal.SystemLibrary.line_trace_single(mundo(), V(l.x + dx, l.y + dy, zg + 60), V(l.x, l.y, l.z + 40), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                                                     False, [g, d, a], unreal.DrawDebugTrace.NONE, True)
+        if not tapa:
+            lado = (dx, dy)
+            break
+    for _ in range(8):      # el lobo mira cada medio segundo; el guardia, mientras, echa a andar a su ronda
+        g.set_actor_location(V(l.x + lado[0], l.y + lado[1], zg), False, True)
+        g.set_actor_rotation(unreal.Rotator(0, 0, math.degrees(math.atan2(-lado[1], -lado[0]))), True)
+        yield 0.35
+        if d.dog_petter() is not None:
+            break
     p = d.dog_petter()
-    check('un guardia tranquilo que lo ve va a acariciarlo', p is not None and p.is_petting(), p.get_actor_label() if p else None)
+    def porque():
+        # si nadie va: como esta el elegido (lo que mira DogPetTick)
+        gl = g.get_actor_location(); dl = d.dog_location()
+        h = unreal.SystemLibrary.line_trace_single(mundo(), V(gl.x, gl.y, gl.z + 60), V(dl.x, dl.y, dl.z + 40), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [g, d], unreal.DrawDebugTrace.NONE, True)
+        t = h.to_tuple() if h else None
+        tapa = '%s/%s' % (t[9].get_actor_label() if t[9] else None, t[10].get_name() if t[10] else None) if t else 'nada'
+        return '%s %s medidor %.2f recado %s a %.0f cm (dz %.0f) lado %s tapa %s; lobo estado %s trae %s' % (g.get_actor_label(), estado(g), g.get_editor_property('meter'), g.is_on_errand(), dist2d(gl, dl), gl.z - dl.z, lado, tapa, P('dog_state'), P('dog_fetch'))
+    check('un guardia tranquilo que lo ve va a acariciarlo', p is not None and p.is_petting(), p.get_actor_label() if p else porque())
     if p is None:
         return
     check('y le dice algo al «chucho»', str(P('last_voice')).endswith('_lobo'), P('last_voice'))
@@ -5834,7 +5860,9 @@ def prueba_correr():
     def medir(cuando):
         yield from _velocidad(1.2, False); w = R['vel']
         yield from _velocidad(1.2, True); r = R['vel']
-        check('corres más rápido que andas (%s)' % cuando, w > 150 and r > w * 1.3, 'andar %.0f, correr %.0f cm/s' % (w, r))
+        # 1,25 y no 1,3: en 1,2 s de medida sale 651 frente a 501 (1,299) una de cada tantas veces; el fallo que vigila
+        # esta prueba («no puedo correr») da 1,0
+        check('corres más rápido que andas (%s)' % cuando, w > 150 and r > w * 1.25, 'andar %.0f, correr %.0f cm/s' % (w, r))
     yield from medir('al empezar')
     # el rehén: lo coges y lo sueltas
     d.debug_scene('rehen'); yield 0.4
@@ -6372,58 +6400,59 @@ def prueba_fisicas():
     for g in guardias():
         g.hold(3600.0)
     aparte(); yield 0.8
-    # ---- (a) trastos. Todo se monta en la marisma del oeste (donde aparca aparte()): suelo llano, sin muebles ni rondas
+    # ---- (a) trastos. Se monta en el pasillo del barracon oeste (y = 2700, despejado de x = 950 a 2100): suelo de
+    # verdad (en la marisma donde aparca aparte() las cosas se caen por debajo del suelo y no se puede uno agachar).
+    # El jugador va oculto: los guardias no lo ven, pero si lo oyen
     n = d.trasto_count()
     check('hay trastos sueltos por la base', n >= 40, n)
-    nombre = lambda i: ''
     cerca = lambda q: min(range(n), key=lambda i: dist2d(d.trasto_location(i), q))
     lata, olla, cubo = cerca(V(2050, 2645, 0)), cerca(V(1650, 2765, 0)), cerca(V(2215, -1650, 0))
     l_casa = d.trasto_location(lata)
     check('la lata del pasillo del barracon esta en su sitio', dist2d(l_casa, V(2050, 2645, 0)) < 40 and l_casa.z < 40, '(%d, %d, %d)' % (l_casa.x, l_casa.y, l_casa.z))
-    b = jugador().get_actor_location()
-    suelo = b.z - jugador().get_component_by_class(unreal.CapsuleComponent).get_scaled_capsule_half_height()
-    BX, BY = b.x, b.y
-    LATA = V(BX + 300, BY, suelo + 1.0)
+    jugador().set_actor_hidden_in_game(True)
+    SUELO = l_casa.z
+    LATA = V(1500, 2700, SUELO)
     d.trasto_place(lata, LATA); yield 0.3
-    # un guardia quieto y de espaldas a 4,5 m de la lata: que la oiga, no que te vea (ni oiga tus pasos, que llegan a menos)
+    # un guardia quieto y de espaldas a 4,5 m de la lata: que la oiga (tus pasos, de pie, llegan a menos)
     g = guardia('Vega') or guardias()[0]
-    g.set_actor_location(V(LATA.x - 450, BY, b.z), False, True)
+    zg = max(g.get_actor_location().z, 96.0)
+    g.set_actor_location(V(LATA.x - 450, 2700, zg), False, True)
     g.set_actor_rotation(unreal.Rotator(0, 0, 180), True); yield 0.4
     e0 = estado(g)
-    # agachado: la empujas con el pie pero no suena
-    tp(LATA.x + 150, BY, 180.0); yield 0.3
+    # agachado: la apartas con el pie pero no suena
+    tp(LATA.x + 170, 2700, 180.0); yield 0.3
     if not agachado():
-        jugador().crouch(); yield 0.5
-    h0, r0, k0, v0 = P('trasto_hits'), P('trasto_noises'), P('trasto_kicks'), P('trasto_events')
-    yield from _anda(V(LATA.x - 40, BY, 0), 6.0)
+        jugador().crouch(); yield 0.6
+    h0, r0, k0 = P('trasto_hits'), P('trasto_noises'), P('trasto_kicks')
+    yield from _anda(V(LATA.x - 40, 2700, 0), 6.0)
     yield 0.6
     l1 = d.trasto_location(lata)
-    check('agachado la mueves...', P('trasto_kicks') > k0 and dist2d(l1, LATA) > 8, 'patadas %d, se ha movido %.0f cm (avisos de choque %d)' % (P('trasto_kicks') - k0, dist2d(l1, LATA), P('trasto_events') - v0))
+    check('agachado la mueves...', agachado() and P('trasto_kicks') > k0 and dist2d(l1, LATA) > 8, 'agachado %s, patadas %d, se ha movido %.0f cm' % (agachado(), P('trasto_kicks') - k0, dist2d(l1, LATA)))
     check('...pero no suena ni lo oye nadie', P('trasto_noises') == r0 and estado(g) == e0, 'golpes %d, ruidos %d, %s -> %s' % (P('trasto_hits') - h0, P('trasto_noises') - r0, e0, estado(g)))
     # de pie y andando: suena, y el de cerca viene a mirar
-    jugador().un_crouch(); yield 0.5
+    jugador().un_crouch(); yield 0.6
     d.trasto_place(lata, LATA); yield 0.3
-    tp(LATA.x + 170, BY, 180.0); yield 0.3
-    h0, r0 = P('trasto_hits'), P('trasto_noises')
-    yield from _anda(V(LATA.x - 30, BY, 0), 6.0)
+    tp(LATA.x + 170, 2700, 180.0); yield 0.3
+    h0, r0, k0 = P('trasto_hits'), P('trasto_noises'), P('trasto_kicks')
+    yield from _anda(V(LATA.x - 30, 2700, 0), 6.0)
     yield 0.8
-    check('de pie suena', P('trasto_hits') > h0, 'golpes %d a %.0f cm/s' % (P('trasto_hits') - h0, P('last_trasto_speed')))
+    check('de pie suena', not agachado() and P('trasto_hits') > h0, 'agachado %s, patadas %d, golpes %d a %.0f cm/s' % (agachado(), P('trasto_kicks') - k0, P('trasto_hits') - h0, P('last_trasto_speed')))
     check('y el guardia de cerca lo oye y va a mirar', P('trasto_noises') > r0 and estado(g) != e0, 'ruidos %d (radio %.0f cm), %s -> %s' % (P('trasto_noises') - r0, P('last_trasto_radius'), e0, estado(g)))
     # una patada que no es tuya (un guardia que pasa) suena pero no alarma a los demas
     aparte(); yield 0.4
     g2 = guardia('Moya') or guardias()[1]
-    OLLA = V(BX + 300, BY + 900, suelo + 1.0)
+    OLLA = V(1750, 2700, SUELO)
     d.trasto_place(olla, OLLA)
-    g2.set_actor_location(V(OLLA.x - 350, OLLA.y, b.z), False, True); yield 0.4
+    g2.set_actor_location(V(OLLA.x + 350, 2700, max(g2.get_actor_location().z, 96.0)), False, True); yield 0.4
     e2 = estado(g2)
     h0, r0 = P('trasto_hits'), P('trasto_noises')
-    d.trasto_kick(olla, V(420.0, 60.0, 300.0), False); yield 1.8
+    d.trasto_kick(olla, V(-420.0, 30.0, 300.0), False); yield 1.8
     check('lo que tira otro suena pero no es ruido tuyo', P('trasto_hits') > h0 and P('trasto_noises') == r0 and estado(g2) == e2, 'golpes %d (impulso %.0f), ruidos %d, %s -> %s' % (P('trasto_hits') - h0, P('last_trasto_impulse'), P('trasto_noises') - r0, e2, estado(g2)))
     # la piedra contra un cubo: el cubo sale despedido y suena por ti
-    CUBO = V(BX, BY - 900, suelo + 1.0)
+    CUBO = V(1400, 2700, SUELO)
     d.trasto_place(cubo, CUBO); yield 0.3
-    tp(CUBO.x, CUBO.y + 420, -90.0); yield 0.3
-    mirar(V(CUBO.x, CUBO.y, suelo + 4.0)); yield 0.4
+    tp(CUBO.x + 420, 2700, 180.0); yield 0.3
+    mirar(V(CUBO.x, CUBO.y, SUELO + 6.0)); yield 0.4
     h0, r0 = P('trasto_hits'), P('trasto_noises')
     d.throw_stone(); yield 1.2
     c1 = d.trasto_location(cubo)
@@ -6434,6 +6463,7 @@ def prueba_fisicas():
     l2 = d.trasto_location(lata)
     check('apagada la regla, cada cosa vuelve a su sitio', dist2d(l2, l_casa) < 2, '%.1f cm' % dist2d(l2, l_casa))
     d.set_editor_property('trastos_rule', True); yield 0.2
+    jugador().set_actor_hidden_in_game(False)
     for x in guardias():
         x.hold(3600.0)
     # ---- (b) puertas
@@ -6458,7 +6488,7 @@ def prueba_fisicas():
     check('la blindada del archivo gira despacio (pesa)', P('vault_open') and 3 < y_medio < 60 and 92 < y_fin < 96, 'a 1 s %.0f grados; al acabar %.0f' % (y_medio, y_fin))
     # ---- (c) lamparas colgantes
     nl = d.swing_lamp_count()
-    check('las siete luces de los cuartos cuelgan de su cable', nl == 7, nl)
+    check('las siete luces de los cuartos y el farol de la obra cuelgan de su cable', nl == 8, nl)
     cerca = min(range(nl), key=lambda i: dist2d(d.swing_lamp_location(i), V(600, 3500, 0))) if nl else 0
     b0 = d.swing_lamp_location(cerca)
     a0 = d.swing_lamp_angle(cerca)
@@ -6513,6 +6543,15 @@ def prueba_fisicas():
     d.set_editor_property('mask_rule', False)
     check('con la regla apagada no tapa', d.ambient_mask(GEN) == 1.0, d.ambient_mask(GEN))
     d.set_editor_property('mask_rule', True)
+    # ---- (f) polillas en las farolas
+    aparte(); yield 0.4
+    lejos = d.moth_count()
+    tp(3325, 2760, -90.0); yield 0.8      # bajo la farola del patio (farola_10)
+    cerca_n = d.moth_count()
+    check('junto a una farola encendida hay polillas dandole vueltas, y lejos de todas, ninguna', lejos == 0 and cerca_n >= 4, 'lejos %d, junto a la farola %d' % (lejos, cerca_n))
+    d.set_editor_property('moths_rule', False); yield 0.3
+    check('con la regla apagada no hay', d.moth_count() == 0, d.moth_count())
+    d.set_editor_property('moths_rule', True)
     aparte()
 
 FINALES = (prueba_final_mar, prueba_final_incendio, prueba_final_seneca, prueba_final_ninive, prueba_final_rota)

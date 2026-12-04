@@ -11,9 +11,10 @@ Los cinco finales: **EL MAR**, **EL INCENDIO**, **SÉNECA**, **NÍNIVE** y **LA 
 
 1. **Empezar de cero y seguir los objetivos** (unos 15 minutos). Es el camino de LA CARRETERA DE ROTA: la cizalla, la
    brecha, la llave de Ibarra, la jefatura con Alarcón dentro, la nota, la clave, el expediente y el control de salida.
-2. **Las físicas, en los dos primeros minutos.** Camino de la brecha, al pie del muro por fuera, hay un cubo y dos
-   latas: písalos de pie (suenan, y el de dentro viene a mirar) y agachado (no suenan). Tira una piedra (Q) contra el
-   cubo. En el pasillo del barracón hay tres más.
+2. **Las físicas, en los dos primeros minutos.** Desde donde empiezas se ve el farol de la obra meciéndose con el
+   viento, con sus polillas y la sombra del andamio moviéndose en el muro. Nada más cruzar la brecha, por dentro, hay
+   un cubo y dos latas: písalos de pie (suenan, y el que esté cerca viene a mirar) y agachado (no suenan). Tira una
+   piedra (Q) contra el cubo. En el pasillo del barracón hay tres más.
 3. **Abrir la jefatura** y mirar la lámpara del despacho: la puerta de dos hojas gira y la lámpara se queda
    balanceándose, con las sombras del cuarto.
 4. **El incendio**, que es lo que más ha cambiado a la vista: F1 > ESCENAS DE UN CLIC > «FINAL EL INCENDIO: dentro del

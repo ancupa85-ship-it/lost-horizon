@@ -20,6 +20,8 @@ Aquí va lo que se ha hecho con ello: qué se ha copiado, de dónde, cómo ha qu
 | **La piedra contra un cubo llama más que la piedra sola**, y una bala tira la lata en la que da. | Half-Life 2 (las latas del primer nivel); The Last of Us Part II (botellas y ladrillos como distracción) | La idea de que el decorado suelto es un instrumento del sigilo: lo tiras a propósito o te delata por descuido. |
 | **El ruido de alrededor tapa el tuyo.** Junto al camión en marcha o al generador encendido, tus pasos y lo que tires se oyen a menos distancia; el medidor de ruido lo enseña. | Splinter Cell: Chaos Theory (medidor de ruido ambiente: solo te oyen si haces más ruido que el entorno) | La regla. Aquí es un factor por cercanía a lo que ruge (0,4 junto al camión en marcha, 0,6 junto al generador), no una medida de decibelios. El camión deja de ser solo un peligro: mientras pasa, se puede correr a su lado. |
 | **Lámparas colgantes que se balancean.** Las siete luces de techo de los cuartos cuelgan de su cable; una puerta que se abre al lado, un disparo o el tiro del incendio las mueven, y las sombras del cuarto se mueven con ellas. La pantalla de chapa da sombra hacia arriba: la luz cae en un charco y el techo queda a oscuras. | Splinter Cell: Chaos Theory (luces como parte del sigilo); guía de Epic de [componentes de física](https://dev.epicgames.com/documentation/en-us/unreal-engine/physics-components-in-unreal-engine?application_version=5.8) (objetos colgantes con restricción) | El efecto, no el método. Epic lo hace con una restricción física y una malla simulada; aquí es un **péndulo calculado** (una suma por fotograma): no puede descolgarse ni ponerse a vibrar, no gasta nada cuando está quieta y la luz solo rehace sus sombras mientras se mueve. |
+| **El farol de la obra se mece con el viento.** Es lo primero que se ve al empezar: cuelga del andamio de la brecha, lo mueven las rachas y, como ahora dibuja sombra, la del andamio se mece en el muro. | Las lámparas de arriba, con la etiqueta `viento` | Rachas cada 5 a 13 s que lo apartan hasta unos 12 grados; se amortigua solo. |
+| **Polillas en las farolas.** Cuatro por farola encendida (y en el farol de la obra), de noche y sin lluvia, dando vueltas cerradas y nerviosas a la luz. | Propuesta del informe visual (insectos en farolas; el tutorial de Epic de partículas en suspensión) | No son partículas ni brillan solas: son esferitas claras de 2 cm que enciende la propia farola, movidas con dos giros sumados y un temblor. Solo cerca de la cámara. |
 | **Puertas que giran.** La de la jefatura (dos hojas), la blindada del archivo (despacio: pesa) y la del botiquín giran sobre su bisagra y se quedan abiertas; antes el bloque desaparecía. | Half-Life 2 ([`props.cpp`](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/server/props.cpp)); plugin abierto [Interactive Door Framework](https://github.com/LoreArk/UE-InteractiveDoorFramework) (MIT), leído para comparar | Solo el giro. La bisagra física (empujón suave o portazo) se descartó hoy, como ya avisaba el informe: las puertas simuladas pillan cápsulas y cuerpos y tocan la navegación de los guardias. Es un giro animado, sin colisión una vez abierta (lo mismo que hacía el bloque al desaparecer). |
 | **Incendio rehecho.** Llamas que miran a la cámara y respiran, humo que llena el techo del archivo y sale en columna por el tejado, iluminado por el resplandor, y chispas que suben y se apagan. Antes eran esferas brillantes. | ToyShop (ATI, 2006) y The Last of Us Part II (partículas que reciben luz de la escena, [Kovalovs 2020](https://history.siggraph.org/wp-content/uploads/2022/08/2020-Talks-Kovalovs_Volumetric-Effects-of-The-Last-of-Us-Part-Two.pdf)) | El humo usa el modo de iluminación «Volumetric NonDirectional» del motor: solo se ve donde le da luz, así que de noche es una columna encendida por debajo. Las formas (lengua de fuego, bocanada) son ruido procedural en un nodo Custom, sin texturas. |
 | **Cámara de cine.** Exposición local (sujeta los charcos de luz sin aclarar las sombras), grano repartido por tonos (más en sombras), aberración cromática solo en los bordes, viñeta y destellos de lente con umbral alto. | Alien: Isolation (grano y lente de los 70), MGSV ([estudio de Courrèges](https://www.adriancourreges.com/blog/2017/12/15/mgs-v-graphics-study/)), doc de Epic de [exposición](https://dev.epicgames.com/documentation/en-us/unreal-engine/auto-exposure-in-unreal-engine?application_version=5.8) | Los parámetros: Highlight Contrast 0,78 y Shadow Contrast 1; grano 0,14 con 1 / 0,8 / 0,33 en sombras, medios y altas; aberración 0,42 a partir del 58 % del radio; destellos con umbral 14. |
@@ -44,7 +46,8 @@ lo que se miró para esta tanda:
   `ATarsisDirector`, como todo.
 - `tools/unreal/fisicas_mundo.py`: prepara el nivel. Marca con la etiqueta `trasto` (y pone movibles) los objetos
   pequeños del atrezo y añade seis donde de verdad se pasa (tres en el pasillo del barracón, tres al pie del muro por
-  fuera, camino de la brecha). Marca con `colgante` las siete luces de techo. Se puede volver a pasar.
+  dentro, pasada la brecha). Marca con `colgante` las siete luces de techo y el farol de la obra (este, con `viento`
+  y con sombra), y con `polillas` las farolas. Se puede volver a pasar.
 - `tools/unreal/visual_fuego.py`: los materiales `M_Llama`, `M_HumoFuego` y `M_Chispa`.
 - `tools/unreal/visual_cine.py`: los ajustes de cámara en el volumen de posproceso «Exposicion».
 - El fuego en sí (dónde prende, cómo crece) está en `TarsisFinales.cpp`.
@@ -57,12 +60,13 @@ Lo que se puede afinar sin compilar (propiedades del director, categoría «Tars
 | `TrastoMinSpeed`, `TrastoFullSpeed` | 150 y 650 cm/s | Choques de verdad (cae, rueda contra la pared): por debajo de la primera no suena; a la segunda, a todo volumen. |
 | `TrastoMetalRadius`, `TrastoWoodRadius` | 13 y 8,5 m | A qué distancia lo oye un guardia a todo volumen (se reduce con la raíz del volumen). |
 | `TrastoBlameSeconds` | 4 s | Cuánto tiempo los golpes de algo que has movido tú cuentan como ruido tuyo. |
-| `LampDamping`, `LampGust`, `LampGustEvery` | 0,32, 0,22, 9 s | Amortiguación del balanceo; fuerza y cadencia de las rachas (solo lámparas con la etiqueta `viento`). |
-| `bLampShadeShadow`, `LampShadeGap` | sí, 5 cm | La pantalla da sombra hacia arriba; cuánto asoma la bombilla por debajo. |
+| `LampDamping`, `LampGust`, `LampGustEvery` | 0,32, 0,7, 9 s | Amortiguación del balanceo; fuerza y cadencia de las rachas (solo lámparas con la etiqueta `viento`). |
+| `bLampShadeShadow`, `LampShadeGap`, `LampShadeRadius` | sí, 10,5 cm, 24 cm | La pantalla da sombra hacia arriba; cuánto queda la bombilla por debajo de su boca y el radio de la boca. |
 | `MaskTruck`, `MaskTruckRadius` | 0,4 a menos de 15 m | Cuánto tapa el camión en marcha. |
 | `MaskGenerator`, `MaskGeneratorRadius` | 0,6 a menos de 9 m | Cuánto tapa el generador con corriente. |
 | `TruckPatience` | 22 s | Lo que espera el camión antes de rodear a quien tiene delante. |
-| `bTrastosRule`, `bSwingLampsRule`, `bDoorSwingRule`, `bMaskRule` | sí | Apagan cada cosa por separado. |
+| `MothsPerLamp`, `MothRange` | 4, 32 m | Polillas por farola y a qué distancia de la cámara dejan de dibujarse. |
+| `bTrastosRule`, `bSwingLampsRule`, `bDoorSwingRule`, `bMaskRule`, `bMothsRule` | sí | Apagan cada cosa por separado. |
 
 ## Decisiones
 
@@ -79,3 +83,50 @@ Lo que se puede afinar sin compilar (propiedades del director, categoría «Tars
   `tools/unreal/recorrido.py`.
 - **Las lámparas de dentro no tienen viento.** Solo se mueven si algo las mueve. Una lámpara quieta no obliga a
   rehacer sombras.
+- **La bombilla, a más de 10 cm de la pantalla.** Con la bombilla a 5 cm, la pantalla quedaba por dentro del plano
+  cercano con el que el motor dibuja la sombra de una luz puntual y la luz se escapaba hacia el techo en un manchón.
+  A 10,5 cm y con la boca de 24 cm de radio, la pantalla deja en el techo su sombra redonda y la luz cae en un charco.
+- **Llamas translúcidas, no aditivas.** Sumadas a una pared ya encendida por el fuego no se distinguían, y la que
+  tenías pegada a la cara echaba un velo naranja por toda la pantalla. Ahora tapan lo que tienen detrás y la que está
+  a menos de un metro y medio de la cámara se aclara.
+- **Los consejos esperan.** Al añadir consejos nuevos («LO HAN OÍDO», «EL RUIDO TE TAPA») se vio que un consejo podía
+  pisar un cartel recién salido. Ahora espera a que acabe, como los apuntes del mapa mental.
+
+## Cómo se prueba
+
+- `prueba_fisicas` de `tools/unreal/pruebas.py` (22 comprobaciones): agachado mueves la lata pero no suena; de pie
+  suena y el guardia de cerca va a mirar; lo que tira otro no es ruido tuyo; la piedra contra el cubo; con la regla
+  apagada cada cosa vuelve a su sitio; la puerta de la jefatura gira y no estorba; la blindada gira despacio; siete
+  lámparas, un golpe de aire las balancea y se paran solas; un guardia de recado en el camino se aparta al arcén y el
+  camión sigue; con un cuerpo en el camino espera y lo rodea; junto al generador el medidor de ruido baja.
+
+      py tools/unreal/remoto/pruebas_run.py 600 fisicas
+
+- El recorrido de la misión (`tools/unreal/recorrido.py`) juega las nueve rutas con todo encendido: es la prueba de
+  que las físicas no rompen nada del camino.
+- A mano, lo primero: ver «Qué probar primero» en [`docs/recorrido-mision1.md`](recorrido-mision1.md).
+
+## Capturas
+
+En `C:\LostHorizon\capturas-pcnuevo\` (no van al repositorio), con el prefijo `tanda_fis_`:
+
+| Captura | Qué enseña |
+|---|---|
+| `fis_inicio` | Donde empieza la misión, con la cámara nueva: el farol de la obra y el muro. |
+| `fis_brecha_trastos_luz` | El cubo y la lata de dentro del muro, pasada la brecha; por la brecha se ve la niebla de fuera. |
+| `fis_pasillo_luz` | La lata del pasillo del barracón, a la luz de la linterna. |
+| `fis_jefatura_dentro` | Las dos hojas de la puerta de la jefatura abiertas, vistas desde el despacho. |
+| `fis_jefatura_lampara` | La lámpara del despacho balanceándose, con la sombra inclinada en las paredes. |
+| `fis_archivo_puerta` | El archivo visto desde el despacho con la blindada abierta: la lámpara y su charco de luz. |
+| `lamp_final`, `lamp_gap14_sala` | El despacho con la pantalla definitiva: sombra redonda en el techo. |
+| `b3_incendio_archivo`, `b3_incendio_archivadores` | El archivo ardiendo, por dentro. |
+| `b3_incendio_desde_el_patio`, `b3_incendio_de_lejos` | La columna de humo encendida por debajo, desde fuera. |
+| `vis_niebla_inicio_izq`, `cine_foco_torre` | La marisma y una torre de noche: luna con halo, bruma baja. |
+
+## Lo que queda apuntado para otra tanda
+
+Del informe de físicas: el ragdoll con motores según la velocidad (ALS, MIT), el tranquilizante con retardo, cables
+Verlet entre postes, carrizo que se aparta y la bisagra física de las puertas. Del informe visual: la lluvia que solo se
+ve donde hay luz, las ondas en los charcos, la humedad según la porosidad y los gobos de los focos de torre. La niebla
+volumétrica del nivel sigue apagada: encenderla haría que las farolas y los focos cortaran los bancos de niebla, pero
+hay que medir lo que cuesta antes.

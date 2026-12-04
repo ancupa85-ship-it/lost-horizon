@@ -20,6 +20,7 @@
 #include "TarsisDirector.h"
 #include "TarsisGuard.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/LightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -256,7 +257,9 @@ void ATarsisDirector::OnTrastoHit(UPrimitiveComponent* HitComp, AActor* Other, U
 		// una lata sale por delante de ti; una banqueta se aparta; un bidon apenas se mueve
 		// despacio (agachado) se aparta con el pie, sin saltar ni dar vueltas: resbala y no suena. Mas deprisa sale
 		// rodando, y lo que choque despues suena
-		const bool bQuiet = Sp < TrastoKickMinSpeed;
+		// (la regla va por estar agachado, como los pasos, y no solo por la velocidad: con el editor a pocos fotogramas
+		// la velocidad que se lee a mitad de un paso largo puede pasarse del umbral)
+		const bool bQuiet = Ch->bIsCrouched || Sp < TrastoKickMinSpeed;
 		const float Want = Sp * FMath::Clamp(1.6f / Mass, 0.3f, bQuiet ? 0.9f : 1.15f);
 		if ((HitComp->GetPhysicsLinearVelocity() | Dir) > Want * 0.85f) return;   // ya va por delante
 		HitComp->WakeRigidBody();
@@ -267,7 +270,7 @@ void ATarsisDirector::OnTrastoHit(UPrimitiveComponent* HitComp, AActor* Other, U
 		if (bQuiet) TrastoQuiet[Idx] = Now + 1.5;
 		else TrastoQuiet[Idx] = -10.0;
 		if (Ch == UGameplayStatics::GetPlayerPawn(this, 0)) TrastoBlame[Idx] = Now + TrastoBlameSeconds;
-		TrastoSound(Idx, Sp, true);
+		if (!bQuiet) TrastoSound(Idx, Sp, true);
 		return;
 	}
 	// un choque de verdad (cae, rueda contra la pared, le cae otro encima): el impulso entre la masa es la velocidad
@@ -552,9 +555,85 @@ float ATarsisDirector::AmbientMask(const FVector& At) const
 	return M;
 }
 
+// ---------------------------------------------------------------- 5) polillas en las farolas
+
+void ATarsisDirector::MothsSetup()
+{
+	bMothsReady = true;
+	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (!Sphere || !Base) return;
+	static const FName MothTag(TEXT("polillas"));
+	for (TActorIterator<ALight> It(GetWorld()); It; ++It)
+	{
+		// las farolas del patio y del camino, y el farol de la obra de la brecha (lo primero que se ve al empezar): las
+		// marca tools/unreal/fisicas_mundo.py con la etiqueta «polillas» (en la build empaquetada no hay nombres de editor)
+		if (!It->ActorHasTag(MothTag) || !It->GetLightComponent()) continue;
+		MothLamps.Add(*It);
+		for (int32 k = 0; k < MothsPerLamp; ++k)
+		{
+			UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
+			M->SetStaticMesh(Sphere);
+			M->SetMobility(EComponentMobility::Movable);
+			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			M->SetCastShadow(false);
+			M->SetCanEverAffectNavigation(false);
+			M->SetMaterial(0, Base);
+			M->SetWorldScale3D(FVector(0.022f + 0.006f * (k % 3)));
+			M->SetWorldLocation(It->GetActorLocation());
+			M->RegisterComponent();
+			// claras: no brillan por si mismas, las enciende la farola a la que dan vueltas
+			if (UMaterialInstanceDynamic* Dm = M->CreateDynamicMaterialInstance(0)) Dm->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.82f, 0.78f, 0.68f));
+			M->SetVisibility(false);
+			Moths.Add(M);
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("Tarsis: polillas: %d en %d farolas"), Moths.Num(), MothLamps.Num());
+}
+
+void ATarsisDirector::MothsTick(float DeltaSeconds)
+{
+	if (!bMothsRule) { if (bMothsShown) { for (UStaticMeshComponent* M : Moths) { if (M) M->SetVisibility(false); } bMothsShown = false; } return; }
+	if (!bMothsReady) { if (MissionTime > 0.3f) MothsSetup(); return; }
+	if (Moths.Num() == 0 || MothsPerLamp <= 0) return;
+	FVector Cam = FVector::ZeroVector;
+	if (const APlayerCameraManager* Pcm = UGameplayStatics::GetPlayerCameraManager(this, 0)) Cam = Pcm->GetCameraLocation();
+	const float T = GetWorld()->GetTimeSeconds();
+	bMothsShown = true;
+	for (int32 i = 0; i < MothLamps.Num(); ++i)
+	{
+		const ALight* L = MothLamps[i];
+		const ULightComponent* Lc = L ? L->GetLightComponent() : nullptr;
+		// solo de noche, con la farola encendida, sin lluvia y cerca: de lejos no se verian y no se mueven
+		const bool bOn = Lc && Lc->IsVisible() && Lc->Intensity > 1.0f && !bDay && Weather != 1 && FVector::DistSquared(L->GetActorLocation(), Cam) < FMath::Square(MothRange);
+		for (int32 k = 0; k < MothsPerLamp; ++k)
+		{
+			UStaticMeshComponent* M = Moths.IsValidIndex(i * MothsPerLamp + k) ? Moths[i * MothsPerLamp + k].Get() : nullptr;
+			if (!M) continue;
+			if (M->IsVisible() != bOn) M->SetVisibility(bOn);
+			if (!bOn) continue;
+			// vueltas cerradas y nerviosas alrededor de la luz, cada una a su aire: dos giros de distinta velocidad
+			// sumados, un sube y baja, y un temblor
+			const float Ph = i * 2.39f + k * 1.71f;
+			const float A = T * (3.1f + 0.83f * k) + Ph, B = T * (7.3f - 0.61f * k) + Ph * 1.9f;
+			const float R = 16.0f + 9.0f * k + 7.0f * FMath::Sin(T * 0.9f + Ph);
+			const FVector Off(R * FMath::Cos(A) + 6.0f * FMath::Cos(B), R * FMath::Sin(A) + 6.0f * FMath::Sin(B * 1.13f), -14.0f + 16.0f * FMath::Sin(T * (2.1f + 0.4f * k) + Ph) + 3.0f * FMath::Sin(T * 23.0f + Ph));
+			M->SetWorldLocation(L->GetActorLocation() + Off);
+		}
+	}
+}
+
+int32 ATarsisDirector::MothCount() const
+{
+	int32 N = 0;
+	for (const UStaticMeshComponent* M : Moths) { if (M && M->IsVisible()) ++N; }
+	return N;
+}
+
 void ATarsisDirector::MundoFisicoTick(float DeltaSeconds)
 {
 	DoorTick(DeltaSeconds);
 	TrastosTick(DeltaSeconds);
 	SwingLampsTick(DeltaSeconds);
+	MothsTick(DeltaSeconds);
 }

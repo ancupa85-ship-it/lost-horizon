@@ -6,8 +6,10 @@
    (sin ella no se pueden simular) y anade unos cuantos donde de verdad se pasa (el pasillo del barracon, el patio de
    dentro de la brecha). El juego los despierta como cuerpos fisicos que suenan (ver TarsisMundoFisico.cpp).
    No se tocan los dos bidones del generador (son un punto de la mision: la gasolina) ni lo que sirve de asiento o tapa.
-2. Lamparas colgantes. Marca con «colgante» y pone Movable las siete luces de techo de los cuartos (interior_0..6): el
-   juego esconde las lamparas fijas que trae la base y pone las suyas, que se balancean.
+2. Lamparas colgantes. Marca con «colgante» y pone Movable las siete luces de techo de los cuartos (interior_0..6) y
+   el farol de la obra de la brecha (este, ademas, con «viento» y con sombra): el juego esconde las lamparas fijas que
+   trae la base y pone las suyas, que se balancean.
+3. Polillas. Marca con «polillas» las farolas y el farol de la obra: el juego pone unas cuantas dando vueltas a cada una.
 
 Se puede pasar las veces que haga falta (quita lo que anadio la vez anterior). Estado en builtins._fisicas_mundo.
 Guarda el nivel y las mallas tocadas. Para deshacerlo: builtins._fisicas_mundo_quitar = True antes de pasarlo.
@@ -23,7 +25,10 @@ TRASTOS = ['can_rusted', 'russian_food_cans', 'pot_enamel', 'wooden_bucket', 'oi
 # etiquetas que se quedan como estaban (puntos de la mision o cosas que no deben moverse)
 FIJOS = ['bidon_gen', 'e2gal_cubo']
 COLGANTES = ['interior_0', 'interior_1', 'interior_2', 'interior_3', 'interior_4', 'interior_5', 'interior_6']
-VIENTO = []
+# al raso: a estas ademas las mueve el viento. El farol de la obra de la brecha es lo primero que se ve al empezar:
+# cuelga del andamio y, como ahora dibuja sombra, la del andamio se mece en el muro
+VIENTO = ['Relleno_Farol_obra']
+CON_SOMBRA = ['Relleno_Farol_obra']
 # los que se anaden: (malla, x, y, giro) -- se apoyan en el suelo que haya debajo
 EXTRA = [
     ('can_rusted', 2050.0, 2645.0, 20.0),      # en el pasillo del barracon, pasada la puerta este
@@ -131,10 +136,16 @@ if not QUITAR:
         extras.append('%s en (%d, %d, %.0f) sobre %s' % (clave, x, y, s[0], s[1]))
 
 luces = []
+polillas = []
 for a in actores:
     if not isinstance(a, unreal.Light):
         continue
     lab = a.get_actor_label()
+    # 3) polillas: las farolas y el farol de la obra
+    if lab.startswith('farola_') or lab == 'Relleno_Farol_obra':
+        poner_tag(a, 'polillas', not QUITAR)
+        if not QUITAR:
+            polillas.append(lab)
     if lab not in COLGANTES and lab not in VIENTO:
         continue
     r = a.root_component
@@ -147,10 +158,12 @@ for a in actores:
     poner_tag(a, 'colgante')
     if lab in VIENTO:
         poner_tag(a, 'viento')
+    if lab in CON_SOMBRA:
+        a.light_component.set_editor_property('cast_shadows', True)
     luces.append(lab)
 
 les.save_current_level()
 E.update({'estado': 'hecho', 'trastos': len(marcados), 'extras': extras, 'mallas_con_colision_nueva': sorted(set(tocadas)),
-          'fijos': saltados, 'colgantes': luces})
+          'fijos': saltados, 'colgantes': luces, 'polillas': polillas})
 unreal.log('fisicas_mundo: %s' % E)
 print('fisicas_mundo:', E)
