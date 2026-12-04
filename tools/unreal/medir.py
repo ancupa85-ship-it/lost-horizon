@@ -13,9 +13,6 @@ import unreal
 V = unreal.Vector
 # sitio: (posición del jugador, punto al que mira)
 SITIOS = [
-    # tanda de fisicas (04-12-2026): donde empieza la mision, en la marisma: juncos que se mecen, el farol de la obra
-    # balanceandose con su sombra, polillas y el bote
-    ('inicio (marisma)', V(2100, -4200, 120), V(2330, -2130, 150)),
     ('entrada', V(500, 500, 120), V(3000, 2400, 150)),
     ('patio central', V(4300, 3500, 120), V(6600, 4100, 150)),
     ('barracon oeste', V(1900, 2350, 120), V(300, 2800, 120)),
@@ -26,6 +23,10 @@ SITIOS = [
     ('hangar', V(5560, 6420, 120), V(4300, 7000, 100)),
     ('plaza de armas', V(6950, 3700, 120), V(8000, 4300, 200)),
     ('enfermeria', V(7170, -1030, 120), V(7350, -1600, 80)),   # tanda U: la enfermería, junto a la capilla
+    # tanda de fisicas (04-12-2026): donde empieza la mision, en la marisma: juncos que se mecen, el farol de la obra
+    # balanceandose con su sombra, polillas y el bote. Va al final: las dos ultimas medidas (guardias andando y
+    # dormidos) se hacen en SITIOS[1], el patio central
+    ('inicio (marisma)', V(2100, -4200, 120), V(2330, -2130, 150)),
 ]
 # tanda 21: el camión entrando por el portón con los faros (una luz con sombra que se mueve) hacia la cámara
 CAMION = ('camino con el camion', V(1500, 6150, 120), V(-600, 5700, 120))

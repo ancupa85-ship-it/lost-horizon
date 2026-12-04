@@ -114,6 +114,11 @@ Lo que se puede afinar sin compilar (propiedades del director, categoría «Tars
 
 - El recorrido de la misión (`tools/unreal/recorrido.py`) juega las nueve rutas con todo encendido: es la prueba de
   que las físicas no rompen nada del camino.
+- Baterías completas del día (`pruebas_run.py 3900 todas`, unos 43 minutos cada una): 1443 de 1449 a media tarde
+  (seis fallos: cuatro de pruebas mal medidas y dos de la prueba nueva, todos cerrados), 1460 de 1461 a las 18:55
+  (la lata que sonaba al apartarla agachado, corregido) y **1466 de 1467 a las 20:04, con la versión final**: el
+  único fallo, un guardia que debía recoger un fusil del suelo en 30 segundos, pasa al repetir su familia sola (24
+  de 24): es una prueba que depende de por dónde ande el guardia.
 - A mano, lo primero: ver «Qué probar primero» en [`docs/recorrido-mision1.md`](recorrido-mision1.md).
 
 ## Rendimiento
@@ -123,6 +128,7 @@ paréntesis, la medida de antes de la tanda (bloque 4 de «Que tus actos cuenten
 
 | Sitio | fps medio / peor 1 % | VRAM de toda la tarjeta |
 |---|---|---|
+| **donde empieza la misión** (juncos, farol de la obra, polillas y bote a la vista) | **106,6 / 87,0** (sitio nuevo) | 7,8 GB |
 | entrada | 103,3 / 84,8 (100,4 / 86,7) | 7,2 GB |
 | patio central | 85,2 / 78,9 (82,5 / 74,7) | 7,2 GB |
 | barracón oeste | 86,2 / 79,9 (83,1 / 74,5) | 7,3 GB |

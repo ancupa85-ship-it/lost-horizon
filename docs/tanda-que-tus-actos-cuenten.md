@@ -349,15 +349,17 @@ Tarda unos dos minutos cuando solo ha cambiado el código (la primera vez, basta
 
 | Sitio | Épico: fps medio / peor 1 % | VRAM | Media: fps medio / peor 1 % | VRAM |
 |---|---|---|---|---|
-| entrada | 111,1 / 99,3 | 5,4 GB | 198,5 / 159,0 | 3,6 GB |
-| patio central | 88,6 / 82,0 | 5,5 GB | 205,2 / 165,3 | 3,7 GB |
-| barracón oeste | 92,5 / 83,3 | 5,5 GB | 201,9 / 158,7 | 3,7 GB |
-| hangar | 87,9 / 81,7 | 5,6 GB | 197,9 / 155,8 | 3,7 GB |
-| patio central con guardias andando | 88,0 / 82,1 | 5,5 GB | 201,4 / 163,6 | 3,7 GB |
+| entrada | 113,1 / 100,4 | 5,8 GB | 198,5 / 159,0 | 3,6 GB |
+| patio central | 90,7 / 84,5 | 6,0 GB | 205,2 / 165,3 | 3,7 GB |
+| barracón oeste | 93,7 / 86,5 | 6,0 GB | 201,9 / 158,7 | 3,7 GB |
+| hangar | 89,0 / 83,2 | 6,0 GB | 197,9 / 155,8 | 3,7 GB |
+| patio central con guardias andando | 89,1 / 82,3 | 6,0 GB | 201,4 / 163,6 | 3,7 GB |
 
-La VRAM es la de toda la tarjeta. Sin el editor abierto son 1,5 GB menos que midiendo dentro de él (7,0 GB), y entre
-un 5 y un 10 % más de fotogramas. En Épico a 1440p el peor 1 % no baja de 81 fps en ningún sitio.
+La columna de Épico es de la build de las 20:07, la última, ya con el bote, los juncos y todo lo de la tanda de
+físicas; la de Media, de la de las 16:03. La VRAM es la de toda la tarjeta. Sin el editor abierto son 1,5 GB menos
+que midiendo dentro de él, y entre un 5 y un 10 % más de fotogramas. En Épico a 1440p el peor 1 % no baja de 82 fps
+en ningún sitio.
 
 Lo que **no** se ha probado en la build: jugar la misión entera con las manos. La medida carga el nivel, recorre cinco
-sitios y pone a los guardias a andar, y el registro confirma que encuentra los 50 trastos, las 8 lámparas y las 36
-polillas; el recorrido automático de la misión se pasa en el editor, no en la build.
+sitios y pone a los guardias a andar, y el registro confirma que encuentra los 50 trastos, las 8 lámparas, las 36
+polillas y las 104 matas de juncos; el recorrido automático de la misión se pasa en el editor, no en la build.
