@@ -1458,12 +1458,12 @@
  "charlas": [
   {
    "id": "camion",
-   "nota": "junto a la garita de entrada, del lado norte del camino (sitio sin medir)",
+   "nota": "junto a la garita de entrada, en mitad del puesto de Lobato (celdas -7..-5, fila 26); 04-12-2026: los sacos terreros de megascans.py (-1250, 5050) tapaban el sitio de antes (-1300, 4950), y en (-1700, 4900) Carmona no llegaba",
    "a": "Lobato",
    "b": "Carmona",
    "sitio": [
-    -1300,
-    4950,
+    -1100,
+    5300,
     0
    ],
    "desde": 30,
