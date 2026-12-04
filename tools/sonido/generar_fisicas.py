@@ -4,6 +4,7 @@
   dos quejidos agudos de bisagra y el tope al final. Suena mientras la hoja gira (TarsisMundoFisico.cpp); el cerrojo de
   antes (puerta_blindada) sigue sonando al abrirla.
 - junco_roce_1..3: los juncos secos de la marisma al apartarlos con el cuerpo (medio segundo de tallos que se rozan).
+- chispazo: el foco de la torre al fundirse (TarsisMoral.cpp lo pedia y no existia: el foco se apagaba en silencio).
 
 La puerta de madera de la jefatura no necesita sonido nuevo: puerta_madera ya era una bisagra que chirria y el golpe de
 la hoja contra el tope, y ahora ademas se ve.
@@ -56,7 +57,22 @@ def junco(k):
     return x + siseo
 
 
+def chispazo():
+    # el foco de la torre que se funde: un chasquido electrico seco, un zumbido que se apaga y dos chispas sueltas
+    n = int(0.7 * SR); t = np.arange(n) / SR
+    x = np.zeros(n)
+    m = int(0.012 * SR); x[:m] += hp(rng.normal(0, 1, m), 0.3) * np.exp(-np.arange(m) / (0.003 * SR)) * 1.6
+    zumbido = np.sign(np.sin(2 * np.pi * 100 * t)) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 50 * t + 0.7)))
+    x += hp(zumbido, 0.92) * np.exp(-t / 0.09) * 0.55
+    x += hp(rng.normal(0, 1, n), 0.75) * np.exp(-t / 0.05) * 0.5
+    for t0 in (0.17, 0.31):
+        o = int(t0 * SR); k = int(0.008 * SR)
+        x[o:o + k] += hp(rng.normal(0, 1, k), 0.3) * np.exp(-np.arange(k) / (0.002 * SR)) * rng.uniform(0.5, 0.9)
+    return np.tanh(x * 1.2)
+
+
 if __name__ == '__main__':
     save('blindada_giro', blindada_giro(), 0.75)
     for k in range(3):
         save('junco_roce_%d' % (k + 1), junco(k), 0.45)
+    save('chispazo', chispazo(), 0.7)       # al final: los de arriba salen identicos aunque se anadan mas (misma semilla)

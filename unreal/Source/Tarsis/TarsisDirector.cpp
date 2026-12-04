@@ -1916,6 +1916,9 @@ USoundBase* ATarsisDirector::Sfx(const FString& Name)
 	const FName K(*Name);
 	if (TObjectPtr<USoundBase>* Found = SfxCache.Find(K)) return *Found;
 	USoundBase* S = LoadSnd(*Name);
+	// «golpe» es el nombre de antes de la tanda P (el cuerpo a cuerpo en capas): el archivo ya no existe y lo siguen
+	// pidiendo la detencion, el desarme y el golpe que recibes, que se quedaban mudos. Suena el golpe seco de los remates
+	if (!S && Name == TEXT("golpe")) S = LoadSnd(TEXT("golpe_seco_1"));
 	SfxCache.Add(K, S);   // también si falta: no se vuelve a buscar
 	return S;
 }

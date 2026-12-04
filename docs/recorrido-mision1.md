@@ -165,6 +165,10 @@ vuelto a recorrer.
 19. **El bote no existía.** El final «EL MAR por el bote» decía «el bote sigue entre los juncos» y el aviso ofrecía
     «VOLVER AL BOTE», pero en el nivel solo había un punto vacío. Ahora hay un bote de remos varado junto a donde
     empiezas, con juncos alrededor, dentro del radio del aviso.
+20. **Dos sonidos que el juego pedía y no existían.** El golpe (al detenerte, en un desarme, cuando te dan) llevaba
+    mudo desde que el cuerpo a cuerpo pasó a sonar por capas, y el chispazo del foco de la torre que se funde no se
+    había hecho nunca. Salió al leer el registro de la build empaquetada. El golpe vuelve a sonar y el chispazo está
+    sintetizado como los demás.
 
 ## Cómo se recorre
 
