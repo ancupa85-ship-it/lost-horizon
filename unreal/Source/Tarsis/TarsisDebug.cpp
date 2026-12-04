@@ -20,7 +20,19 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "UnrealClient.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/DateTime.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
 
 namespace
 {
@@ -28,7 +40,8 @@ namespace
 
 	const TCHAR* DbgItemLabels[] = { TEXT("SOMNIFERO (2 dosis)"), TEXT("UNIFORME"), TEXT("PASE AZUL (sin sellar)"), TEXT("PASE AZUL SELLADO"),
 		TEXT("CIZALLA"), TEXT("WALKIE"), TEXT("ESPEJO"), TEXT("PLANO DE RONDAS"), TEXT("LINTERNA"), TEXT("CAJA DE CARTON"), TEXT("PISTOLA DE DARDOS (+10)"),
-		TEXT("IMPRESO EN BLANCO (salvoconducto sin sello ni firma)"), TEXT("SALVOCONDUCTO COMPLETO (firma de Ibarra)") };
+		TEXT("IMPRESO EN BLANCO (salvoconducto sin sello ni firma)"), TEXT("SALVOCONDUCTO COMPLETO (firma de Ibarra)"),
+		TEXT("EXPEDIENTE LH-07 (sin abrir)"), TEXT("BIDON DE GASOLINA") };
 	constexpr int32 NumDbgItems = UE_ARRAY_COUNT(DbgItemLabels);
 
 	const float DbgClockJumps[] = { 0.0f, 1740.0f, 1800.0f, 2400.0f };
@@ -41,7 +54,13 @@ namespace
 		{ TEXT("capilla"), TEXT("02:00: a las 01:59 junto a la capilla (Moya)") },
 		{ TEXT("moral_rota"), TEXT("MORAL ROTA: todos a 15 y dos guardias cerca") },
 		{ TEXT("pase"), TEXT("PASE: pase azul y uniforme junto al sello de Sanz") },
-		{ TEXT("papeles"), TEXT("PAPELES: de uniforme, con impreso y sello, Vega te da el alto") } };
+		{ TEXT("papeles"), TEXT("PAPELES: de uniforme, con impreso y sello, Vega te da el alto") },
+		{ TEXT("jefatura"), TEXT("JEFATURA: ante la puerta, con la llave y tres pruebas de lo de abajo") },
+		{ TEXT("final_mar"), TEXT("FINAL EL MAR: en el portillo, con el expediente y Ramos") },
+		{ TEXT("final_incendio"), TEXT("FINAL EL INCENDIO: dentro del archivo abierto, con el bidon") },
+		{ TEXT("final_seneca"), TEXT("FINAL SENECA: ante la emisora de transmisiones") },
+		{ TEXT("final_ninive"), TEXT("FINAL NINIVE: ante el control, con el pase y la verdad completa") },
+		{ TEXT("final_rota"), TEXT("FINAL LA CARRETERA DE ROTA: ante el control, con el expediente sin abrir") } };
 
 	ATarsisGuard* DbgGuard(UWorld* W, const TCHAR* Name)
 	{
@@ -216,13 +235,14 @@ TArray<FString> ATarsisDirector::DebugLines() const
 		L.Add(FString::Printf(TEXT("APRENDER TODOS   (sabes %d de %d)"), FactsKnown(), Facts.Num()));
 		L.Add(FString::Printf(TEXT("CONFIRMAR TODOS   (comprobados %d)"), FactsConfirmedCount()));
 		L.Add(TEXT("OLVIDAR TODOS"));
+		L.Add(FString::Printf(TEXT("COMPROBAR LAS CINCO PRUEBAS DE LO DE ABAJO   (tienes %d)"), AlephTruth()));
 		break;
 	case PItems:
 	{
 		L.Add(TEXT("TODO"));
 		const bool Has[] = { SleepDoses > 0, HasFlag(TEXT("uniforme")), HasFlag(TEXT("pase_azul")), HasFlag(TEXT("pase_sellado")),
 			HasFlag(TEXT("obj_cizalla")), HasFlag(TEXT("obj_walkie")), HasFlag(TEXT("obj_espejo")), HasFlag(TEXT("dato_plano_rondas")),
-			bHasTorch, HasFlag(TEXT("caja")), Darts > 0, HasFlag(TEXT("impreso")), HasFlag(TEXT("salvoconducto")) };
+			bHasTorch, HasFlag(TEXT("caja")), Darts > 0, HasFlag(TEXT("impreso")), HasFlag(TEXT("salvoconducto")), bFile, HasFlag(TEXT("bidon")) };
 		for (int32 i = 0; i < NumDbgItems; ++i)
 		{
 			FString S = DbgItemLabels[i];
@@ -462,6 +482,12 @@ void ATarsisDirector::DebugFacts(int32 Mode)
 #if !UE_BUILD_SHIPPING
 	bDebugTainted = true;
 	++DebugActions;
+	if (Mode == 3)
+	{
+		for (const TCHAR* F : { TEXT("abajo_raciones"), TEXT("abajo_difuntos"), TEXT("abajo_fichas"), TEXT("abajo_camara"), TEXT("alarcon_traslados") }) DebugLearn(FName(F), true);
+		ShowMessage(TEXT("PRUEBAS: las cinco pruebas de lo de abajo, comprobadas"), 2.0f);
+		return;
+	}
 	if (Mode == 2)
 	{
 		auto Drop = [this](const FName& N) { if (N.IsNone()) return; if (bool* B = FlagBool(N)) *B = false; Flags.Remove(N); };
@@ -506,6 +532,8 @@ void ATarsisDirector::DebugGive(int32 Item)
 	case 10: Darts += 10; break;
 	case 11: Flag(TEXT("impreso")); break;
 	case 12: Flag(TEXT("impreso")); Flag(TEXT("impreso_sellado")); Flag(TEXT("impreso_firmado")); Flag(TEXT("firma_ibarra")); Flag(TEXT("salvoconducto")); break;
+	case 13: Flag(TEXT("expediente")); break;
+	case 14: Flag(TEXT("bidon")); break;
 	default: return;
 	}
 	if (Item >= 0 && Item < NumDbgItems) ShowMessage(FString::Printf(TEXT("PRUEBAS: %s"), DbgItemLabels[Item]), 1.5f);
@@ -518,7 +546,7 @@ void ATarsisDirector::DebugGiveAll()
 	// todo menos el pase sellado y el salvoconducto completo (se prueba a sellarlos y firmarlos); los dardos, una vez
 	for (int32 i = 0; i < NumDbgItems; ++i)
 	{
-		if (i == 3 || i == 12 || (i == 10 && Darts >= 10)) continue;
+		if (i == 3 || i >= 12 || (i == 10 && Darts >= 10)) continue;
 		DebugGive(i);
 	}
 	ShowMessage(TEXT("PRUEBAS: todos los objetos (el pase sin sellar)"), 2.0f);
@@ -659,6 +687,63 @@ bool ATarsisDirector::DebugScene(FName Scene)
 		PapersCheck(Ve);
 		return Done(TEXT("PAPELES\nVega te ha dado el alto: acercate andando y ensenale los papeles (E). Con dos cosas de tres, a Vega le vale; a Sanz y a Ibarra, no."));
 	}
+	if (S == TEXT("jefatura"))
+	{
+		// ante la puerta, por fuera (en el barracon), con la llave y tres pruebas: la abres, entras y esta Alarcon
+		JefaturaReset(true);
+		SetFlag(FName(TEXT("llave_jefatura")));
+		for (const TCHAR* F : { TEXT("abajo_raciones"), TEXT("abajo_difuntos"), TEXT("abajo_fichas") }) DebugLearn(FName(F), true);
+		if (!DebugTeleport(Cell(4, 15) - FVector(0.0f, 130.0f, 0.0f), 90.0f)) return false;
+		return Done(TEXT("JEFATURA\nCon la llave de Ibarra y tres pruebas de lo de abajo: abre (E) y entra. Alarcon esta dentro, de espaldas."));
+	}
+	if (S == TEXT("final_mar"))
+	{
+		// el portillo de la marisma, con el expediente y Ramos de tu parte y ya alli
+		SetFlag(FName(TEXT("expediente")));
+		bRamosTalked = bRamosKnown = bRamosAlly = bRamosSent = true;
+		if (ATarsisGuard* Ra = DbgGuard(W, TEXT("Ramos")))
+		{
+			Ra->bAlly = true;
+			const float H = Ra->GetCapsuleComponent() ? Ra->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
+			Ra->TeleportTo(DebugGround(WicketLoc + FVector(160.0f, -160.0f, 0.0f)) + FVector(0.0f, 0.0f, H + 5.0f), FRotator(0.0f, 90.0f, 0.0f), false, true);
+			Ra->Hold(3600.0f);
+		}
+		if (!DebugTeleport(WicketLoc + FVector(0.0f, -150.0f, 0.0f), 90.0f)) return false;
+		return Done(TEXT("FINAL EL MAR\nEn el portillo de la marisma, con el expediente y Ramos: E para salir por el agua.\nLa otra via: el bote de la brecha del muro norte, donde empezaste."));
+	}
+	if (S == TEXT("final_incendio"))
+	{
+		// dentro del archivo, con la puerta blindada abierta y el bidon
+		OpenVaultByAlarcon();
+		SetFlag(FName(TEXT("jefatura_abierta")));
+		RemoveBlockNamed(TEXT("puerta_jefatura"));
+		SetFlag(FName(TEXT("bidon")));
+		if (!DebugTeleport(BurnLoc, 0.0f)) return false;
+		return Done(TEXT("FINAL EL INCENDIO\nDentro del archivo, con el bidon de gasolina: E para rociarlo y prenderlo. Luego sal de Tarsis por donde puedas."));
+	}
+	if (S == TEXT("final_seneca"))
+	{
+		if (!DebugTeleport(EmisoraLoc + FVector(130.0f, 0.0f, 0.0f), 180.0f)) return false;
+		return Done(TEXT("FINAL SENECA\nAnte la emisora de transmisiones: E, y la segunda respuesta.\nLa otra via: decirselo a Alarcon en la jefatura."));
+	}
+	if (S == TEXT("final_ninive") || S == TEXT("final_rota"))
+	{
+		// ante el control de salida, de uniforme y con el pase azul sellado: andando hacia el este se sale
+		const bool bNinive = S == TEXT("final_ninive");
+		SetFlag(FName(TEXT("expediente")));
+		DebugGive(1);
+		SetFlag(FName(TEXT("pase_azul")));
+		SetFlag(FName(TEXT("pase_sellado")));
+		if (bNinive)
+		{
+			for (const TCHAR* F : { TEXT("abajo_raciones"), TEXT("abajo_difuntos"), TEXT("abajo_fichas"), TEXT("abajo_camara"), TEXT("alarcon_traslados") }) DebugLearn(FName(F), true);
+			SetFlag(FName(TEXT("expediente_leido")));
+			DebugLearn(FName(TEXT("aleph07")), true);
+		}
+		if (!DebugTeleport(FVector(ExitLoc.X - ExitRadius - 420.0f, ExitLoc.Y, 0.0f), 0.0f)) return false;
+		return Done(bNinive ? TEXT("FINAL NINIVE\nCon el expediente leido y la verdad completa, de uniforme y con el pase: anda hacia el porton del este.")
+			: TEXT("FINAL LA CARRETERA DE ROTA\nCon el expediente sin abrir, de uniforme y con el pase: anda hacia el porton del este."));
+	}
 	ShowMessage(FString::Printf(TEXT("PRUEBAS: no hay escena %s"), *S), 2.0f);
 	return false;
 #else
@@ -687,6 +772,133 @@ void ATarsisDirector::DebugTick(float DeltaSeconds)
 		DebugSpeed = Want;
 		if (SlowMoUntil <= 0.0) UGameplayStatics::SetGlobalTimeDilation(this, Want);
 		if (Want > 1.0f) bDebugTainted = true;
+	}
+	BenchTick(DeltaSeconds);
+#endif
+}
+
+// ---------------------------------------------------------------- la medida sin editor (-TarsisMedir)
+
+void ATarsisDirector::BenchTick(float DeltaSeconds)
+{
+#if !UE_BUILD_SHIPPING
+	if (!bBenchChecked)
+	{
+		bBenchChecked = true;
+		bBench = FParse::Param(FCommandLine::Get(), TEXT("TarsisMedir"));
+		if (!bBench) return;
+		BenchPhase = 0;
+		BenchT = 0.0f;
+		BenchSite = -1;
+		BenchLines.Reset();
+		UE_LOG(LogTemp, Display, TEXT("Tarsis: medida sin editor en marcha"));
+	}
+	if (!bBench) return;
+	struct FSite { const TCHAR* Name; FVector Pos; FVector Look; };
+	static const FSite Sites[] = {
+		{ TEXT("entrada"), FVector(500.0f, 500.0f, 120.0f), FVector(3000.0f, 2400.0f, 150.0f) },
+		{ TEXT("patio central"), FVector(4300.0f, 3500.0f, 120.0f), FVector(6600.0f, 4100.0f, 150.0f) },
+		{ TEXT("barracon oeste"), FVector(1900.0f, 2350.0f, 120.0f), FVector(300.0f, 2800.0f, 120.0f) },
+		{ TEXT("hangar"), FVector(5560.0f, 6420.0f, 120.0f), FVector(4300.0f, 7000.0f, 100.0f) },
+		{ TEXT("patio central con guardias andando"), FVector(4300.0f, 3500.0f, 120.0f), FVector(6600.0f, 4100.0f, 150.0f) } };
+	constexpr int32 NumSites = UE_ARRAY_COUNT(Sites);
+	const float Warm = 10.0f, Wait = 2.5f, Measure = 8.0f;
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	ACharacter* C = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!PC || !C) return;
+	const float RealDt = FApp::GetDeltaTime();
+	BenchT += RealDt;
+	auto Vram = []() -> FString
+	{
+		int32 Code = -1;
+		FString Out, Err;
+		FPlatformProcess::ExecProcess(TEXT("nvidia-smi"), TEXT("--query-gpu=memory.used,memory.total --format=csv,noheader,nounits"), &Code, &Out, &Err);
+		Out.TrimStartAndEndInline();
+		return Code == 0 && !Out.IsEmpty() ? Out.Replace(TEXT(", "), TEXT(" de ")) + TEXT(" MB") : FString(TEXT("sin nvidia-smi"));
+	};
+	if (BenchPhase == 0)
+	{
+		// la entrada (video o cinematica) fuera, sin camion ni llamadas, la calidad pedida y sin tope de fotogramas
+		if (bMovie) EndIntroMovie();
+		if (bCine) SkipCine();
+		if (bCine || bMovie) return;
+		bTruck = false;
+		bCodecCalls = false;
+		bRadioChat = false;
+		bTalkRule = false;
+		bJefaturaRule = false;
+		bDebugGhost = true;
+		int32 Q = -1;
+		if (FParse::Value(FCommandLine::Get(), TEXT("TarsisCalidad="), Q)) UKismetSystemLibrary::ExecuteConsoleCommand(this, FString::Printf(TEXT("scalability %d"), FMath::Clamp(Q, 0, 4)), PC);
+		UKismetSystemLibrary::ExecuteConsoleCommand(this, TEXT("t.MaxFPS 0"), PC);
+		UKismetSystemLibrary::ExecuteConsoleCommand(this, TEXT("r.VSync 0"), PC);
+		const FIntPoint Sz = GEngine && GEngine->GameViewport ? GEngine->GameViewport->Viewport->GetSizeXY() : FIntPoint(0, 0);
+		BenchLines.Add(FString::Printf(TEXT("Medida sin editor - %s - ventana %dx%d - calidad %s"), *FDateTime::Now().ToString(TEXT("%d-%m-%Y %H:%M")), Sz.X, Sz.Y,
+			Q >= 0 ? *FString::FromInt(Q) : TEXT("la de las opciones")));
+		BenchPhase = 1;
+		BenchT = 0.0f;
+		return;
+	}
+	if (BenchPhase == 1)
+	{
+		// calentamiento: sombreadores y texturas que aun se cargan
+		if (BenchT < Warm) return;
+		BenchPhase = 2;
+		BenchSite = 0;
+		BenchT = 1000.0f;   // coloca ya
+	}
+	if (BenchSite >= NumSites)
+	{
+		if (BenchPhase != 9)
+		{
+			BenchPhase = 9;
+			const FString Dir = FPaths::ProjectSavedDir() / TEXT("Medidas");
+			IFileManager::Get().MakeDirectory(*Dir, true);
+			const FString File = Dir / FString::Printf(TEXT("medida_%s.txt"), *FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S")));
+			FFileHelper::SaveStringToFile(FString::Join(BenchLines, TEXT("\r\n")) + TEXT("\r\n"), *File, FFileHelper::EEncodingOptions::ForceUTF8);
+			UE_LOG(LogTemp, Display, TEXT("Tarsis: medida escrita en %s"), *File);
+			for (const FString& L : BenchLines) UE_LOG(LogTemp, Display, TEXT("Tarsis: medida: %s"), *L);
+			FPlatformMisc::RequestExit(false);
+		}
+		return;
+	}
+	const FSite& S = Sites[BenchSite];
+	if (BenchPhase == 2)
+	{
+		// colocar: los guardias quietos (en la ultima pasada, andando y sin verte) y tu en el sitio, mirando
+		const bool bWalk = BenchSite == NumSites - 1;
+		for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It)
+		{
+			if (bWalk) { It->ViewDistance = 1.0f; It->Hold(0.0f); }
+			else It->Hold(60.0f);
+		}
+		C->SetActorLocation(S.Pos, false, nullptr, ETeleportType::TeleportPhysics);
+		PC->SetControlRotation((S.Look - S.Pos).Rotation());
+		BenchPhase = 3;
+		BenchT = 0.0f;
+		return;
+	}
+	if (BenchPhase == 3)
+	{
+		if (BenchT < Wait + (BenchSite == NumSites - 1 ? 2.0f : 0.0f)) return;
+		BenchDts.Reset();
+		BenchPhase = 4;
+		BenchT = 0.0f;
+		return;
+	}
+	if (BenchPhase == 4)
+	{
+		BenchDts.Add(RealDt);
+		if (BenchT < Measure) return;
+		BenchDts.Sort();
+		float Sum = 0.0f;
+		for (float V : BenchDts) Sum += V;
+		const float Mean = Sum > 0.0f ? BenchDts.Num() / Sum : 0.0f;
+		const float Worst = BenchDts.Num() > 0 ? BenchDts[FMath::Max(0, FMath::FloorToInt(BenchDts.Num() * 0.99f) - 1)] : 0.0f;
+		BenchLines.Add(FString::Printf(TEXT("%s: %.1f fps de media, peor 1 %% %.1f fps, VRAM %s, %d fotogramas"), S.Name, Mean, Worst > 0.0f ? 1.0f / Worst : 0.0f, *Vram(), BenchDts.Num()));
+		++BenchSite;
+		BenchPhase = 2;
+		BenchT = 0.0f;
 	}
 #endif
 }

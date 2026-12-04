@@ -170,7 +170,7 @@ def prueba_datos():
     """La misión en datos: todo texto del C++ está en mision1.json, y el director tiene lo que dice el .json."""
     d = director()
     src = ''
-    for f in ('TarsisDirector.cpp', 'TarsisGuard.cpp', 'TarsisHUD.cpp', 'TarsisCodec.cpp', 'TarsisTorch.cpp', 'TarsisEmisora.cpp', 'TarsisCalabozo.cpp', 'TarsisCombat.cpp', 'TarsisEquipo.cpp', 'TarsisCaja.cpp', 'TarsisCharlas.cpp', 'TarsisBengala.cpp', 'TarsisTactica.cpp', 'TarsisMoral.cpp', 'TarsisRehen.cpp', 'TarsisPapeles.cpp'):
+    for f in ('TarsisDirector.cpp', 'TarsisGuard.cpp', 'TarsisHUD.cpp', 'TarsisCodec.cpp', 'TarsisTorch.cpp', 'TarsisEmisora.cpp', 'TarsisCalabozo.cpp', 'TarsisCombat.cpp', 'TarsisEquipo.cpp', 'TarsisCaja.cpp', 'TarsisCharlas.cpp', 'TarsisBengala.cpp', 'TarsisTactica.cpp', 'TarsisMoral.cpp', 'TarsisRehen.cpp', 'TarsisPapeles.cpp', 'TarsisJefatura.cpp', 'TarsisFinales.cpp'):
         src += open(os.path.join(ROOT, 'unreal', 'Source', 'Tarsis', f), encoding='utf-8').read()
     claves = set(re.findall(r'(?:Tx|Teach)\(TEXT\("([a-z0-9_]+)"\)', src))
     claves |= {'voz_' + k for k in re.findall(r'Key == TEXT\("([a-z]+)"\)\) T = TEXT', src)}
@@ -1026,9 +1026,9 @@ def prueba_final():
     check('se coge el expediente', d.get_editor_property('file'))
     tp(SALIDA.x, SALIDA.y, 0)
     yield ('hasta', lambda: director().get_editor_property('done'), 5.0)
-    check('final por la salida', d.get_editor_property('done') and 'MISION CUMPLIDA' in str(d.get_editor_property('message')), str(d.get_editor_property('message'))[:30])
+    check('final por la salida: sin abrir el expediente, LA CARRETERA DE ROTA', d.get_editor_property('done') and str(d.ending_title()) == 'LA CARRETERA DE ROTA' and 'LA CARRETERA DE ROTA' in str(d.get_editor_property('message')), str(d.get_editor_property('message'))[:30])
     check('cinemática LS_Salida', d.get_editor_property('cine'))
-    check('puntuación de sigilo en el final', 'SIGILO:' in str(d.get_editor_property('message')) and d.get_editor_property('rank') != '', '%s %s' % (d.get_editor_property('score'), d.get_editor_property('rank')))
+    check('puntuación de sigilo en la tarjeta del final', any('SIGILO:' in str(x) for x in d.get_editor_property('end_card_lines')) and d.get_editor_property('rank') != '', '%s %s' % (d.get_editor_property('score'), d.get_editor_property('rank')))
     yield ('hasta', lambda: director().get_editor_property('report'), 25.0)
     rl = list(d.get_editor_property('report_lines'))
     check('sale el parte del día siguiente', d.get_editor_property('report') and len(rl) > 5 and rl[0] == 'PARTE DEL DIA SIGUIENTE', ' | '.join(rl[:4]))
@@ -2237,8 +2237,8 @@ def prueba_viaje():
     check('subes con el expediente', d.get_editor_property('riding') and d.base_state() == 0, d.base_state())
     yield ('hasta', lambda: estado_c() == 4, 45.0)
     yield ('hasta', lambda: director().get_editor_property('done'), 45.0)
-    msg = str(d.get_editor_property('message'))
-    check('final en la caja del camión', d.get_editor_property('done') and d.get_editor_property('left_by_truck') and 'MISION CUMPLIDA' in msg and 'camion' in msg, msg[:60].replace('\n', ' / '))
+    msg = ' / '.join(str(x) for x in d.get_editor_property('end_card_lines'))
+    check('final en la caja del camión', d.get_editor_property('done') and d.get_editor_property('left_by_truck') and str(d.get_editor_property('end_via')) == 'camion' and 'camion' in msg, msg[:80])
     check('sigues dentro mientras se aleja', d.get_editor_property('riding') and jugador().get_editor_property('hidden') and estado_c() == 5, '%s, estado %s' % (d.get_editor_property('riding'), estado_c()))
     yield ('hasta', lambda: director().get_editor_property('report'), 25.0)
     rl = list(d.get_editor_property('report_lines'))
@@ -6050,10 +6050,322 @@ def prueba_papeles():
     check('y enseñándolos, pasa', P('papers_passed') == 2 and ve.get_editor_property('papers_ok'), P('papers_passed'))
     d.debug_reset(); aparte(); yield 0.3
 
+PRUEBAS_ABAJO = ('abajo_raciones', 'abajo_difuntos', 'abajo_fichas', 'abajo_camara', 'alarcon_traslados')
+
+def _final_id(d, e=None):
+    """Clave corta del final (mar, incendio, seneca, ninive, rota) de la noche, o del que se le pase."""
+    return str(d.ending_id(d.get_editor_property('ending') if e is None else e))
+
+def prueba_jefatura():
+    """Tanda «Que tus actos cuenten», bloque 2: la jefatura como desenlace. Alarcón con cuerpo, de espaldas a la puerta;
+    el encuentro según cómo entras (llave, papeles, rehén, antena o fuerza) y lo que has comprobado de lo de abajo; el
+    expediente LH-07, que nombra a ALEPH-07 y dice más cuanto más sabes; y entregarse ante él (final SÉNECA)."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    dentro = lambda: tp(900, 3320, 90)
+    for g in guardias():
+        g.hold(3600.0)
+    yield 1.2
+    # 1) Alarcón tiene cuerpo y no se le ve la cara
+    sp = P('alarcon_spot')
+    check('Alarcón está en su despacho, con cuerpo', d.alarcon_present() and P('alarcon_body') is not None and P('alarcon_body').is_visible(), d.alarcon_present())
+    yaw = math.radians(d.alarcon_facing())
+    check('de espaldas a la puerta (al entrar no se le ve la cara)', math.cos(yaw) * (900 - sp.x) + math.sin(yaw) * (3200 - sp.y) < 0, d.alarcon_facing())
+    ids = {q['id'] for q in MISION['datos']}
+    falta = [k for k in PRUEBAS_ABAJO + ('aleph07',) if k not in ids or not MISION['textos'].get('uso_' + k)]
+    check('las cinco pruebas de lo de abajo y ALEPH-07 están en el mapa mental, con su «te permite»', not falta, falta)
+    check('al empezar no sabes nada de lo de abajo', d.aleph_truth() == 0 and d.alarcon_needs() == 3 and not d.truth_complete(), (d.aleph_truth(), d.alarcon_needs()))
+    # 2) con la llave y sin saber nada: pregunta quién eres; pedirle el expediente es dar la alarma
+    d.set_flag('llave_jefatura')
+    tp(900, 3080, 90); yield 0.4
+    d.interact(); yield 0.4
+    check('la llave abre la jefatura', d.has_flag('jefatura_abierta'), d.interact_prompt())
+    dentro(); yield 0.6
+    check('al entrar, Alarcón habla sin volverse y se abre la conversación', P('jef_phase') == 1 and P('ask') and 'ALARCON' in str(P('ask_who')) and str(P('jef_entry')) == 'llave' and len(P('ask_options')) == 4,
+          'fase %s, %s, %s, %d respuestas' % (P('jef_phase'), P('ask_who'), P('jef_entry'), len(P('ask_options'))))
+    check('como nadie te ha visto en toda la noche, lo dice', 'No le ha oido nadie' in str(P('ask_question')), P('ask_question'))
+    yield ('hasta', lambda: director().get_editor_property('ask_frames') > 3, 4.0)
+    check('la caja de conversación se dibuja', P('ask_frames') > 3, P('ask_frames'))
+    d.simulate_key('One'); yield 0.3
+    check('pedirle el expediente sin más: descuelga el teléfono', P('jef_phase') == 3 and not P('ask') and d.has_flag('alarcon_alarma') and P('jef_alarm_t') > 0, 'fase %s, %.1f s' % (P('jef_phase'), P('jef_alarm_t')))
+    yield P('jef_alarm_delay') + 0.6
+    check('a los pocos segundos, alarma: la base en guardia', P('alarcon_alarms') == 1 and d.base_state() >= 1 and P('tension_t') > 100, '%s, %.0f s' % (P('alarcon_alarms'), P('tension_t')))
+    check('y el archivo sigue cerrado', not P('vault_open'))
+    d.set_editor_property('tension_t', 0.0); aparte(); yield 0.3
+    # 3) el expediente LH-07: lo coges, es un objeto, y abrirlo dice quién eres y nombra a ALEPH-07
+    d.jefatura_reset(True)
+    d.set_flag('expediente'); yield 0.5
+    check('el expediente va al selector de objetos, en la mano', P('item_sel') == 10 and 'EXPEDIENTE' in str(d.item_name(10)) and d.item_count(10) != 0, '%s %s' % (P('item_sel'), d.item_name(10)))
+    d.use_item(); yield 0.4
+    hoja = ' | '.join(str(x) for x in P('paper_lines'))
+    check('el clic lo abre: una hoja con tu número y «Véase ALEPH-07»', P('paper') and 'SUJETO LH-07' in hoja and 'ALEPH-07' in hoja and d.has_flag('expediente_leido'), hoja[:120])
+    check('sin pruebas, ALEPH-07 es solo un nombre: oído, sin comprobar', d.file_tier() == 0 and d.fact_known('aleph07') and not d.fact_confirmed('aleph07') and 'no te dice nada' in hoja and not d.truth_complete(), d.file_tier())
+    check('el propio expediente trae la firma de Alarcón en los traslados (una prueba)', d.fact_confirmed('alarcon_traslados') and d.aleph_truth() == 1, d.aleph_truth())
+    yield ('hasta', lambda: director().get_editor_property('paper_frames') > 3, 4.0)
+    check('la hoja se dibuja', P('paper_frames') > 3, P('paper_frames'))
+    d.simulate_key('E'); yield 0.3
+    check('la E la cierra', not P('paper'))
+    # con más pruebas, vuelves a él solo y entiendes más
+    pt = next(q for q in MISION['puntos'] if q['id'] == 'raciones')
+    tp(pt['pos'][0] - 60, pt['pos'][1] + 80); yield 0.4
+    d.interact(); yield 0.4
+    check('el parte de raciones de la cocina es una prueba (leída, comprobada)', d.fact_confirmed('abajo_raciones') and d.aleph_truth() == 2, d.aleph_truth())
+    yield ('hasta', lambda: director().get_editor_property('paper'), 12.0)
+    hoja = ' | '.join(str(x) for x in P('paper_lines'))
+    check('con dos pruebas vuelves al expediente: es algo que tienen abajo', P('paper') and d.file_tier() == 1 and 'bajan gente' in hoja and not d.truth_complete(), hoja[-200:])
+    d.simulate_key('E'); yield 0.3
+    aparte(); yield 0.2
+    # 4) otra vez ante Alarcón, con la llave y dos pruebas: no basta, pero no llama a nadie
+    d.jefatura_reset(True)
+    dentro(); yield 0.6
+    check('con dos pruebas, la respuesta de la verdad las nombra', P('ask') and 'Diecinueve raciones' in str(P('ask_options')[1]) and 'firma' in str(P('ask_options')[1]), P('ask_options')[1] if P('ask') else None)
+    d.simulate_key('Two'); yield 0.3
+    check('dos no bastan: no cede, y tampoco da la alarma', P('jef_phase') == 2 and not P('ask') and P('alarcon_yields') == 0 and P('jef_alarm_t') <= 0 and 'media base' in str(P('message')), str(P('message'))[:80])
+    # una tercera, y se le vuelve a hablar
+    d.confirm_fact('abajo_difuntos'); yield 0.2
+    tp(575, 3405, 180); yield 0.5
+    check('junto a él se le puede volver a hablar', 'HABLAR CON ALARCON' in str(d.interact_prompt()), d.interact_prompt())
+    if P('paper'):
+        d.simulate_key('E'); yield 0.3
+    d.interact(); yield 0.3
+    check('la segunda vez ya no se le pide el archivo: la verdad, entregarte o callar', P('ask') and len(P('ask_options')) == 3, len(P('ask_options')) if P('ask') else None)
+    d.simulate_key('One'); yield 0.4
+    check('con tres pruebas cede: abre el archivo él mismo y no da la alarma',
+          P('alarcon_yields') == 1 and d.has_flag('alarcon_cede') and P('vault_open') and P('jef_phase') == 2 and P('jef_alarm_t') <= 0 and 'CEDE' in str(P('message')), str(P('message'))[:60])
+    aparte(); yield 0.3
+    # 5) con papeles: te toma por un oficial y te abre el archivo si se lo pides
+    d.clear_flag('expediente'); yield 0.2
+    d.jefatura_reset(True)
+    d.set_flag('entro_papeles')
+    dentro(); yield 0.6
+    check('entrando con papeles te toma por un oficial de Rota', str(P('jef_entry')) == 'papeles' and 'capitan' in str(P('ask_question')) and not P('vault_open'), P('ask_question'))
+    d.simulate_key('One'); yield 0.4
+    check('y te abre el archivo si se lo pides', d.has_flag('alarcon_papeles') and P('vault_open') and P('alarcon_alarms') == 1, P('alarcon_alarms'))
+    aparte(); yield 0.3
+    # 6) con un rehén delante: negocia y abre
+    d.jefatura_reset(True)
+    mo = guardia('Moya'); mo.hold(0.0); yield 0.3
+    detras_de(mo, 110); yield 0.3
+    ok = d.take_hostage(mo); yield 0.3
+    dentro(); yield 0.8
+    check('con un rehén delante, Alarcón negocia', ok and str(P('jef_entry')) == 'rehen' and 'Suelte a ese hombre' in str(P('ask_question')), '%s, %s' % (ok, P('jef_entry')))
+    d.simulate_key('One'); yield 0.4
+    check('abre el archivo por él, y la base queda en guardia', d.has_flag('alarcon_rehen') and P('vault_open') and d.base_state() >= 1, d.base_state())
+    d.release_hostage(); mo.knock_out(); yield 0.3
+    d.set_editor_property('tension_t', 0.0); aparte(); yield 0.3
+    # 7) por la fuerza (la base en alerta): no hay conversación
+    d.jefatura_reset(True)
+    ib = guardia('Ibarra'); ib.hold(0.0); yield 0.2
+    l = ib.get_actor_location(); ib.alarm(V(l.x + 400, l.y, l.z)); yield 0.4
+    a0 = P('alarcon_alarms')
+    dentro(); yield 0.6
+    check('con la base en alerta no hay nada que hablar: da la alarma', str(P('jef_entry')) == 'fuerza' and not P('ask') and P('jef_phase') == 3, '%s, fase %s' % (P('jef_entry'), P('jef_phase')))
+    yield 2.2
+    check('la alarma llega enseguida', P('alarcon_alarms') == a0 + 1, P('alarcon_alarms'))
+    yield from _calma('Ibarra')
+    ib.hold(3600.0); d.set_editor_property('tension_t', 0.0)
+    # 8) la antena: sale a mirarla, el despacho queda vacío, y si vuelve contigo dentro te encuentra
+    d.jefatura_reset(True)
+    d.learn_fact('antena_alarcon'); d.set_flag('antena_cortada'); yield 1.0
+    check('con la antena cortada sale: el despacho queda vacío', P('alarcon_t') > 100 and not d.alarcon_present() and not P('alarcon_body').is_visible(), P('alarcon_t'))
+    dentro(); yield 1.2
+    check('entras y no hay nadie con quien hablar', P('jef_phase') == 0 and not P('ask'))
+    d.set_editor_property('alarcon_t', 0.4); yield 1.6
+    check('vuelve, te encuentra dentro y lo dice', d.alarcon_present() and P('jef_phase') == 1 and str(P('jef_entry')) == 'antena' and 'en mi despacho' in str(P('ask_question')), '%s, %s' % (P('jef_phase'), P('jef_entry')))
+    check('y no te ha cerrado la puerta', d.has_flag('jefatura_abierta'))
+    # 9) con cuatro pruebas y el expediente leído, la verdad completa
+    d.simulate_key('Four'); yield 0.3
+    d.set_editor_property('jef_alarm_t', 0.0)
+    d.set_flag('expediente'); d.confirm_fact('abajo_camara'); yield 0.3
+    check('cuatro pruebas de cinco', d.aleph_truth() == 4, d.aleph_truth())
+    yield ('hasta', lambda: director().get_editor_property('paper'), 12.0)
+    hoja = ' | '.join(str(x) for x in P('paper_lines'))
+    check('el expediente lo dice todo: la Fuente', d.file_tier() == 2 and 'la Fuente' in hoja and 'VERDAD COMPLETA' in hoja, hoja[-160:])
+    check('ALEPH-07 comprobado: la verdad completa', d.fact_confirmed('aleph07') and d.truth_complete())
+    d.simulate_key('E'); yield 0.3
+    # 10) la escena del menú de pruebas
+    aparte(); yield 0.2
+    ok = d.debug_scene('jefatura'); yield 0.5
+    pj = jugador().get_actor_location()
+    check('ESCENA jefatura (F1): ante la puerta, con la llave y tres pruebas', ok and dist2d(pj, V(900, 2970, 0)) < 120 and d.has_flag('llave_jefatura') and d.aleph_truth() >= 3 and P('jef_phase') == 0, '%d cm, %d pruebas' % (dist2d(pj, V(900, 2970, 0)), d.aleph_truth()))
+    # 11) entregarse ante él: SÉNECA
+    dentro(); yield 0.8
+    n = len(P('ask_options'))
+    kinds = [str(x) for x in P('ask_options')]
+    i = next((k for k, x in enumerate(kinds) if 'No corro mas' in x), -1)
+    check('entre las respuestas está entregarse', P('ask') and i >= 0, kinds)
+    d.simulate_key(['One', 'Two', 'Three', 'Four'][i]); yield 0.5
+    check('te entregas ante Alarcón: final SÉNECA', P('done') and _final_id(d) == 'seneca' and str(P('end_via')) == 'alarcon' and d.has_flag('se_entrega'), '%s, %s' % (_final_id(d), P('end_via')))
+    d.end_card_next(); yield 0.5
+    carta = [str(x) for x in P('end_card_lines')]
+    check('la tarjeta del final lo cuenta', P('end_card') and carta and carta[0] == 'SENECA' and any('Alarcon' in x for x in carta) and any(x.startswith('~Laura Sorolla') for x in carta), carta[:3])
+
+def _tarjeta_y_parte(d, titulo, clave, via, en_tarjeta, en_parte):
+    """Común a las pruebas de los finales: la tarjeta sale, dice lo suyo, la E pasa al parte, el parte anuncia el final y se guarda."""
+    P = lambda k: director().get_editor_property(k)
+    check('final %s por «%s»' % (titulo, via), P('done') and _final_id(d) == clave and str(P('end_via')) == via and str(d.ending_title()) == titulo, '%s por %s' % (_final_id(d), P('end_via')))
+    check('el objetivo ya es el nombre del final', str(d.objective()) == titulo, d.objective())
+    yield ('hasta', lambda: director().get_editor_property('end_card'), P('end_card_wait') + 3.0)
+    carta = [str(x) for x in P('end_card_lines')]
+    junta = ' | '.join(carta)
+    check('sale la tarjeta del final con su título', P('end_card') and carta and carta[0] == titulo, carta[:2])
+    check('cuenta lo que pasa por esa vía (%s)' % en_tarjeta, en_tarjeta in junta, junta[:200])
+    check('dice lo que le pasa a la Fuente', 'Fuente' in junta, junta[-300:])
+    check('con la voz de Laura Sorolla y los números de la noche', any(x.startswith('~Laura Sorolla, 2026') for x in carta) and any(x.startswith('=') and 'SIGILO:' in x for x in carta), carta[-4:])
+    yield ('hasta', lambda: director().get_editor_property('end_card_frames') > 4, 5.0)
+    check('la tarjeta se dibuja en pantalla', P('end_card_frames') > 4, P('end_card_frames'))
+    check('y aún no ha salido el parte', not P('report'))
+    d.simulate_key('E'); yield 0.5
+    rl = [str(x) for x in P('report_lines')]
+    check('la E pasa al parte del día siguiente', P('report') and not P('end_card') and rl and rl[0] == 'PARTE DEL DIA SIGUIENTE', rl[:2])
+    check('el parte cuenta por dónde saliste (%s)' % en_parte, any(en_parte in x for x in rl), ' | '.join(rl[2:5]))
+    check('resume la noche (rehenes, heridos, muertos, moral, datos y pruebas)', any(x.startswith('TU NOCHE:') and 'rehenes' in x and 'Moral' in x for x in rl) and any(x.startswith('Datos:') and 'Pruebas de lo de abajo' in x for x in rl),
+          [x for x in rl if x.startswith(('TU NOCHE', 'Datos'))])
+    check('y anuncia el final', any(x.startswith('FINAL: ' + titulo) for x in rl), [x for x in rl if x.startswith('FINAL')])
+    yield ('hasta', lambda: director().get_editor_property('report_frames') > 4, 5.0)
+    check('el parte se dibuja', P('report_frames') > 4, P('report_frames'))
+    sv = unreal.GameplayStatics.load_game_from_slot('TarsisParte', 0)
+    check('el final queda guardado en TarsisParte (para «Ricino»)', sv is not None and str(sv.get_editor_property('ending_id')) == clave and str(sv.get_editor_property('end_via')) == via
+          and sv.get_editor_property('ending') == {'mar': 1, 'incendio': 2, 'seneca': 3, 'ninive': 4, 'rota': 5}[clave],
+          (str(sv.get_editor_property('ending_id')), sv.get_editor_property('ending')) if sv else None)
+    check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
+
+def prueba_final_mar():
+    """Tanda «Que tus actos cuenten», bloque 3. Qué final toca según la vía y lo que llevas (tabla entera), el bote de la
+    brecha, y EL MAR por el portillo de la marisma con Ramos (escena del F1)."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    for g in guardias():
+        g.hold(3600.0)
+    yield 1.0
+    D = lambda via: _final_id(d, d.decide_ending(via))
+    # la tabla: sin nada
+    check('sin la verdad: la carretera es LA CARRETERA DE ROTA, a pie o en el camión', D('control') == 'rota' and D('camion') == 'rota', (D('control'), D('camion')))
+    check('por el agua, EL MAR: el portillo o el bote', D('portillo') == 'mar' and D('bote') == 'mar', (D('portillo'), D('bote')))
+    check('entregarse, SÉNECA: por la emisora o ante Alarcón', D('radio') == 'seneca' and D('alarcon') == 'seneca', (D('radio'), D('alarcon')))
+    # con la verdad completa
+    d.set_flag('expediente_leido'); d.confirm_fact('aleph07'); yield 0.2
+    check('con la verdad completa, la carretera es NÍNIVE, a pie o en el camión', d.truth_complete() and D('control') == 'ninive' and D('camion') == 'ninive', (D('control'), D('camion')))
+    check('pero por el agua sigue siendo EL MAR: no se la cuentas a nadie', D('portillo') == 'mar' and D('bote') == 'mar')
+    d.set_flag('archivo_quemado')
+    check('con el archivo quemado y la verdad, por la carretera sigue siendo NÍNIVE', D('control') == 'ninive')
+    check('y por el agua, EL INCENDIO', D('portillo') == 'incendio' and D('bote') == 'incendio')
+    d.clear_flag('expediente_leido')
+    check('quemado y sin la verdad, EL INCENDIO salgas por donde salgas', D('control') == 'incendio' and D('camion') == 'incendio' and D('bote') == 'incendio', (D('control'), D('bote')))
+    check('entregarse sigue siendo SÉNECA', D('radio') == 'seneca')
+    d.clear_flag('archivo_quemado'); d.clear_flag('conf_aleph07'); d.clear_flag('dato_aleph07'); yield 0.2
+    # el bote de la brecha: solo con algo que llevarte
+    bl = P('boat_loc')
+    check('el bote está donde empezaste la noche', dist2d(bl, V(2100, -4200, 0)) < 50, (bl.x, bl.y))
+    tp(bl.x, bl.y + 60); yield 0.4
+    check('sin el expediente no te puedes ir: el bote no se ofrece', not d.can_leave() and 'BOTE' not in str(d.interact_prompt()), d.interact_prompt())
+    d.set_flag('expediente'); yield 0.3
+    check('con el expediente, el bote es una salida', d.can_leave() and 'BOTE' in str(d.interact_prompt()), d.interact_prompt())
+    # el portillo con Ramos, por la escena del F1
+    ok = d.debug_scene('final_mar'); yield 0.6
+    check('ESCENA final_mar (F1): en el portillo, con Ramos', ok and 'PORTILLO' in str(d.interact_prompt()) and dist2d(guardia('Ramos').get_actor_location(), P('wicket_loc')) < 700, d.interact_prompt())
+    d.interact(); yield 0.5
+    check('cinemática de la marisma', P('cine'))
+    yield from _tarjeta_y_parte(d, 'EL MAR', 'mar', 'portillo', 'Ramos abre el portillo', 'marisma')
+
+def prueba_final_incendio():
+    """Bloque 3. EL INCENDIO: el bidón de junto al generador (y el del desguace), rociar el archivo abierto, el fuego, y salir
+    por el bote sin el expediente."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    for g in guardias():
+        g.hold(3600.0)
+    yield 1.0
+    pts = {q['id']: q for q in MISION['puntos']}
+    check('hay dos bidones: el del generador y el del desguace', 'bidon_generador' in pts and 'bidon_desguace' in pts and pts['bidon_generador']['pone'] == pts['bidon_desguace']['pone'] == 'bidon')
+    b = pts['bidon_desguace']
+    tp(b['pos'][0] - 120, b['pos'][1] + 60); yield 0.4
+    check('en el desguace se ofrece el bidón', 'BIDON' in str(d.interact_prompt()), d.interact_prompt())
+    b = pts['bidon_generador']
+    tp(b['pos'][0] + 40, b['pos'][1] + 60); yield 0.4
+    check('junto al generador, también', 'BIDON' in str(d.interact_prompt()), d.interact_prompt())
+    d.interact(); yield 0.4
+    check('lo coges, y el HUD lo dice', d.has_flag('bidon') and 'BIDON' in str(d.papers_line()), d.papers_line())
+    # dentro del archivo, por la escena del F1
+    d.clear_flag('bidon')
+    ok = d.debug_scene('final_incendio'); yield 0.6
+    check('ESCENA final_incendio (F1): dentro del archivo abierto, con el bidón', ok and P('vault_open') and d.has_flag('bidon') and 'ROCIAR' in str(d.interact_prompt()), d.interact_prompt())
+    check('aún no puedes irte (ni expediente ni fuego)', not d.can_leave())
+    d.set_editor_property('burn_seconds', 1.2)
+    d.interact(); yield 0.5
+    check('rociando: lleva su tiempo', P('burn_work') == 1 and 'ROCIANDO' in str(d.interact_prompt()), d.interact_prompt())
+    yield 1.2
+    check('el archivo arde: bandera y sin bidón', d.archive_burned() and not d.has_flag('bidon') and not P('file'), d.archive_burned())
+    tp(1900, 3620); yield 0.5
+    check('el expediente ha ardido con lo demás: su mesa ya no lo ofrece', 'EXPEDIENTE' not in str(d.interact_prompt()), d.interact_prompt())
+    check('se ve el fuego (luces que tiemblan)', d.fire_lights_on() >= 3, d.fire_lights_on())
+    check('con el archivo quemado ya puedes irte, y el objetivo lo dice', d.can_leave() and 'arde' in str(d.objective()), d.objective())
+    yield 8.5
+    check('a los pocos segundos lo ven: la base en guardia', d.base_state() >= 1 and P('tension_t') > 200, P('tension_t'))
+    bl = P('boat_loc')
+    tp(bl.x, bl.y + 60); yield 0.4
+    d.interact(); yield 0.5
+    yield from _tarjeta_y_parte(d, 'EL INCENDIO', 'incendio', 'bote', 'ardiendo detras', 'brecha')
+    rl = [str(x) for x in P('report_lines')]
+    check('el parte da parte del incendio', any('ardio' in x for x in rl) and any('no queda archivo' in x for x in rl), [x for x in rl if 'ardio' in x or 'archivo' in x])
+    carta = ' | '.join(str(x) for x in P('end_card_lines'))
+    check('y la tarjeta dice que tu expediente ardió con los demás', 'ha ardido con los demas' in carta, carta[:240])
+
+def prueba_final_seneca():
+    """Bloque 3. SÉNECA por la emisora de transmisiones: la E abre las tres opciones (dejarla muda, entregarte o dejarlo)."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    for g in guardias():
+        g.hold(3600.0)
+    yield 1.0
+    ok = d.debug_scene('final_seneca'); yield 0.6
+    check('ESCENA final_seneca (F1): ante la emisora', ok and 'EMISORA' in str(d.interact_prompt()), d.interact_prompt())
+    d.interact(); yield 0.3
+    check('la E abre las opciones de la emisora', P('ask') and str(P('ask_id')) == 'radio' and len(P('ask_options')) == 3 and 'EMISORA' in str(P('ask_who')), P('ask_options'))
+    d.simulate_key('Three'); yield 0.3
+    check('dejarla como está no hace nada', not P('ask') and not d.radio_dead() and not P('done'))
+    d.interact(); yield 0.3
+    d.simulate_key('Two'); yield 0.6
+    check('te entregas por la radio', P('done') and d.has_flag('entrega_radio') and not P('cine'), P('done'))
+    yield from _tarjeta_y_parte(d, 'SENECA', 'seneca', 'radio', 'Descuelgas la emisora', 'emisora')
+
+def prueba_final_ninive():
+    """Bloque 3. NÍNIVE: por el control, con el pase, el expediente leído y la verdad completa (escena del F1)."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    for g in guardias():
+        g.hold(3600.0)
+    yield 1.0
+    ok = d.debug_scene('final_ninive'); yield 0.6
+    check('ESCENA final_ninive (F1): ante el control con la verdad completa', ok and d.truth_complete() and P('file') and d.aleph_truth() == 5 and _final_id(d, d.decide_ending('control')) == 'ninive', (d.truth_complete(), d.aleph_truth()))
+    e = P('exit_loc'); tp(e.x - 100, e.y, 0)
+    yield ('hasta', lambda: director().get_editor_property('done'), 5.0)
+    check('cinemática de la salida', P('cine'))
+    yield from _tarjeta_y_parte(d, 'NINIVE', 'ninive', 'control', 'la verdad entera', 'control de salida')
+    carta = ' | '.join(str(x) for x in P('end_card_lines'))
+    check('la Fuente queda libre a propósito', 'libre a proposito' in carta, carta[:300])
+    sv = unreal.GameplayStatics.load_game_from_slot('TarsisParte', 0)
+    check('y el guardado lleva la verdad completa', sv is not None and sv.get_editor_property('truth_complete') and sv.get_editor_property('aleph_truth') == 5 and sv.get_editor_property('file_read'))
+
+def prueba_final_rota():
+    """Bloque 3. LA CARRETERA DE ROTA: por el control con el expediente sin abrir (escena del F1)."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    for g in guardias():
+        g.hold(3600.0)
+    yield 1.0
+    ok = d.debug_scene('final_rota'); yield 0.6
+    check('ESCENA final_rota (F1): ante el control con el expediente sin abrir', ok and P('file') and not d.has_flag('expediente_leido') and not d.truth_complete() and _final_id(d, d.decide_ending('control')) == 'rota')
+    e = P('exit_loc'); tp(e.x - 100, e.y, 0)
+    yield ('hasta', lambda: director().get_editor_property('done'), 5.0)
+    yield from _tarjeta_y_parte(d, 'LA CARRETERA DE ROTA', 'rota', 'control', 'No lo has abierto', 'control de salida')
+
+FINALES = (prueba_final_mar, prueba_final_incendio, prueba_final_seneca, prueba_final_ninive, prueba_final_rota)
+
 FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_guardias], [prueba_menu, prueba_musica, prueba_controles, prueba_opciones],
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas],
-            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles]]
+            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles], [prueba_jefatura], [prueba_final_mar], [prueba_final_incendio], [prueba_final_seneca], [prueba_final_ninive], [prueba_final_rota]]
 PRUEBAS = []
 
 
@@ -6102,11 +6414,18 @@ def _limpieza(siguiente):
         # tanda «Charlas y moral»: la moral y lo que abren las charlas nuevas, solo en sus pruebas (las demás derriban,
         # disparan y cortan la antena para medir otra cosa: con la moral rota los guardias irían en pareja y se quedarían helados)
         d.set_editor_property('morale_rule', siguiente in (prueba_moral,))
-        d.set_editor_property('charlas_rule', siguiente in (prueba_charlas2, prueba_depuracion, prueba_papeles))
+        d.set_editor_property('charlas_rule', siguiente in (prueba_charlas2, prueba_depuracion, prueba_papeles, prueba_jefatura))
         # tanda «Que tus actos cuenten»: la revisión de papeles, solo en su prueba (las demás se ponen el uniforme para medir otra cosa)
         d.set_editor_property('papers_rule', siguiente in (prueba_papeles,))
+        # Alarcón en su despacho (y el encuentro al entrar), solo en su prueba: las demás entran en la jefatura a leer la nota
+        d.set_editor_property('jefatura_rule', siguiente is prueba_jefatura)
+        # la emisora con opciones, el bote y el fuego, solo en las pruebas de los finales; y en las demás la tarjeta del
+        # final pasa sola al parte enseguida (se escribieron esperando el parte)
+        d.set_editor_property('endings_rule', siguiente in FINALES or siguiente is prueba_jefatura)
+        d.set_editor_property('end_card_wait', 6.0 if siguiente in FINALES else 1.0)
+        d.set_editor_property('end_card_seconds', 40.0 if siguiente in FINALES or siguiente is prueba_jefatura else 2.5)
         # tanda «Pulido + rehén»: el rehén solo en su prueba (las demás derriban con la E y miden quién dispara)
-        d.set_editor_property('hostage_rule', siguiente in (prueba_rehen, prueba_depuracion, prueba_correr))
+        d.set_editor_property('hostage_rule', siguiente in (prueba_rehen, prueba_depuracion, prueba_correr, prueba_jefatura))
         # tu sombra (tanda 26) solo en su prueba: las demás plantan al jugador bajo farolas para medir otra cosa
         d.set_editor_property('shadow_tells', siguiente is prueba_sombra)
         # tanda 28: contestar por radio y pedir apoyo, solo en sus pruebas (las demás derriban guardias y rompen farolas para medir otra cosa)

@@ -25,7 +25,7 @@
 
 namespace
 {
-	const TCHAR* ItemNames[] = { TEXT("DARDOS"), TEXT("PIEDRAS"), TEXT("LATAS"), TEXT("CABLE"), TEXT("TABACO"), TEXT("SOMNIFERO"), TEXT("CIZALLA"), TEXT("WALKIE"), TEXT("ESPEJO"), TEXT("FUSIL") };
+	const TCHAR* ItemNames[] = { TEXT("DARDOS"), TEXT("PIEDRAS"), TEXT("LATAS"), TEXT("CABLE"), TEXT("TABACO"), TEXT("SOMNIFERO"), TEXT("CIZALLA"), TEXT("WALKIE"), TEXT("ESPEJO"), TEXT("FUSIL"), TEXT("EXPEDIENTE LH-07") };
 	const TCHAR* ZoneNames[] = { TEXT("la capilla"), TEXT("el hangar"), TEXT("la plaza de armas"), TEXT("el barracon oeste"), TEXT("el anillo oeste") };
 
 	struct FZone { const TCHAR* Name; float X, Y; };
@@ -121,6 +121,7 @@ int32 ATarsisDirector::ItemCount(int32 Item) const
 	case 7: return HasWalkie() ? -1 : 0;
 	case 8: return HasFlag(FName(TEXT("obj_espejo"))) ? -1 : 0;
 	case 9: return PlayerRifleAmmo;   // tanda K: el fusil que le quitaste a un guardia
+	case 10: return bFile ? -1 : 0;   // tanda «Que tus actos cuenten»: el expediente (clic: abrirlo)
 	default: return 0;
 	}
 }
@@ -138,7 +139,7 @@ bool ATarsisDirector::HasWalkie() const
 bool ATarsisDirector::ItemKeyAllowed() const
 {
 	// con una eleccion abierta (dialogo, central, calabozo, teclado, codec, menu) las cifras son de esa eleccion
-	return !bChoice && !bKeypad && !bCellAsk && !bRadioAsk && !bCodec && !bMenu && !bMindMap && !bCine && !bDone;
+	return !bChoice && !bKeypad && !bCellAsk && !bAsk && !bRadioAsk && !bCodec && !bMenu && !bMindMap && !bCine && !bDone;
 }
 
 bool ATarsisDirector::SelectItem(int32 Item)
@@ -161,12 +162,16 @@ void ATarsisDirector::CycleItem(int32 Dir)
 
 void ATarsisDirector::UseItem()
 {
+	if (bDone) { EndCardNext(); return; }   // tanda «Que tus actos cuenten»: el clic pasa de la tarjeta del final al parte
+	if (bPaper) { bPaper = false; return; }   // y cierra la hoja del expediente
+	if (bAsk) return;
 	if (bCine || bDone || bMenu || bCodec || bKeypad || bChoice || bHiding || bRiding || bCapturing) return;
 	if (ItemCount(ItemSel) == 0) { if (ItemSel != 0) CycleItem(1); if (ItemSel != 0 && ItemCount(ItemSel) == 0) return; }
 	switch (ItemSel)
 	{
 	case 0: ShootDart(); break;
 	case 9: FireRifle(); break;   // tanda K
+	case 10: ReadFile(); break;   // tanda «Que tus actos cuenten»
 	case 1: ThrowStone(); break;
 	case 2:
 	{
@@ -445,6 +450,7 @@ void ATarsisDirector::ItemsTick(float DeltaSeconds)
 	if (Once(TEXT("obj_cizalla"))) SelectItem(6);
 	if (Once(TEXT("obj_espejo"))) SelectItem(8);
 	if (Once(TEXT("obj_walkie"))) SelectItem(7);
+	if (Once(TEXT("expediente"))) SelectItem(10);   // tanda «Que tus actos cuenten»: en la mano, listo para abrirlo
 	if (Once(TEXT("dato_plano_rondas"))) { ComposePlan(); LearnFact(FName(TEXT("plano_relevos"))); }
 	if (ItemCount(ItemSel) == 0) CycleItem(1);
 	// lo que ya has cogido desaparece de su mueble (etiqueta «recoger_<bandera>», tools/unreal/relleno.py)

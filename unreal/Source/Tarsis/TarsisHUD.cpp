@@ -73,7 +73,8 @@ void ATarsisHUD::DrawHUD()
 		Panel(0.0f, 0.0f, Canvas->ClipX, H, FLinearColor::Black);
 		Panel(0.0f, Canvas->ClipY - H, Canvas->ClipX, H, FLinearColor::Black);
 		DrawMessage(D);
-		// el final se queda en la cinemática (bPauseAtEnd): el parte y el menú se dibujan también aquí
+		// el final se queda en la cinemática (bPauseAtEnd): la tarjeta del final, el parte y el menú se dibujan también aquí
+		DrawEnding(D);
 		DrawReport(D);
 		DrawMenu(D);
 		return;
@@ -102,6 +103,9 @@ void ATarsisHUD::DrawHUD()
 	DrawCodecRing(D);
 	DrawMindMap(D);
 	DrawCodecMenu(D);
+	DrawAsk(D);      // tanda «Que tus actos cuenten»: Alarcon y la emisora
+	DrawPaper(D);    // el expediente abierto
+	DrawEnding(D);   // la tarjeta del final
 	DrawReport(D);
 	DrawCodec(D);
 	DrawMenu(D);
@@ -112,8 +116,16 @@ void ATarsisHUD::DrawReport(ATarsisDirector* D)
 {
 	if (!D || !D->bReport || D->bMenu || D->ReportLines.Num() == 0) return;
 	++D->ReportFrames;   // para las pruebas: el parte se ha dibujado de verdad (no solo tiene datos)
+	DrawSheet(D->ReportLines);
+}
+
+// Tanda «Que tus actos cuenten»: una hoja mecanografiada (el parte del dia siguiente y el expediente LH-07). La primera
+// linea es el titulo; van en rojo las que empiezan por «LA PROXIMA NOCHE», «SIGILO», «FINAL» o «#» (que no se pinta).
+void ATarsisHUD::DrawSheet(const TArray<FString>& Lines)
+{
+	if (!Canvas || Lines.Num() == 0) return;
 	const float S = Canvas->ClipY / 1080.0f;   // como el menú: tiene que caber entero
-	const float W = FMath::Min(1100.0f * S, Canvas->ClipX - 40.0f * S), LH = 38.0f * S;
+	const float W = FMath::Min(1100.0f * S, Canvas->ClipX - 40.0f * S);
 	UFont* F = GEngine ? GEngine->GetMediumFont() : nullptr;
 	if (!F) return;
 	// las líneas largas («LA PROXIMA NOCHE: ...», la lista de dormidos) se parten por palabras al ancho de la hoja
@@ -122,11 +134,13 @@ void ATarsisHUD::DrawReport(ATarsisDirector* D)
 	// colores lineales: 0,12 se veía gris claro sobre el papel; tinta casi negra y papel beige, no blanco
 	const FLinearColor Ink(0.012f, 0.01f, 0.008f, 1.0f), Red(0.32f, 0.025f, 0.015f, 1.0f);
 	const float MaxW = W - 80.0f * S;
-	for (int32 i = 0; i < D->ReportLines.Num(); ++i)
+	for (int32 i = 0; i < Lines.Num(); ++i)
 	{
-		const FString& T = D->ReportLines[i];
+		FString T = Lines[i];
 		const bool bHead = i == 0;
-		const bool bKeyLine = T.StartsWith(TEXT("LA PROXIMA NOCHE")) || T.StartsWith(TEXT("SIGILO"));
+		const bool bMark = T.StartsWith(TEXT("#"));
+		if (bMark) T = T.RightChop(1).TrimStart();
+		const bool bKeyLine = bMark || T.StartsWith(TEXT("LA PROXIMA NOCHE")) || T.StartsWith(TEXT("SIGILO")) || T.StartsWith(TEXT("FINAL"));
 		const float Sc = (bHead ? 1.3f : (bKeyLine ? 1.0f : 0.95f)) * S;   // antes 0,78: pequeño para leer un parte entero
 		const FLinearColor Col = bKeyLine ? Red : Ink;
 		TArray<FString> Words;
@@ -143,6 +157,9 @@ void ATarsisHUD::DrawReport(ATarsisDirector* D)
 		}
 		Rows.Add({ Cur, Sc, Col, false });
 	}
+	// si no cabe a 38 de alto de renglon, se aprieta (el parte con el resumen de la noche es largo)
+	const float LH = FMath::Min(38.0f * S, (Canvas->ClipY - 80.0f * S) / FMath::Max(1, Rows.Num()));
+	const float K = LH / (38.0f * S);
 	const float H = Rows.Num() * LH + 60.0f * S;
 	const float X = (Canvas->ClipX - W) / 2.0f, Y = FMath::Max((Canvas->ClipY - H) / 2.0f, 10.0f * S);
 	Panel(0.0f, 0.0f, Canvas->ClipX, Canvas->ClipY, FLinearColor(0.0f, 0.0f, 0.0f, 0.55f));
@@ -152,10 +169,55 @@ void ATarsisHUD::DrawReport(ATarsisDirector* D)
 	for (int32 i = 0; i < Rows.Num(); ++i)
 	{
 		// tinta sin la sombra negra de Text(): sobre el papel la emborronaba
+		const float Sc = Rows[i].Scale * FMath::Max(K, 0.72f);
 		float TW = 0.0f, TH = 0.0f;
-		GetTextSize(Rows[i].T, TW, TH, F, Rows[i].Scale);
+		GetTextSize(Rows[i].T, TW, TH, F, Sc);
 		const float TX = Rows[i].bHead ? Canvas->ClipX / 2.0f - TW / 2.0f : X + 40.0f * S;
-		DrawText(Rows[i].T, Rows[i].Col, TX, Y + 26.0f * S + i * LH, F, Rows[i].Scale);
+		DrawText(Rows[i].T, Rows[i].Col, TX, Y + 26.0f * S + i * LH, F, Sc);
+	}
+}
+
+void ATarsisHUD::DrawPaper(ATarsisDirector* D)
+{
+	if (!D || !D->bPaper || D->bMenu || D->bReport || D->PaperLines.Num() == 0) return;
+	++D->PaperFrames;
+	DrawSheet(D->PaperLines);
+}
+
+// La tarjeta del final: pantalla a oscuras, el nombre del final en grande, lo que pasa, la voz de Laura Sorolla (lineas
+// con «~») y los numeros de la noche (lineas con «=»).
+void ATarsisHUD::DrawEnding(ATarsisDirector* D)
+{
+	if (!D || !D->bEndCard || D->bMenu || D->bReport || D->EndCardLines.Num() == 0) return;
+	++D->EndCardFrames;
+	const float S = Canvas->ClipY / 1080.0f;
+	const float A = FMath::Clamp(D->EndCardT / 1.2f, 0.0f, 1.0f);
+	Panel(0.0f, 0.0f, Canvas->ClipX, Canvas->ClipY, FLinearColor(0.0f, 0.0f, 0.0f, 0.9f * A));
+	const float W = FMath::Min(1250.0f * S, Canvas->ClipX - 80.0f * S), X0 = (Canvas->ClipX - W) / 2.0f;
+	const FLinearColor Amber(1.0f, 0.78f, 0.42f, A), Bone(0.93f, 0.9f, 0.82f, A), Cold(0.62f, 0.74f, 0.82f, A), Dim(0.6f, 0.6f, 0.58f, A);
+	struct FRow { FString T; FLinearColor C; float Sc; float Gap; };
+	TArray<FRow> Rows;
+	for (int32 i = 1; i < D->EndCardLines.Num(); ++i)
+	{
+		const FString& L = D->EndCardLines[i];
+		const bool bSorolla = L.StartsWith(TEXT("~")), bStat = L.StartsWith(TEXT("="));
+		const FString T = (bSorolla || bStat) ? L.RightChop(1) : L;
+		const float Sc = (bStat ? 0.8f : bSorolla ? 0.95f : 1.05f) * S;
+		const TArray<FString> Wr = Wrap(T, W, Sc);
+		for (int32 k = 0; k < Wr.Num(); ++k) Rows.Add({ Wr[k], bStat ? Dim : bSorolla ? Cold : Bone, Sc, (k == 0 && (bSorolla || (bStat && i > 0 && !D->EndCardLines[i - 1].StartsWith(TEXT("="))))) ? 22.0f * S : (k == 0 && !bStat ? 8.0f * S : 0.0f) });
+	}
+	float H = 150.0f * S;
+	for (const FRow& R : Rows) H += R.Sc * 34.0f + R.Gap;
+	float Y = FMath::Max((Canvas->ClipY - H) / 2.0f, 20.0f * S);
+	Text(D->EndCardLines[0], Canvas->ClipX / 2.0f, Y, Amber, 2.9f * S, true);
+	Y += 104.0f * S;
+	Panel(X0, Y, W, 2.0f * S, FLinearColor(Amber.R, Amber.G, Amber.B, 0.6f * A));
+	Y += 26.0f * S;
+	for (const FRow& R : Rows)
+	{
+		Y += R.Gap;
+		Text(R.T, X0, Y, R.C, R.Sc, false);
+		Y += R.Sc * 34.0f;
 	}
 }
 
@@ -404,7 +466,7 @@ void ATarsisHUD::DrawObjective(ATarsisDirector* D)
 void ATarsisHUD::DrawPrompt(ATarsisDirector* D)
 {
 	if (!D) return;
-	if (D->bRadioAsk || D->bCellAsk || D->bCodecMenu || D->bCodec) return;   // esas cajas ocupan su sitio
+	if (D->bRadioAsk || D->bCellAsk || D->bAsk || D->bPaper || D->bEndCard || D->bCodecMenu || D->bCodec) return;   // esas cajas ocupan su sitio
 	const FString P = D->InteractPrompt();
 	if (P.IsEmpty()) return;
 	const float S = UiScale();
@@ -601,12 +663,22 @@ void ATarsisHUD::DrawMessage(ATarsisDirector* D)
 {
 	if (!D) return;
 	const float S = UiScale();
-	if (D->MessageT > 0.0f && !D->Message.IsEmpty() && !D->bMenu && !D->bRadioAsk && !D->bCellAsk && !D->bCodec && !D->bCodecMenu)   // la pregunta de la central tiene su caja (DrawRadioAsk)
+	if (D->MessageT > 0.0f && !D->Message.IsEmpty() && !D->bMenu && !D->bRadioAsk && !D->bCellAsk && !D->bAsk && !D->bPaper && !D->bEndCard && !D->bCodec && !D->bCodecMenu)   // la pregunta de la central tiene su caja (DrawRadioAsk)
 	{
 		// más abajo y más pequeño que antes: no tapa a los guardias del centro de la pantalla
 		const float A = FMath::Clamp(D->MessageT, 0.0f, 1.0f);
 		TArray<FString> Lines;
-		D->Message.ParseIntoArray(Lines, TEXT("\n"));
+		{
+			// tanda «Que tus actos cuenten»: los renglones largos (lo que contesta Alarcon) se parten al ancho de la pantalla
+			TArray<FString> Raw;
+			D->Message.ParseIntoArray(Raw, TEXT("\n"));
+			const float MaxW = FMath::Min(Canvas->ClipX - 490.0f * S - 60.0f * S, 1250.0f * S);
+			for (int32 i = 0; i < Raw.Num(); ++i)
+			{
+				if (i == 0) { Lines.Add(Raw[i]); continue; }
+				Lines.Append(Wrap(Raw[i], MaxW, 0.78f * S));
+			}
+		}
 		const float LH = 27.0f * S;
 		const float Y0 = Canvas->ClipY * 0.93f - Lines.Num() * LH;
 		// a la derecha de los paneles de abajo a la izquierda (LUZ, BASE EN GUARDIA, SIN LUZ acaban en 472*S): en 16:10 o 4:3
@@ -884,6 +956,45 @@ void ATarsisHUD::DrawCellAsk(ATarsisDirector* D)
 	Panel(X, Y, 4.0f * S, H, FLinearColor(Amber.R, Amber.G, Amber.B, 0.9f));
 	Text(D->Tx(TEXT("vidal_nombre"), TEXT("CABO VIDAL")), X + Pad, Y + 14.0f * S, Amber, 1.05f * S, false);
 	Text(FString::Printf(TEXT("%d / 3"), D->CellStage + 1), X + W - Pad - 60.0f * S, Y + 14.0f * S, FLinearColor(Amber.R, Amber.G, Amber.B, 0.7f), 0.9f * S, false);
+	float Yc = Y + 58.0f * S;
+	for (const FString& L : Q) { Text(L, X + Pad, Yc, FLinearColor(Bone.R, Bone.G, Bone.B, 0.8f), ScQ, false); Yc += LH; }
+	Yc += 10.0f * S;
+	for (int32 i = 0; i < Opts.Num(); ++i)
+	{
+		Text(FString::FromInt(i + 1), X + Pad, Yc, Amber, ScO, false);
+		for (const FString& L : Opts[i]) { Text(L, X + Pad + 46.0f * S, Yc, Bone, ScO, false); Yc += LH; }
+		Yc += 10.0f * S;
+	}
+}
+
+// Tanda «Que tus actos cuenten»: la misma caja, para cualquiera (Alarcon, la emisora): quien habla arriba, lo que dice o
+// hace, y las respuestas numeradas (AskWho, AskQuestion, AskOptions)
+void ATarsisHUD::DrawAsk(ATarsisDirector* D)
+{
+	if (!D || !D->bAsk || D->AskOptions.Num() == 0 || D->bMenu) return;
+	++D->AskFrames;
+	const float S = UiScale();
+	const float W = FMath::Min(1040.0f * S, Canvas->ClipX - 24.0f * S), Pad = 34.0f * S, LH = 34.0f * S;
+	const float ScQ = 1.05f * S, ScO = 1.08f * S;
+	TArray<FString> Q;
+	{
+		TArray<FString> Paras;
+		D->AskQuestion.ParseIntoArray(Paras, TEXT("\n"), true);
+		for (const FString& P : Paras) Q.Append(Wrap(P, W - 2.0f * Pad, ScQ));
+	}
+	TArray<TArray<FString>> Opts;
+	int32 Rows = Q.Num();
+	for (int32 i = 0; i < D->AskOptions.Num(); ++i)
+	{
+		Opts.Add(Wrap(D->AskOptions[i], W - 2.0f * Pad - 46.0f * S, ScO));
+		Rows += Opts.Last().Num();
+	}
+	const float H = 58.0f * S + Rows * LH + (D->AskOptions.Num() + 1) * 10.0f * S + 20.0f * S;
+	const float X = Canvas->ClipX / 2.0f - W / 2.0f, Y = FMath::Max(Canvas->ClipY * 0.94f - H, 12.0f * S);
+	const FLinearColor Amber(1.0f, 0.78f, 0.42f), Bone(0.95f, 0.92f, 0.84f);
+	Panel(X, Y, W, H, FLinearColor(0.02f, 0.015f, 0.01f, 0.9f));
+	Panel(X, Y, 4.0f * S, H, FLinearColor(Amber.R, Amber.G, Amber.B, 0.9f));
+	Text(D->AskWho, X + Pad, Y + 14.0f * S, Amber, 1.05f * S, false);
 	float Yc = Y + 58.0f * S;
 	for (const FString& L : Q) { Text(L, X + Pad, Yc, FLinearColor(Bone.R, Bone.G, Bone.B, 0.8f), ScQ, false); Yc += LH; }
 	Yc += 10.0f * S;

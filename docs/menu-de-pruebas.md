@@ -25,10 +25,11 @@ F1 y F2 eran del motor (vista de alambre y sin luz): el juego las quita al empez
 - **IR A**: brecha/inicio, patio, barracón oeste, capilla, enfermería, hangar, cocina, trampilla, calabozo,
   sala de guardia, jefatura, archivo, torre NE, foco SO, huerto, desguace, control de Sanz, antena y
   transmisiones. Te deja en el suelo por trazado y mirando al patio.
-- **DATOS**: aprender todos (oídos), confirmar todos u olvidar todos.
+- **DATOS**: aprender todos (oídos), confirmar todos, olvidar todos o comprobar solo las cinco pruebas de lo de abajo.
 - **OBJETOS**: todo de una vez (el pase sin sellar, para probar el sello) o uno a uno: somnífero, uniforme,
   pase azul, pase sellado, cizalla, walkie, espejo, plano, linterna, caja, dardos (+10), impreso en blanco y
-  salvoconducto completo (firma de Ibarra). «Todo» no da el salvoconducto completo, para poder sellarlo y firmarlo.
+  salvoconducto completo (firma de Ibarra), expediente LH-07 (sin abrir) y bidón de gasolina. «Todo» no da el
+  salvoconducto completo, el expediente ni el bidón, para poder conseguirlos.
 - **MORAL**: todos a 70, 35 o 15, y ver la moral escrita sobre cada guardia.
 - **INVISIBLE** (no te ven ni oyen tus pasos) e **INMORTAL** (los tiros y culatazos no te tumban).
   Mientras están puestos, abajo a la izquierda pone `PRUEBAS: INVISIBLE ...`.
@@ -40,6 +41,12 @@ F1 y F2 eran del motor (vista de alambre y sin luz): el juego las quita al empez
   - moral rota: todos a 15 y dos guardias delante;
   - pase: pase azul y uniforme junto al sello de Sanz.
   - papeles: de uniforme, con impreso y sello, a seis metros de Vega, que te da el alto.
+  - jefatura: ante la puerta, con la llave y tres pruebas de lo de abajo (Alarcón está dentro);
+  - final EL MAR: en el portillo, con el expediente y Ramos;
+  - final EL INCENDIO: dentro del archivo abierto, con el bidón;
+  - final SÉNECA: ante la emisora de transmisiones;
+  - final NÍNIVE: ante el control, con el pase y la verdad completa;
+  - final LA CARRETERA DE ROTA: ante el control, con el expediente sin abrir.
 
 ## Puntos de control
 

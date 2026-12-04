@@ -273,7 +273,13 @@ void ATarsisDirector::CharlasTick(float DeltaSeconds)
 		// vuelve: si dejo la puerta abierta y no estas dentro, la cierra otra vez con llave
 		if (AlarconT <= 0.0f && bAlarconOpened)
 		{
-			if (NearPlayer(Cell(3, 17), 450.0f)) AlarconT = 2.0f;   // espera a que salgas
+			if (bJefaturaRule && InJefatura())
+			{
+				// tanda «Que tus actos cuenten»: vuelve y te encuentra dentro. No cierra: el encuentro es con el en la puerta
+				bAlarconOpened = false;
+				SaySubtitle(TEXT("ALARCON"), Tx(TEXT("alarcon_vuelve"), TEXT("Nada. Ni un cable en su sitio en esta base.")), 3.0f);
+			}
+			else if (NearPlayer(Cell(3, 17), 450.0f)) AlarconT = 2.0f;   // espera a que salgas
 			else
 			{
 				bAlarconOpened = false;

@@ -126,6 +126,7 @@ FString ATarsisDirector::PapersLine() const
 		else Parts.Add(Tx(TEXT("hud_impreso"), TEXT("IMPRESO en blanco")));
 	}
 	if (HasFlag(FPaseAzul)) Parts.Add(HasFlag(FPaseSellado) ? Tx(TEXT("hud_pase_sellado"), TEXT("PASE AZUL sellado")) : Tx(TEXT("hud_pase"), TEXT("PASE AZUL sin sellar")));
+	if (HasFlag(TEXT("bidon"))) Parts.Add(Tx(TEXT("hud_bidon"), TEXT("BIDON de gasolina")));   // bloque 3: para quemar el archivo
 	return FString::Join(Parts, TEXT("   "));
 }
 
@@ -447,7 +448,7 @@ void ATarsisDirector::PapersTick(float DeltaSeconds)
 		return;
 	}
 	// ¿alguien se ha mosqueado al verte de uniforme? En vez de ir a por ti, pide papeles
-	if (bCine || bDone || bCapturing || bHiding || bRiding || bCodec || bMenu || !bUniformNow || PapersLevel() <= 0) return;
+	if (bCine || bDone || bCapturing || bHiding || bRiding || bCodec || bMenu || bAsk || !bUniformNow || PapersLevel() <= 0 || HostageActive() || Dragged) return;
 	for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It)
 	{
 		ATarsisGuard* G = *It;

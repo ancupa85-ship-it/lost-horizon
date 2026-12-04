@@ -399,7 +399,7 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	if (ExitMsgT > 0.0f) ExitMsgT -= DeltaSeconds;
 	if (!bDone && NearPlayer(ExitLoc, ExitRadius))
 	{
-		if (bFile) Finish(false);
+		if (CanLeave()) Finish(false);   // con el expediente, o con el archivo quemado (TarsisFinales.cpp)
 		else if (ExitMsgT <= 0.0f)
 		{
 			ExitMsgT = 6.0f;
@@ -442,7 +442,7 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	if (ATarsisGuard* R = FindGuard(TEXT("Ramos")))
 	{
 		if (bChoice && FVector::Dist2D(R->GetActorLocation(), C->GetActorLocation()) > 300.0f) { bChoice = false; R->Hold(0.1f); MessageT = FMath::Min(MessageT, 1.0f); }
-		if (bRamosAlly && bFile && !bRamosSent && R->State != ETarsisGuardState::Down)
+		if (bRamosAlly && CanLeave() && !bRamosSent && R->State != ETarsisGuardState::Down)
 		{
 			bRamosSent = true;
 			R->GoTo(FVector(WicketLoc.X, WicketLoc.Y, R->GetActorLocation().Z));
@@ -464,6 +464,8 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	SprintGaitTick();             // correr con Mayus (03-12-2026)
 	HostageTick(DeltaSeconds);    // tanda «Pulido + rehén»
 	PapersTick(DeltaSeconds);     // tanda «Que tus actos cuenten»: papeles falsos
+	JefaturaTick(DeltaSeconds);   // Alarcon en su despacho, el encuentro y el expediente
+	FinalesTick(DeltaSeconds);    // el fuego, el bote, la emisora y la tarjeta del final
 	FlareTick(DeltaSeconds);
 	TacticsTick(DeltaSeconds);
 	DogTick(DeltaSeconds);
@@ -535,7 +537,9 @@ void ATarsisDirector::SetupMission()
 	// tanda 35: la losa suelta del calabozo, un dedo levantada y algo torcida
 	SlabProp = AddBlock(CellSlab + FVector(0.0f, 0.0f, 1.5f), FVector(0.42f, 0.42f, 0.03f), FLinearColor(0.11f, 0.105f, 0.095f), false);
 	if (SlabProp) SlabProp->SetRelativeRotation(FRotator(0.0f, 7.0f, 2.0f));
-	NoteProp = AddBlock(Rest(Cell(3, 17)) + FVector(0.0f, 0.0f, 1.0f), FVector(0.21f, 0.30f, 0.01f), FLinearColor(0.9f, 0.88f, 0.8f), false);
+	// tanda «Que tus actos cuenten»: la nota va donde diga su punto (mision1.json: ahora sobre el escritorio de Alarcon)
+	const FTarsisPoint* NotePt = PointById(TEXT("mesa_alarcon"));
+	NoteProp = AddBlock(Rest(NotePt ? NotePt->Pos : Cell(3, 17)) + FVector(0.0f, 0.0f, 1.0f), FVector(0.21f, 0.30f, 0.01f), FLinearColor(0.9f, 0.88f, 0.8f), false);
 	// carta en la litera de Ramos (barracón oeste) y botiquín del veterinario en el muro norte del patio este
 	LetterProp = AddBlock(Rest(FVector(1130.0f, 2850.0f, 0.0f)) + FVector(0.0f, 0.0f, 1.0f), FVector(0.21f, 0.15f, 0.01f), FLinearColor(0.85f, 0.82f, 0.72f), false);
 	AddBlock(FVector(4660.0f, 150.0f, 145.0f), FVector(0.62f, 0.1f, 0.78f), FLinearColor(0.45f, 0.44f, 0.36f), true);
@@ -609,6 +613,7 @@ FString ATarsisDirector::InteractPrompt() const
 	{ const FString DP = DogPrompt(); if (!DP.IsEmpty()) return DP; }
 	{ const FString SP = SabotagePrompt(); if (!SP.IsEmpty()) return SP; }   // tanda F
 	{ const FString PP = PapersPrompt(); if (!PP.IsEmpty()) return PP; }      // tanda «Que tus actos cuenten»: sello, calco y la puerta
+	{ const FString FP = FinalesPrompt(); if (!FP.IsEmpty()) return FP; }     // la emisora, el bote y rociar el archivo
 	{ const FString CH = CharlasPrompt(); if (!CH.IsEmpty()) return CH; }     // tanda «Charlas y moral»
 	// puertas, notas y objetos de la misión (mision1.json)
 	if (const FTarsisPoint* Pt = PointNear())
@@ -616,6 +621,8 @@ FString ATarsisDirector::InteractPrompt() const
 		const FName K = (Pt->Need.IsNone() || HasFlag(Pt->Need)) ? Pt->Prompt : Pt->PromptLocked;
 		return K.IsNone() ? FString() : Tx(K, *K.ToString());
 	}
+	{ const FString JP = JefaturaPrompt(); if (!JP.IsEmpty()) return JP; }    // tanda «Que tus actos cuenten»: hablar con Alarcon
+	{ const FString BP = BurnPrompt(); if (!BP.IsEmpty()) return BP; }        // y quemar el archivo
 	if (!bVaultOpen && NearPlayer(Cell(6, 17), 190.0f)) return bKeypad ? FString() : Tx(TEXT("p_teclado"), TEXT("E   TECLADO DEL ARCHIVO"));
 	if (NearPlayer(WicketLoc, 220.0f)) return Tx(TEXT("p_portillo"), TEXT("E   PORTILLO DE LA MARISMA"));
 	if (NearPlayer(GeneratorLoc, 230.0f)) return bPowerOff ? Tx(TEXT("p_generador_parado"), TEXT("GENERADOR: PARADO")) : Tx(TEXT("p_generador"), TEXT("E   CORTAR EL GENERADOR (apaga las luces)"));
@@ -625,7 +632,7 @@ FString ATarsisDirector::InteractPrompt() const
 
 FString ATarsisDirector::Objective() const
 {
-	if (bDone) return Tx(TEXT("obj_fin"), TEXT("MISION CUMPLIDA"));
+	if (bDone) return Ending != ETarsisEnding::None ? EndingTitle() : Tx(TEXT("obj_fin"), TEXT("MISION CUMPLIDA"));
 	// el primero de la lista (mision1.json, «objetivos») cuya bandera esté puesta
 	for (const FTarsisObjective& O : Objectives)
 	{
@@ -636,7 +643,9 @@ FString ATarsisDirector::Objective() const
 
 void ATarsisDirector::Interact()
 {
+	if (bDone) { EndCardNext(); return; }   // tanda «Que tus actos cuenten»: de la tarjeta del final al parte
 	if (bCine) { SkipCine(); return; }
+	if (bPaper) { bPaper = false; return; }   // la hoja del expediente abierta: la E la cierra
 	if (bDone || bCapturing) return;
 	if (bHiding) { ExitHide(); return; }
 	if (bRiding) { LeaveTruck(false); return; }
@@ -708,9 +717,12 @@ void ATarsisDirector::Interact()
 	if (DogInteract()) return;
 	if (SabotageInteract()) return;   // tanda F
 	if (PapersInteract()) return;     // tanda «Que tus actos cuenten»
+	if (FinalesInteract()) return;    // la emisora, el bote, dejar de rociar
 	if (CharlasInteract()) return;    // tanda «Charlas y moral»
 	// puertas, notas y objetos de la misión (mision1.json)
 	if (const FTarsisPoint* Pt = PointNear()) { UsePoint(*Pt); return; }
+	if (JefaturaInteract()) return;   // tanda «Que tus actos cuenten»: hablar con Alarcon
+	if (BurnInteract()) return;       // y rociar el archivo
 	if (!bVaultOpen && NearPlayer(Cell(6, 17), 190.0f))
 	{
 		bKeypad = !bKeypad;
@@ -722,7 +734,7 @@ void ATarsisDirector::Interact()
 	{
 		ATarsisGuard* R = FindGuard(TEXT("Ramos"));
 		if (!bRamosAlly) { ShowMessage(Tx(TEXT("portillo_cerrado"), TEXT("PORTILLO DE LA MARISMA\nCerrado. La llave la guarda el cuartelero del barracon oeste.")), 3.5f); return; }
-		if (!bFile) { ShowMessage(Tx(TEXT("portillo_sin_expediente"), TEXT("PORTILLO DE LA MARISMA\nRamos lo abrira cuando tengas el expediente.")), 3.0f); return; }
+		if (!CanLeave()) { ShowMessage(Tx(TEXT("portillo_sin_expediente"), TEXT("PORTILLO DE LA MARISMA\nRamos lo abrira cuando tengas el expediente.")), 3.0f); return; }
 		if (!R || R->State == ETarsisGuardState::Down || FVector::Dist2D(R->GetActorLocation(), WicketLoc) > 700.0f) { ShowMessage(Tx(TEXT("portillo_espera"), TEXT("ESPERA A RAMOS\nEl trae la llave del portillo.")), 2.5f); return; }
 		PlaySfx(TEXT("reja"), WicketLoc + FVector(0.0f, 0.0f, 100.0f), 0.8f);
 		Finish(true);
@@ -748,6 +760,15 @@ void ATarsisDirector::KeypadKey(FKey Key)
 	{
 		const FKey Nums[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
 		for (int32 i = 0; i < 6; ++i) if (Key == Nums[i]) { SelectItem(i); return; }
+	}
+	if (bAsk)
+	{
+		// tanda «Que tus actos cuenten»: la conversacion generica (Alarcon, la emisora)
+		if (Key == EKeys::One || Key == EKeys::NumPadOne) AnswerAsk(1);
+		else if (Key == EKeys::Two || Key == EKeys::NumPadTwo) AnswerAsk(2);
+		else if (Key == EKeys::Three || Key == EKeys::NumPadThree) AnswerAsk(3);
+		else if (Key == EKeys::Four || Key == EKeys::NumPadFour) AnswerAsk(4);
+		return;
 	}
 	if (bCellAsk)
 	{
@@ -1052,7 +1073,7 @@ FString ATarsisDirector::SideObjective() const
 {
 	if (bGearTaken) return Tx(TEXT("sec_equipo"), TEXT("Sin equipo: tus cosas estan en el cajon de Peris, en la sala de guardia"));
 	if (bDone || !bRamosKnown) return FString();
-	if (bRamosAlly && bFile) return Tx(TEXT("sec_portillo"), TEXT("Otra salida: Ramos te espera en el portillo de la marisma (muro oeste, patio suroeste)"));
+	if (bRamosAlly && CanLeave()) return Tx(TEXT("sec_portillo"), TEXT("Otra salida: Ramos te espera en el portillo de la marisma (muro oeste, patio suroeste)"));
 	if (bVetOpen) return bRamosAlly ? Tx(TEXT("sec_ramos_contigo"), TEXT("Ramos esta contigo: con el expediente, saldra por la marisma")) : FString();
 	if (bVetKey) return Tx(TEXT("sec_botiquin"), TEXT("Abre el botiquin del veterinario: muro norte del patio este"));
 	return Tx(TEXT("sec_ramos"), TEXT("Ramos, el cuartelero del barracon oeste, lleva la llave del botiquin: agarralo por la espalda"));
@@ -1144,72 +1165,7 @@ void ATarsisDirector::AimTick(float DeltaSeconds)
 	if (AimBaseFov > 1.0f) Cam->SetFieldOfView(FMath::Lerp(AimBaseFov, AimFov, AimAlpha * AimAlpha * (3.0f - 2.0f * AimAlpha)));
 }
 
-void ATarsisDirector::Finish(bool bByMarsh)
-{
-	if (bDone) return;
-	bDone = true;
-	bMarsh = bByMarsh;
-	bLeftByTruck = bRiding && !bByMarsh;   // sales en la caja del camión: sigue contigo dentro hasta el final del terraplén
-	StopDrag();
-	if (bBinoculars) ToggleBinoculars();
-	FString GateLine;
-	if (!bByMarsh)
-	{
-		// en el control, el de la garita levanta la barrera y mira hacia otro lado (sale en el plano de LS_Salida)
-		if (BarrierTarget < 1.0f) PlaySfx(TEXT("barrera"), ExitBarrierLoc + FVector(0.0f, 0.0f, 100.0f));
-		BarrierTarget = 1.0f;
-		if (GateLamp && GateLamp->GetLightComponent())
-		{
-			// que el plano final se vea aunque cortaras la luz; si rompiste el farol, solo la bombilla de dentro de la garita
-			if (bLampBroken) GateLamp->GetLightComponent()->SetIntensity(70.0f);   // 700 de sigilo (luz fuerte: se pinta la décima parte)
-			GateLamp->GetLightComponent()->SetVisibility(true);
-		}
-		ATarsisGuard* Best = nullptr;
-		float BestD = TNumericLimits<float>::Max();
-		for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It)
-		{
-			if (It->State == ETarsisGuardState::Down || It->bTowerSentry || It->bAlly) continue;
-			const float D = FVector::Dist(It->GetActorLocation(), ExitBarrierLoc);
-			if (D < BestD) { BestD = D; Best = *It; }
-		}
-		if (Best)
-		{
-			const FRotator R(0.0f, ExitBarrierYaw, 0.0f);
-			const FVector Spot = ExitBarrierLoc + R.RotateVector(FVector(-60.0f, -110.0f, 0.0f));
-			Best->SetActorLocationAndRotation(FVector(Spot.X, Spot.Y, Best->GetActorLocation().Z), FRotator(0.0f, ExitBarrierYaw + 150.0f, 0.0f), false, nullptr, ETeleportType::TeleportPhysics);
-			Best->SetFlashlight(false);
-			Best->Hold(3600.0f);
-			GateLine = TEXT("\n") + Tx(TEXT("final_garita"), TEXT("En la garita, {0} levanta la barrera y mira hacia la marisma."), { Best->GuardName });
-		}
-	}
-	PlayCine(bByMarsh ? TEXT("LS_Marisma") : TEXT("LS_Salida"), false);
-	const int32 Secs = FMath::FloorToInt(MissionTime);
-	// puntuación de sigilo: te ven, te cogen y derribas, menos; tardar mucho, algo menos. En fácil cuenta menos y en difícil más
-	static const float DiffMul[] = { 0.8f, 1.0f, 1.2f };
-	static const TCHAR* Df[] = { TEXT("FACIL"), TEXT("NORMAL"), TEXT("DIFICIL") };
-	const float Raw = 1000.0f - 120.0f * Detections - 200.0f * Captures - 30.0f * Takedowns - KillScore * Kills - FMath::Max(0.0f, MissionTime - 600.0f) * 0.5f;
-	Score = FMath::Clamp(FMath::RoundToInt(Raw * DiffMul[FMath::Clamp(Difficulty, 0, 2)]), 0, 1200);
-	// tanda H: con muertos no hay FANTASMA ni SOMBRA (un fantasma no deja cuerpos que no se levantan)
-	Rank = (Detections == 0 && Captures == 0 && Takedowns == 0 && Kills == 0) ? TEXT("FANTASMA")
-		: (Detections == 0 && Captures == 0 && Kills == 0) ? TEXT("SOMBRA")
-		: Score >= 600 ? TEXT("INFILTRADO") : TEXT("RUIDOSO");
-	const FString Stats = Tx(TEXT("final_datos"), TEXT("Tiempo {0}:{1}   Te vieron {2}   Capturas {3}   Derribos {4}\nSIGILO: {5} puntos - {6} ({7})"),
-		{ Secs / 60, FString::Printf(TEXT("%02d"), Secs % 60), Detections, Captures, Takedowns, Score, Rank, FString(Df[FMath::Clamp(Difficulty, 0, 2)]) })
-		+ (Kills > 0 ? Tx(TEXT("final_muertos"), TEXT("\nMuertos {0}: {1}"), { Kills, FString::Join(Killed, TEXT(", ")) }) : FString());
-	if (bByMarsh)
-	{
-		ShowMessage(Tx(TEXT("final_marisma"), TEXT("EL QUE NO ENTREGO\nRamos abre el portillo y rema sin encender la linterna. El expediente sigue en tu chaqueta.\nControl pierde tu rastro en la marisma.")) + TEXT("\n") + Stats, 20.0f);
-	}
-	else
-	{
-		FString T = (bLeftByTruck ? Tx(TEXT("final_salida_camion"), TEXT("MISION CUMPLIDA\nSales de Tarsis bajo la lona del camion de suministros, con el expediente LH-07 en la chaqueta."))
-			: Tx(TEXT("final_salida"), TEXT("MISION CUMPLIDA\nSales de Tarsis con el expediente LH-07."))) + GateLine + TEXT("\n") + Stats;
-		if (bRamosAlly) T += TEXT("\n") + Tx(TEXT("final_ramos"), TEXT("Ramos sale solo por la marisma y os espera en el camino de Trebujena."));
-		ShowMessage(T, 15.0f);
-	}
-	BuildReport();
-	ReportWait = bByMarsh ? 20.0f : 15.0f;
-}
+// Finish (y EndBy, que es quien cierra la noche) estan en TarsisFinales.cpp desde la tanda «Que tus actos cuenten»
 
 // ---------------------------------------------------------------- pasos, carrera y balanceo
 
@@ -3164,7 +3120,7 @@ void ATarsisDirector::TruckControlTick(float DeltaSeconds)
 	default:
 		if (BarrierT > 0.95f)
 		{
-			if (bRiding && !bFile && !bCapturing)
+			if (bRiding && !CanLeave() && !bCapturing)
 			{
 				// sin el expediente no te vas: te bajas antes de que arranque
 				LeaveTruck(true);
@@ -3181,7 +3137,7 @@ bool ATarsisDirector::CanBoardTruck() const
 {
 	if (!bTruck || bRiding || bHiding || bCapturing || bDone || bCine || bChoice || bKeypad || Dragged) return false;
 	if (TruckParts.Num() == 0 || TruckState < 3 || TruckState > 6) return false;
-	if (TruckState == 5 && !bFile) return false;        // sin el expediente no te vas
+	if (TruckState == 5 && !CanLeave()) return false;   // sin el expediente (o el archivo quemado) no te vas
 	if (TruckV > TruckSpeed + 30.0f) return false;      // ya va lanzado
 	// la trasera, dentro de la base: pasado el portón de entrada y antes del punto de salida
 	const float TailX = TruckX - 200.0f;
@@ -3217,7 +3173,7 @@ void ATarsisDirector::BoardTruck()
 	RidePlace();
 	PlaySfx(TEXT("camion_subir"), TruckLocation() + FVector(-190.0f, 0.0f, 120.0f), 0.8f);
 	if (bRideSeen) ShowMessage(Tx(TEXT("camion_caja_vista"), TEXT("TE HAN VISTO SUBIR\nEl que te persigue sabe donde estas: si llega a la trasera, te saca. E para bajar.")), 4.0f);
-	else if (!bFile) Teach(TEXT("ensena_camion_caja"), TEXT("EN LA CAJA DEL CAMION\nBajo la lona no te ven. En el control miran los papeles del conductor; con la base en guardia registran tambien la caja.\nSin el expediente no puedes irte: bajate (E) antes de que salga."), {}, 7.0f);
+	else if (!CanLeave()) Teach(TEXT("ensena_camion_caja"), TEXT("EN LA CAJA DEL CAMION\nBajo la lona no te ven. En el control miran los papeles del conductor; con la base en guardia registran tambien la caja.\nSin el expediente no puedes irte: bajate (E) antes de que salga."), {}, 7.0f);
 	else Teach(TEXT("ensena_camion_salir"), TEXT("EN LA CAJA DEL CAMION\nCon el expediente, el camion te saca de la base. En el control miran los papeles del conductor; con la base en guardia registran tambien la caja."), {}, 7.0f);
 }
 
@@ -3626,6 +3582,13 @@ bool ATarsisDirector::LoadCheckpoint()
 	StopDrag();
 	bKeypad = false;
 	if (bBinoculars) ToggleBinoculars();
+	// tanda «Que tus actos cuenten»: lo que estuviera abierto o a medias (conversacion, hoja, revision de papeles, calco, rociar)
+	AskClose();
+	bPaper = false;
+	if (PapersGuard) PapersEnd();
+	PapersWork = 0;
+	BurnWork = 0;
+	JefaturaReset(false);
 	// la misión como estaba: puertas abiertas, objetos cogidos
 	if (S->Flags.Num() > 0)
 	{
@@ -4218,94 +4181,7 @@ FString ATarsisDirector::Direction(const FVector& Where) const
 	return FString::Printf(TEXT("A LA %s"), Side);
 }
 
-// ---------------------------------------------------------------- parte del día siguiente
-
-void ATarsisDirector::BuildReport()
-{
-	TArray<FString> Downed;
-	for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It)
-	{
-		if (It->State == ETarsisGuardState::Down && !It->bDead) Downed.Add(It->GuardName);   // tanda H: los muertos, aparte
-		if (It->State == ETarsisGuardState::Down && It->GuardName.Equals(TEXT("Ramos"), ESearchCase::IgnoreCase) && !bRamosAlly) bRamosDowned = true;
-	}
-	TArray<FString>& L = ReportLines;
-	L.Reset();
-	L.Add(TEXT("PARTE DEL DIA SIGUIENTE"));
-	L.Add(TEXT("Base de Tarsis - Del teniente coronel Alarcon al Mando de la Zona Sur"));
-	L.Add(TEXT(""));
-	L.Add(bMarsh ? TEXT("Anoche un intruso huyo por la marisma con el expediente LH-07. Se le perdio el rastro en los canales.")
-		: bLeftByTruck ? TEXT("Anoche un intruso salio de la base en la caja del camion de suministros, con el expediente LH-07. En el control miraron los papeles del conductor y nada mas.")
-		: TEXT("Anoche un intruso salio por el control de salida con el expediente LH-07. El de la garita no vio nada."));
-	if (Detections == 0) L.Add(TEXT("Nadie llego a verlo. Hay quien duda de que existiera."));
-	else L.Add(FString::Printf(TEXT("Fue visto %d %s, pero las descripciones no coinciden."), Detections, Detections == 1 ? TEXT("vez") : TEXT("veces")));
-	if (Captures > 0) L.Add(TEXT("Estuvo en el calabozo y salio de el. Se abre expediente al cabo Vidal."));
-	TArray<FString> DownedList = Downed;
-	if (bRamosDowned) DownedList.RemoveAll([](const FString& N) { return N.Equals(TEXT("Ramos"), ESearchCase::IgnoreCase); });   // ya tiene su línea
-	if (DownedList.Num() > 0) L.Add(FString::Printf(TEXT("Amanecieron en el suelo, aturdidos o dormidos: %s."), *FString::Join(DownedList, TEXT(", "))));
-	if (Killed.Num() == 1) L.Add(FString::Printf(TEXT("El soldado %s aparecio muerto a cuchillo, por la espalda. Interviene la Guardia Civil de Rota."), *Killed[0]));
-	else if (Killed.Num() > 1) L.Add(FString::Printf(TEXT("Aparecieron muertos a cuchillo, por la espalda: %s. Interviene la Guardia Civil de Rota."), *FString::Join(Killed, TEXT(", "))));
-	if (bVetOpen) L.Add(TEXT("El botiquin del veterinario esta abierto y falta la pistola de dardos."));
-	const bool bSpare = HasFlag(FName(TEXT("llave_repuesto")));
-	if (bSpare) L.Add(TEXT("Falta la llave de repuesto de la jefatura, que guardaba el cabo Peris en su mesa. Se le abre expediente."));
-	else if (bKey) L.Add(TEXT("Al sargento Ibarra le falta la llave de la jefatura. Se cambiara la cerradura."));
-	if (bLampBroken) L.Add(TEXT("El farol del control aparecio roto de un disparo. Se ha pedido otro a Sevilla."));
-	if (BrokenLights.Num() == 1) L.Add(TEXT("Una farola aparecio rota de un disparo. No hay repuesto hasta el lunes."));
-	else if (BrokenLights.Num() > 1) L.Add(FString::Printf(TEXT("%d farolas aparecieron rotas a tiros. No hay repuesto hasta el lunes."), BrokenLights.Num()));
-	if (bReserveHalf) L.Add(TEXT("El generador sigue averiado: con la reserva, media base pasara la noche a oscuras."));
-	else if (bPowerCutOnce) L.Add(TEXT("Alguien corto el generador; se arranco de nuevo antes del alba."));
-	if (bRamosAlly) L.Add(bMarsh ? TEXT("El soldado Ramos no se presento a la diana. Se le da por desertor.")
-		: TEXT("El soldado Ramos no se presento a la diana. Se le busca en Trebujena."));
-	else if (bRamosDowned) L.Add(TEXT("A Ramos lo encontraron sin sentido. No recuerda nada, o eso dice."));
-	for (const FString& H : HostageNames) L.Add(FString::Printf(TEXT("El soldado %s declara que lo tomaron de rehen a punta de pistola."), *H));
-	L.Add(TEXT(""));
-	// consecuencias para la siguiente noche (las leerá la misión 2)
-	TArray<FString> Cons;
-	if (Detections >= 3 || Captures > 0) Cons.Add(TEXT("se doblan las rondas"));
-	if (bReserveHalf) Cons.Add(TEXT("la zona norte queda a oscuras"));
-	if (bLampBroken) Cons.Add(TEXT("el control sigue sin farol"));
-	if (BrokenLights.Num() > 0) Cons.Add(TEXT("hay farolas sin reponer"));
-	if (bRamosAlly) Cons.Add(TEXT("Ramos te espera fuera"));
-	else if (bRamosDowned) Cons.Add(TEXT("Ramos desconfia de todos"));
-	if (bKey || bSpare) Cons.Add(TEXT("cerradura nueva en la jefatura"));
-	if (Killed.Num() > 0) Cons.Add(TEXT("nadie hace la ronda solo"));
-	if (bLeftByTruck) Cons.Add(TEXT("en el control registran todos los camiones"));
-	if (HostageNames.Num() > 0) Cons.Add(TEXT("nadie hace guardia de espaldas"));
-	L.Add(Cons.Num() > 0 ? FString::Printf(TEXT("LA PROXIMA NOCHE: %s."), *FString::Join(Cons, TEXT(", "))) : FString(TEXT("LA PROXIMA NOCHE: todo sigue igual. Nadie sabe que estuviste.")));
-	L.Add(FString::Printf(TEXT("SIGILO: %d puntos - %s"), Score, *Rank));
-	const bool bRicino = CodecTaken.Contains(TEXT("roig_ricino"));
-	if (bRicino) { L.Add(TEXT("")); L.Add(TEXT("CONTINUARA: Ricino se ha secado (en preparacion).")); }
-	L.Add(TEXT(""));
-	L.Add(TEXT("P: menu (salir o cargar el ultimo punto de control)"));
-	// se guarda para la misión 2
-	UTarsisSave* S = Cast<UTarsisSave>(UGameplayStatics::CreateSaveGameObject(UTarsisSave::StaticClass()));
-	if (!S) return;
-	S->bByMarsh = bMarsh;
-	S->bByTruck = bLeftByTruck;
-	S->Detections = Detections;
-	S->Takedowns = Takedowns;
-	S->Captures = Captures;
-	S->MissionTime = MissionTime;
-	S->bPowerCut = bPowerCutOnce;
-	S->bReserveHalf = bReserveHalf;
-	S->bLampBroken = bLampBroken;
-	S->LampsBroken = BrokenLights.Num();
-	S->bRamosAlly = bRamosAlly;
-	S->bRamosDowned = bRamosDowned;
-	S->bKey = bKey;
-	S->bVetOpen = bVetOpen;
-	S->Score = Score;
-	S->Rank = Rank;
-	S->Downed = Downed;
-	S->Kills = Kills;
-	S->Killed = Killed;
-	S->People = PeopleState();
-	S->bRoigRicino = bRicino;
-	S->bSpareKey = bSpare;
-	S->Report = L;
-	S->Hostages = HostageNames;
-	S->Difficulty = Difficulty;
-	UGameplayStatics::SaveGameToSlot(S, TEXT("TarsisParte"), 0);
-}
+// El parte del dia siguiente (BuildReport) esta en TarsisFinales.cpp desde la tanda «Que tus actos cuenten»
 
 // ---------------------------------------------------------------- misión en datos: textos, banderas, puntos y objetivos
 // assets/unreal/mision1.json lo vuelca tools/unreal/mision.py en este actor y se guarda con el nivel (vale empaquetado).
@@ -4385,14 +4261,19 @@ void ATarsisDirector::DefaultMission()
 
 const FTarsisPoint* ATarsisDirector::PointNear() const
 {
+	// tanda «Que tus actos cuenten»: si hay dos a mano, antes lo que se coge una vez (el plano) que lo que se relee (la nota)
+	const FTarsisPoint* Again = nullptr;
 	for (const FTarsisPoint& Pt : Points)
 	{
 		if (!Pt.bRepeat && !Pt.Sets.IsNone() && HasFlag(Pt.Sets)) continue;   // ya usado
 		const bool bHave = HasFlag(Pt.Need);
 		if (!bHave && Pt.PromptLocked.IsNone() && Pt.NeedText.IsNone()) continue;   // aún no existe para ti (la nota, con la jefatura cerrada)
-		if (NearPlayer(Pt.Pos, Pt.Radius)) return &Pt;
+		if (!NearPlayer(Pt.Pos, Pt.Radius)) continue;
+		if (Pt.Sets == FName(TEXT("expediente")) && ArchiveBurned()) continue;   // ha ardido con lo demas (TarsisFinales.cpp)
+		if (!Pt.bRepeat) return &Pt;
+		if (!Again) Again = &Pt;
 	}
-	return nullptr;
+	return Again;
 }
 
 void ATarsisDirector::RemoveBlockNamed(FName Name)

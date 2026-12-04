@@ -73,6 +73,21 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Tarsis") bool bSpareKey = false;               // tanda H: entraste con la llave de repuesto de Peris
 	UPROPERTY() TArray<FString> Report;
 	UPROPERTY(VisibleAnywhere, Category = "Tarsis") TArray<FString> Hostages;   // tanda «Pulido + rehén»: a quien tomaste de rehen
+	// tanda «Que tus actos cuenten»: el final de la noche (ETarsisEnding: 1 Mar, 2 Incendio, 3 Seneca, 4 Ninive, 5 Carretera
+	// de Rota), su clave (mar, incendio, seneca, ninive, rota), por donde saliste y lo que lo decidio. Para «Ricino».
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") int32 Ending = 0;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") FString EndingId;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") FString EndVia;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") int32 AlephTruth = 0;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") bool bTruthComplete = false;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") bool bFileTaken = false;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") bool bFileRead = false;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") bool bArchiveBurned = false;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") bool bAlarconYielded = false;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") bool bAlarconAlarm = false;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") int32 PapersPassed = 0;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") int32 PapersFailed = 0;
+	UPROPERTY(VisibleAnywhere, Category = "Tarsis") float MoraleAvg = 70.0f;
 
 	// ---- opciones
 	UPROPERTY() float Sensitivity = 1.0f;

@@ -43,6 +43,10 @@ private:
 	void DrawHiding(class ATarsisDirector* D);
 	void DrawRadioAsk(class ATarsisDirector* D);
 	void DrawCellAsk(class ATarsisDirector* D);
+	void DrawAsk(class ATarsisDirector* D);
+	void DrawSheet(const TArray<FString>& Lines);
+	void DrawPaper(class ATarsisDirector* D);
+	void DrawEnding(class ATarsisDirector* D);
 	void DrawArmed(class ATarsisDirector* D);
 	void DrawCodecRing(class ATarsisDirector* D);
 	void DrawCodecMenu(class ATarsisDirector* D);

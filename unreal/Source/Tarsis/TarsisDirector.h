@@ -173,6 +173,14 @@ struct FTarsisSoft
 // tanda A, novena: que escena de detencion se esta viendo (TarsisCapturaEscena.cpp)
 enum class ETarsisSceneKind : uint8 { None, Rendido, Golpe };
 
+/** Tanda «Que tus actos cuenten»: el final de la noche. Lo decide como sales y lo que llevas hecho (ATarsisDirector::DecideEnding):
+ *  Mar (huyes por el agua: el portillo de la marisma con Ramos, o el bote de la brecha por donde entraste),
+ *  Incendio (quemas el archivo con gasolina y sales por donde sea), Seneca (te entregas: por la emisora o ante Alarcon),
+ *  Ninive (sales por la carretera, a pie por el control o en el camion, con la verdad completa) y
+ *  CarreteraRota (lo mismo, sin la verdad completa). */
+UENUM(BlueprintType)
+enum class ETarsisEnding : uint8 { None, Mar, Incendio, Seneca, Ninive, CarreteraRota };
+
 UCLASS()
 class ATarsisDirector : public AActor
 {
@@ -1246,7 +1254,7 @@ public:
 	 *  Rueda del raton o teclas 1-6 (si no hay una eleccion abierta); el clic izquierdo usa el elegido. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Objetos")
 	int32 ItemSel = 0;
-	static constexpr int32 NumItems = 10;   // tanda K: 9 el fusil
+	static constexpr int32 NumItems = 11;   // tanda K: 9 el fusil; tanda «Que tus actos cuenten»: 10 el expediente LH-07 (clic: abrirlo)
 	/** Cuantos quedan (-1: herramienta que no se gasta; 0: no la tienes). */
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Objetos")
 	int32 ItemCount(int32 Item) const;
@@ -2520,6 +2528,220 @@ public:
 	UPROPERTY()
 	TArray<TObjectPtr<class UStaticMeshComponent>> PaperProps;
 	bool bPaperPropsMade = false;
+
+	// ---- tanda «Que tus actos cuenten», bloque 2 (TarsisJefatura.cpp): la jefatura como desenlace. Alarcon esta en su
+	// despacho, de espaldas a la puerta, sobre la Vulgata (un cuerpo sin IA, como Vidal: no ve ni patrulla; habla). Al
+	// entrar hay un encuentro que depende de como has entrado (JefEntry: llave, papeles, rehen, antena o fuerza), de lo
+	// que has comprobado de lo de abajo (AlephTruth: raciones, libro de difuntos, fichas, camara fria y traslados) y de lo
+	// que llevas hecho esta noche (muertos, si te han visto). Puede ceder y abrirte el archivo, abrirlo por tus papeles o
+	// por tu rehen, dar la alarma por el telefono de campana, o aceptar que te entregues.
+	// El expediente LH-07 es un objeto del selector (clic: abrirlo): dice que tu eres el sujeto LH-07 y nombra a ALEPH-07;
+	// lo que entiendes de el depende de AlephTruth. Con AlephNeed pruebas, ALEPH-07 queda comprobado: la verdad completa.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Jefatura")
+	bool bJefaturaRule = true;
+	/** Donde esta Alarcon (de pie ante su escritorio, el de la pared oeste con el flexo: de espaldas al despacho y a la
+	 *  puerta), hacia donde mira y que cuerpo lleva. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Jefatura")
+	FVector AlarconSpot = FVector(470.0f, 3405.0f, 0.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Jefatura")
+	float AlarconYaw = 180.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Jefatura")
+	FString AlarconLooksLike = TEXT("Ibarra");
+	/** Lumenes de la luz calida que le recorta junto a la mesa (0 = sin ella). No cuenta para el sigilo. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Jefatura")
+	float AlarconLightLm = 70.0f;
+	/** La jefatura por dentro, en planta (cm): esquina noroeste y sureste. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Jefatura")
+	FVector JefMin = FVector(210.0f, 3215.0f, 0.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Jefatura")
+	FVector JefMax = FVector(1190.0f, 3990.0f, 0.0f);
+	/** Pruebas de lo de abajo que hacen ceder a Alarcon (sube una por muertos, y otra con tres o mas), y las que hacen
+	 *  falta, con el expediente leido, para tener la verdad completa (ALEPH-07 comprobado). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Jefatura")
+	int32 JefTruthNeed = 3;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Jefatura")
+	int32 AlephNeed = 4;
+	/** Segundos entre que Alarcon descuelga el telefono y que llega la alarma. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Jefatura")
+	float JefAlarmDelay = 5.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	TObjectPtr<class USkeletalMeshComponent> AlarconBody;
+	/** 0 aun no os habeis visto, 1 hablando, 2 resuelto sin alarma, 3 ha dado la alarma. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	int32 JefPhase = 0;
+	/** Como has entrado: llave, papeles, rehen, antena o fuerza. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	FName JefEntry;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	int32 JefEncounters = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	int32 AlarconYields = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	int32 AlarconAlarms = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Jefatura")
+	float JefAlarmT = 0.0f;
+	/** Alarcon esta en su despacho (con cuerpo y sin haber salido a la antena). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Jefatura")
+	bool AlarconPresent() const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Jefatura")
+	bool InJefatura() const;
+	/** Hacia donde mira el cuerpo de Alarcon (grados), o -1000 si no esta. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Jefatura")
+	float AlarconFacing() const;
+	/** Cuantas de las cinco pruebas de lo de abajo tienes comprobadas (0 a 5). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Jefatura")
+	int32 AlephTruth() const;
+	/** Las que le hacen falta a Alarcon para ceder ahora (segun lo que llevas hecho esta noche). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Jefatura")
+	int32 AlarconNeeds() const;
+	/** La verdad completa: has leido el expediente y ALEPH-07 esta comprobado. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Jefatura")
+	bool TruthComplete() const;
+	/** Lo que entiendes del expediente ahora: 0 solo tu numero y un nombre, 1 que es algo que tienen abajo, 2 todo. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Jefatura")
+	int32 FileTier() const;
+	/** Abre el expediente LH-07 (si lo llevas) y dice lo que entiendes de el. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Jefatura")
+	bool ReadFile();
+	/** El encuentro, como si entraras ahora de esa manera (lo llama JefaturaTick; y las pruebas y la escena del F1). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Jefatura")
+	bool JefaturaStart(FName Mode);
+	/** Pruebas: deja el encuentro como sin empezar (y, con bFlags, quita lo que haya decidido Alarcon). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pruebas")
+	void JefaturaReset(bool bFlags);
+	FString JefaturaPrompt() const;
+	bool JefaturaInteract();
+	void JefaturaTick(float DeltaSeconds);
+	void JefaturaAnswer(int32 Option);
+	void JefaturaAsk(bool bAgain);
+	void SpawnAlarcon();
+	void AlarconYield(FName How, const FString& Reply);
+	void AlarconAlarm(const FString& Reply, float Delay);
+	void OpenVaultByAlarcon();
+	FName JefaturaMode() const;
+	FString TruthWords() const;
+	int32 FileTierShown = -1;
+	float FileRereadT = 0.0f;
+	float AlarconFace = 0.0f;
+	float AlarconMeshYaw = 0.0f;
+	bool bJefWasInside = false;
+	bool bAlarconWasAway = false;
+	TArray<int32> JefOptionKinds;   // por cada respuesta en pantalla: 0 pedir el archivo, 1 la verdad, 2 entregarte, 3 callar
+
+	// conversacion generica: la caja del HUD de Vidal (DrawCellAsk) con otro nombre arriba. La usan Alarcon y la radio.
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	bool bAsk = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	FName AskId;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	FString AskWho;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	FString AskQuestion;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	TArray<FString> AskOptions;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	int32 AskFrames = 0;
+	void AskOpen(FName Id, const FString& Who, const FString& Question, const TArray<FString>& Options);
+	void AskClose();
+	/** Contesta a la conversacion abierta (1 a 4). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Jefatura")
+	void AnswerAsk(int32 Option);
+	/** Te entregas: ante Alarcon («alarcon») o por la radio de transmisiones («radio»). El final lo pone el bloque 3. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Finales")
+	void GiveUp(FName How);
+	UPROPERTY()
+	TObjectPtr<class UStaticMeshComponent> AlarconBlock;
+	UPROPERTY()
+	TObjectPtr<class UPointLightComponent> AlarconLamp;
+	/** Una hoja mecanografiada abierta en pantalla (el expediente): sus lineas, como el parte. La E o el clic la cierran. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	bool bPaper = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	TArray<FString> PaperLines;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	int32 PaperFrames = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Jefatura")
+	int32 FileReads = 0;
+	float PaperT = 0.0f;
+
+	// ---- tanda «Que tus actos cuenten», bloque 3 (TarsisFinales.cpp): el parte decide el final. Cinco salidas y dos vias
+	// para cada final (ETarsisEnding). EndBy cierra la noche: la cinematica de la salida (si la hay), la tarjeta del
+	// final (titulo, lo que pasa, la voz de Laura Sorolla en 2026 y los numeros de la noche) y despues el parte del dia
+	// siguiente, que resume la partida y anuncia el final; todo con textos de mision1.json. Se guarda en «TarsisParte».
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Finales")
+	bool bEndingsRule = true;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Finales")
+	ETarsisEnding Ending = ETarsisEnding::None;
+	/** Por donde has salido: control, camion, portillo, bote, radio o alarcon. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Finales")
+	FName EndVia;
+	/** El final que tocaria si salieras ahora por esa via. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Finales")
+	ETarsisEnding DecideEnding(FName Via) const;
+	/** Cierra la noche por esa via (con Forced distinto de None, ese final sin mirar nada: pruebas y escenas del F1). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Finales")
+	void EndBy(ETarsisEnding Forced, FName Via);
+	/** Clave corta del final: mar, incendio, seneca, ninive o rota. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Finales")
+	FString EndingId(ETarsisEnding E) const;
+	/** El nombre del final de esta noche («EL MAR»...), o vacio si no ha acabado. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Finales")
+	FString EndingTitle() const;
+	/** La tarjeta del final: lineas (la primera es el titulo), si esta en pantalla y fotogramas dibujados (pruebas). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Finales")
+	bool bEndCard = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Finales")
+	TArray<FString> EndCardLines;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Finales")
+	int32 EndCardFrames = 0;
+	/** Segundos desde que acaba la noche hasta que sale la tarjeta (el plano de la salida), y lo que dura si no pulsas nada. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Finales")
+	float EndCardWait = 6.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Finales")
+	float EndCardSeconds = 40.0f;
+	float EndCardT = 0.0f;
+	/** Pasa de la tarjeta del final al parte del dia siguiente (la E, el clic o el tiempo). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Finales")
+	void EndCardNext();
+	/** Quemar el archivo: con un bidon de gasolina y el archivo abierto, dentro, E y BurnSeconds quieto. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Finales")
+	FVector BurnLoc = FVector(1750.0f, 3600.0f, 0.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Finales")
+	float BurnRadius = 330.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Finales")
+	float BurnSeconds = 4.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Finales")
+	int32 BurnWork = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Finales")
+	float BurnT = 0.0f;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Finales")
+	bool ArchiveBurned() const;
+	/** Luces del fuego encendidas ahora (pruebas). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Finales")
+	int32 FireLightsOn() const;
+	/** El bote de la brecha: donde empezaste la noche (se apunta solo) y a cuanto (cm) se puede volver a el. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Finales")
+	FVector BoatLoc = FVector::ZeroVector;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Finales")
+	float BoatRadius = 300.0f;
+	/** Tienes con que irte: el expediente, o el archivo quemado (ya no queda expediente que llevarse). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Finales")
+	bool CanLeave() const;
+	FString FinalesPrompt() const;
+	bool FinalesInteract();
+	FString BurnPrompt() const;
+	bool BurnInteract();
+	void FinalesTick(float DeltaSeconds);
+	void SenecaAnswer(int32 Option);
+	void BurnDone();
+	UPROPERTY()
+	TArray<TObjectPtr<class UPointLightComponent>> FireLights;
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> FireAudio;
+	float FireT = 0.0f;
+	float FireSmokeT = 0.0f;
+	bool bFireAlarm = false;
+	float EndCardDelay = 0.0f;
 
 	// ---- tanda 47: cuerpo de Cuttlas y tercera persona (TarsisTercera.cpp). La G alterna
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Tercera")
@@ -3809,6 +4031,22 @@ public:
 	void DebugLearn(FName Id, bool bConfirm);
 	void DebugGive(int32 Item);
 	uint64 DebugFrame = 0;
+	// tanda «Que tus actos cuenten», bloque 5: la medida sin editor. Con «-TarsisMedir» en la linea de ordenes (la build
+	// de desarrollo empaquetada), el juego se mide solo: salta la entrada, deja quietos a los guardias, va a cuatro
+	// sitios (y una pasada mas en el patio con los guardias andando), en cada uno espera y mide fps medio y peor 1 %, apunta
+	// la memoria de la tarjeta (nvidia-smi), lo escribe en Saved/Medidas/medida_<fecha>.txt y se cierra.
+	// «-TarsisCalidad=N» (0 a 3) pone la calidad antes de medir. En Shipping no existe.
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pruebas")
+	bool bBench = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pruebas")
+	int32 BenchSite = -1;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pruebas")
+	TArray<FString> BenchLines;
+	void BenchTick(float DeltaSeconds);
+	bool bBenchChecked = false;
+	int32 BenchPhase = 0;
+	float BenchT = 0.0f;
+	TArray<float> BenchDts;
 
 protected:
 	virtual void BeginPlay() override;

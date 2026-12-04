@@ -145,3 +145,109 @@ con impreso y sello, Vega te da el alto.
 **Pruebas.** `prueba_papeles` (39 comprobaciones). Con las familias afectadas (datos, charlas, charlas2, depuración,
 mapa por pestañas y rehén): 202 de 202.
 
+## Bloque 2, hecho (04-12-2026): la jefatura como desenlace
+
+Código: `unreal/Source/Tarsis/TarsisJefatura.cpp`. Textos, puntos y datos, en `mision1.json`.
+
+**Enfoques abiertos que se miraron** (solo la idea): los guiones con variables y condiciones de
+[SUDS](https://github.com/sinbad/SUDS) (MIT) y de [ink](https://github.com/inkle/ink) (MIT), que ya se compararon en la
+guía de puzles con ampliar `mision1.json`. Se mantiene lo elegido entonces: frases en `mision1.json`, condiciones sobre
+las banderas de la misión y prueba desde `pruebas.py`. Para lo que hace ceder a Alarcón, los requisitos por cualidades
+de StoryletManager (MIT).
+
+**Alarcón tiene cuerpo.** Está de pie ante su escritorio (el de la pared oeste, con el flexo), de espaldas al despacho
+y a la puerta, con capote y capucha: no se le ve la cara. No es un guardia: ni ve ni oye ni patrulla. Es la malla y la
+postura de reposo de Ibarra (`AlarconLooksLike`), como Vidal en el calabozo, con un bloque que no se ve para que no se
+le atraviese y una luz cálida sobre la mesa que no cuenta para el sigilo. Cuando sale a mirar la antena, el despacho
+queda vacío; si vuelve contigo dentro, te encuentra.
+
+La nota con la clave ya no está en la alfombra del centro: está sobre su escritorio, junto al plano. Si hay dos cosas a
+mano, la E coge antes la que se coge una vez (el plano) que la que se relee (la nota).
+
+**El encuentro.** Entrar de pie lo empieza. Agachado y sin linterna no te oye hasta que te acercas a 3,3 m: se puede
+cruzar hasta el teclado del archivo. Lo que dice y lo que puedes contestar depende de tres cosas:
+
+| De qué depende | Qué cambia |
+|---|---|
+| Cómo has entrado (`JefEntry`) | **llave** (la de Ibarra o la de repuesto): pregunta quién eres. **papeles** (te abrió él): te toma por un oficial de Rota y te abre el archivo si se lo pides. **rehén**: negocia y lo abre; la base queda en guardia y la alarma llega al soltarlo. **antena** (vuelve y estás dentro): se queda entre tú y la puerta. **fuerza** (base en alerta): no hay conversación, da la alarma. |
+| Lo que has comprobado de lo de abajo (`AlephTruth`, 0 a 5) | Con 3 pruebas cede: teclea la clave él mismo, abre el archivo y no da la alarma. Con 1 o 2 no basta, pero no llama a nadie y dice cuántas faltan. Sin ninguna, descuelga el teléfono. |
+| Lo que llevas hecho esta noche | Con muertos le hace falta una prueba más (dos más con tres muertos o más). Su primera frase cambia si nadie te ha visto o si has matado. |
+
+Siempre se puede callar (con la llave, eso es alarma) o entregarse (final SÉNECA). Después se le puede volver a hablar
+con la E, por si traes más pruebas. La alarma tarda 5 s (`JefAlarmDelay`): base en guardia y los dos guardias más
+cercanos corriendo a la jefatura.
+
+**Las cinco pruebas** (ficha nueva «Lo de abajo» en el mapa mental, cada una con su «te permite»):
+
+| Prueba | Dónde se comprueba |
+|---|---|
+| `abajo_raciones` | El parte de raciones de la cocina. |
+| `abajo_difuntos` | El libro de difuntos de la capilla. |
+| `abajo_fichas` | Las fichas médicas de la enfermería. |
+| `abajo_camara` | La cámara fría de la enfermería. |
+| `alarcon_traslados` | Las fichas (firma el jefe de la base) o el propio expediente. |
+
+**El expediente LH-07.** Al cogerlo pasa a ser un objeto del selector, ya en la mano: el clic lo abre, como una hoja
+mecanografiada (la misma hoja del parte). Dice que el sujeto LH-07 eres tú y remite a ALEPH-07. Lo que entiendes
+depende de las pruebas:
+
+- Con 0 o 1: un nombre que no te dice nada, y dónde buscar.
+- Con 2 o 3: es algo que tienen abajo y a lo que bajan gente.
+- Con 4 (`AlephNeed`): todo. ALEPH-07 es la Fuente, y el dato queda comprobado: **la verdad completa**.
+
+Si compruebas algo nuevo con el expediente ya leído, vuelves a él solo.
+
+**Menú de pruebas (F1).** Objetos: expediente y bidón. Datos: «comprobar las cinco pruebas de lo de abajo». Escena
+«jefatura»: ante la puerta, con la llave y tres pruebas.
+
+**Pruebas.** `prueba_jefatura` (42 comprobaciones): el cuerpo y hacia dónde mira, las cinco entradas, ceder con tres
+pruebas, el expediente en sus tres niveles y entregarse.
+
+## Bloque 3, hecho (04-12-2026): el parte decide el final
+
+Código: `unreal/Source/Tarsis/TarsisFinales.cpp` (`ETarsisEnding`, `DecideEnding`, `EndBy`, `BuildReport`). Todos los
+textos están en `mision1.json` (`final_*`, `inf_*`, `cons_*`).
+
+| Final | Vía 1 | Vía 2 | Qué le pasa a la Fuente |
+|---|---|---|---|
+| **EL MAR** | El portillo de la marisma, con Ramos. | El bote de la brecha del muro norte, donde empezaste. | Sigue como estaba. |
+| **EL INCENDIO** | El bidón de junto al generador. | El bidón del desguace. | Se queda sola, sin que nadie lo decidiera. |
+| **SÉNECA** | La emisora de transmisiones: «Aquí LH-07. Vengan a por mí.» | Decírselo a Alarcón en la jefatura. | Sigue como estaba. |
+| **NÍNIVE** | A pie por el control, con la verdad completa. | En la caja del camión, con la verdad completa. | Queda libre a propósito. |
+| **LA CARRETERA DE ROTA** | A pie por el control, sin la verdad completa. | En el camión, sin la verdad completa. | Sigue como estaba. |
+
+Cómo se decide, por orden (`DecideEnding`):
+
+1. Entregarse es SÉNECA.
+2. Por la carretera con la verdad completa es NÍNIVE, aunque arda el archivo (la tarjeta lo dice).
+3. Con el archivo quemado, salgas por donde salgas, EL INCENDIO.
+4. Por el agua, EL MAR.
+5. Lo que queda, LA CARRETERA DE ROTA.
+
+Para irte hace falta el expediente o haber quemado el archivo (`CanLeave`).
+
+**Quemar el archivo.** Con el bidón y la puerta blindada abierta, dentro del archivo: E y 4 s rociando. Si el
+expediente seguía en su mesa, arde con lo demás. Hay cuatro luces que tiemblan y, a los 8 s, la central da la voz: base
+en guardia cinco minutos y los tres guardias más cercanos van a la jefatura. Suena `fuego` si existe; si no, la lluvia
+con el tono bajado.
+
+**La emisora.** Con la red viva, la E abre tres opciones: dejarla muda (lo de antes), llamar y entregarte, o dejarla.
+
+**Cómo acaba la noche** (`EndBy`):
+
+1. La cinemática de la salida, si la hay (la carretera o la marisma), con el nombre del final.
+2. A los 6 s (`EndCardWait`), la tarjeta del final: el nombre en grande, lo que pasa según la vía y lo que llevas
+   hecho, lo que le pasa a la Fuente, la voz de Laura Sorolla en 2026 y los números de la noche.
+3. Con la E o el clic, el parte del día siguiente. Resume la noche (rehenes, heridos, muertos, derribados, moral de la
+   tropa, datos y pruebas), dice lo que cambia la próxima noche y anuncia el final.
+
+El parte se guarda en `TarsisParte` con el final (`Ending`, `EndingId`, `EndVia`), las pruebas, si leíste el expediente,
+si ardió el archivo y lo que hizo Alarcón, para «Ricino».
+
+**Menú de pruebas (F1).** Cinco escenas, una por final: `final_mar`, `final_incendio`, `final_seneca`, `final_ninive` y
+`final_rota`.
+
+**Pruebas.** Cinco familias, una por final (cada final acaba la partida): `prueba_final_mar` (con la tabla entera de
+`DecideEnding`), `prueba_final_incendio`, `prueba_final_seneca`, `prueba_final_ninive` y `prueba_final_rota`. 116
+comprobaciones. SÉNECA ante Alarcón se prueba al final de `prueba_jefatura`.
+
