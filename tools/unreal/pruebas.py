@@ -6552,6 +6552,34 @@ def prueba_fisicas():
     d.set_editor_property('moths_rule', False); yield 0.3
     check('con la regla apagada no hay', d.moth_count() == 0, d.moth_count())
     d.set_editor_property('moths_rule', True)
+    # ---- (g) juncos de la marisma
+    aparte(); yield 0.6
+    nr = d.reed_count()
+    check('las matas de juncos de la marisma estan', nr >= 90, nr)
+    if nr:
+        j = min(range(nr), key=lambda i: dist2d(d.reed_location(i), V(2100, -4200, 0)))
+        jl = d.reed_location(j)
+        lejos = d.reed_lean(j)
+        tp(jl.x + 40, jl.y, 180.0); yield 1.2
+        pegado = d.reed_lean(j)
+        check('de lejos una mata ni se mueve; pegado a ella, se aparta', lejos < 0.3 and pegado > 8.0, 'lejos %.1f grados, pegado %.1f' % (lejos, pegado))
+        r0 = P('reed_rustles')
+        yield from _anda(V(jl.x - 120, jl.y, 0), 4.0)
+        check('y al pasar entre los tallos, rozan', P('reed_rustles') > r0, P('reed_rustles') - r0)
+        tp(jl.x + 700, jl.y, 180.0); yield 2.5
+        solo = d.reed_lean(j)
+        check('al alejarte se levanta y solo la mece el viento', solo < P('reed_sway') * 2.2 + 0.5, '%.1f grados' % solo)
+    # ---- (h) el bote en el que llegaste, varado junto a donde empiezas
+    botes = unreal.GameplayStatics.get_all_actors_with_tag(mundo(), 'bote')
+    bl = P('boat_loc')
+    if botes:
+        c, e = botes[0].get_actor_bounds(False)
+        check('hay un bote varado junto a donde empiezas, dentro del radio del aviso', dist2d(c, bl) < P('boat_radius') and 120 < max(e.x, e.y) < 220, 'a %.0f cm del punto de salida, semiejes %.0f x %.0f' % (dist2d(c, bl), e.x, e.y))
+        tp(bl.x, bl.y, 90.0); yield 0.6
+        l = jugador().get_actor_location()
+        check('y no estorba donde apareces', dist2d(l, bl) < 30, 'te quedas a %.0f cm' % dist2d(l, bl))
+    else:
+        check('hay un bote varado junto a donde empiezas, dentro del radio del aviso', False, 'no hay ningun actor con la etiqueta bote')
     aparte()
 
 FINALES = (prueba_final_mar, prueba_final_incendio, prueba_final_seneca, prueba_final_ninive, prueba_final_rota)

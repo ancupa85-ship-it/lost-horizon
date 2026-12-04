@@ -1749,7 +1749,9 @@ void ATarsisDirector::SetupSound()
 		// tanda N: silbidos, impactos y el golpe seco de los remates
 		TEXT("silbido_1"), TEXT("silbido_2"), TEXT("silbido_3"), TEXT("impacto_tierra_1"), TEXT("impacto_tierra_2"), TEXT("impacto_tierra_3"),
 		TEXT("impacto_metal_1"), TEXT("impacto_metal_2"), TEXT("impacto_metal_3"), TEXT("impacto_madera_1"), TEXT("impacto_madera_2"),
-		TEXT("impacto_madera_3"), TEXT("golpe_seco_1"), TEXT("golpe_seco_2") };
+		TEXT("impacto_madera_3"), TEXT("golpe_seco_1"), TEXT("golpe_seco_2"),
+		// tanda de fisicas: la blindada que gira y los juncos
+		TEXT("blindada_giro"), TEXT("junco_roce_1"), TEXT("junco_roce_2"), TEXT("junco_roce_3") };
 	for (const TCHAR* N : Pre) Sfx(N);
 	StoneSnd = LoadSnd(TEXT("piedra"));
 	DartSnd = LoadSnd(TEXT("dardo"));

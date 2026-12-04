@@ -15,10 +15,13 @@ DEST = '/Game/Tarsis/Sonidos'
 BUCLES = ('viento', 'lluvia', 'generador', 'musica_base', 'musica_tension', 'musica_alerta', 'grillos', 'rumor',
           'fluorescente', 'radio_barracon', 'gotera', 'camion_motor', 'camion_caja', 'fuego')
 
-def importar():
+def importar(solo=None):
+    """solo: lista de nombres (sin .wav) para importar solo esos; sin ella, todos (builtins._sonidos_solo vale igual)."""
     tareas = []
     for f in sorted(os.listdir(CARPETA)):
         if not f.endswith('.wav'):
+            continue
+        if solo and f[:-4] not in solo:
             continue
         t = unreal.AssetImportTask()
         t.set_editor_property('filename', os.path.join(CARPETA, f))
@@ -29,6 +32,8 @@ def importar():
         tareas.append(t)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tareas)
     for n in BUCLES:
+        if solo and n not in solo:
+            continue
         w = unreal.EditorAssetLibrary.load_asset(DEST + '/' + n)
         if w:
             w.set_editor_property('looping', True)
@@ -36,4 +41,5 @@ def importar():
     unreal.log('[Tarsis] sonidos importados: %d' % len(tareas))
 
 if __name__ == '__main__':
-    importar()
+    import builtins
+    importar(getattr(builtins, '_sonidos_solo', None))

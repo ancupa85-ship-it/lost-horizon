@@ -22,6 +22,8 @@ Aquí va lo que se ha hecho con ello: qué se ha copiado, de dónde, cómo ha qu
 | **Lámparas colgantes que se balancean.** Las siete luces de techo de los cuartos cuelgan de su cable; una puerta que se abre al lado, un disparo o el tiro del incendio las mueven, y las sombras del cuarto se mueven con ellas. La pantalla de chapa da sombra hacia arriba: la luz cae en un charco y el techo queda a oscuras. | Splinter Cell: Chaos Theory (luces como parte del sigilo); guía de Epic de [componentes de física](https://dev.epicgames.com/documentation/en-us/unreal-engine/physics-components-in-unreal-engine?application_version=5.8) (objetos colgantes con restricción) | El efecto, no el método. Epic lo hace con una restricción física y una malla simulada; aquí es un **péndulo calculado** (una suma por fotograma): no puede descolgarse ni ponerse a vibrar, no gasta nada cuando está quieta y la luz solo rehace sus sombras mientras se mueve. |
 | **El farol de la obra se mece con el viento.** Es lo primero que se ve al empezar: cuelga del andamio de la brecha, lo mueven las rachas y, como ahora dibuja sombra, la del andamio se mece en el muro. | Las lámparas de arriba, con la etiqueta `viento` | Rachas cada 5 a 13 s que lo apartan hasta unos 12 grados; se amortigua solo. |
 | **Polillas en las farolas.** Cuatro por farola encendida (y en el farol de la obra), de noche y sin lluvia, dando vueltas cerradas y nerviosas a la luz. | Propuesta del informe visual (insectos en farolas; el tutorial de Epic de partículas en suspensión) | No son partículas ni brillan solas: son esferitas claras de 2 cm que enciende la propia farola, movidas con dos giros sumados y un temblor. Solo cerca de la cámara. |
+| **Juncos que se mecen y se apartan.** Las cien matas de la marisma se mecen con el viento (una ola que cruza la marisma) y, cuando pasas entre ellas, se vencen hacia fuera y rozan. | Uncharted 4 ([The Technical Art of Uncharted 4](https://www.advances.realtimerendering.com/other/2016/naughty_dog/NaughtyDog_TechArt_Final.pdf)): vegetación que se aparta del personaje | La idea. Naughty Dog dobla los vértices en el material según dónde está el personaje; aquí, sin tocar el material, se inclina la mata entera desde el pie, que es lo que hace un manojo de tallos secos. Solo se mueven las que están cerca de la cámara. |
+| **El bote en el que llegas.** Varado a tu derecha nada más empezar, con sus remos dentro y juncos alrededor. El final «EL MAR por el bote» y el aviso «VOLVER AL BOTE» hablaban de un bote que no existía en el nivel. | Coherencia de la misión (no es copia) | Modelado con Blender por guion (`tools/blender/bote.py`): casco de tablas con su grueso, regala, cuadernas, bancadas, remos y un cabo adujado. 3.500 triángulos. |
 | **Puertas que giran.** La de la jefatura (dos hojas), la blindada del archivo (despacio: pesa) y la del botiquín giran sobre su bisagra y se quedan abiertas; antes el bloque desaparecía. | Half-Life 2 ([`props.cpp`](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/server/props.cpp)); plugin abierto [Interactive Door Framework](https://github.com/LoreArk/UE-InteractiveDoorFramework) (MIT), leído para comparar | Solo el giro. La bisagra física (empujón suave o portazo) se descartó hoy, como ya avisaba el informe: las puertas simuladas pillan cápsulas y cuerpos y tocan la navegación de los guardias. Es un giro animado, sin colisión una vez abierta (lo mismo que hacía el bloque al desaparecer). |
 | **Incendio rehecho.** Llamas que miran a la cámara y respiran, humo que llena el techo del archivo y sale en columna por el tejado, iluminado por el resplandor, y chispas que suben y se apagan. Antes eran esferas brillantes. | ToyShop (ATI, 2006) y The Last of Us Part II (partículas que reciben luz de la escena, [Kovalovs 2020](https://history.siggraph.org/wp-content/uploads/2022/08/2020-Talks-Kovalovs_Volumetric-Effects-of-The-Last-of-Us-Part-Two.pdf)) | El humo usa el modo de iluminación «Volumetric NonDirectional» del motor: solo se ve donde le da luz, así que de noche es una columna encendida por debajo. Las formas (lengua de fuego, bocanada) son ruido procedural en un nodo Custom, sin texturas. |
 | **Cámara de cine.** Exposición local (sujeta los charcos de luz sin aclarar las sombras), grano repartido por tonos (más en sombras), aberración cromática solo en los bordes, viñeta y destellos de lente con umbral alto. | Alien: Isolation (grano y lente de los 70), MGSV ([estudio de Courrèges](https://www.adriancourreges.com/blog/2017/12/15/mgs-v-graphics-study/)), doc de Epic de [exposición](https://dev.epicgames.com/documentation/en-us/unreal-engine/auto-exposure-in-unreal-engine?application_version=5.8) | Los parámetros: Highlight Contrast 0,78 y Shadow Contrast 1; grano 0,14 con 1 / 0,8 / 0,33 en sombras, medios y altas; aberración 0,42 a partir del 58 % del radio; destellos con umbral 14. |
@@ -48,6 +50,10 @@ lo que se miró para esta tanda:
   pequeños del atrezo y añade seis donde de verdad se pasa (tres en el pasillo del barracón, tres al pie del muro por
   dentro, pasada la brecha). Marca con `colgante` las siete luces de techo y el farol de la obra (este, con `viento`
   y con sombra), y con `polillas` las farolas. Se puede volver a pasar.
+- `tools/blender/bote.py` y `tools/unreal/bote.py`: modelan el bote, lo importan y lo colocan (antes que
+  `fisicas_mundo.py`, que marca también las matas de juncos nuevas).
+- `tools/sonido/generar_fisicas.py`: el gemido de la blindada al girar (`blindada_giro`) y el roce de los juncos
+  (`junco_roce_1..3`), sintetizados con numpy como los demás. Se importan con `tools/unreal/sonidos.py`.
 - `tools/unreal/visual_fuego.py`: los materiales `M_Llama`, `M_HumoFuego` y `M_Chispa`.
 - `tools/unreal/visual_cine.py`: los ajustes de cámara en el volumen de posproceso «Exposicion».
 - El fuego en sí (dónde prende, cómo crece) está en `TarsisFinales.cpp`.
@@ -66,7 +72,8 @@ Lo que se puede afinar sin compilar (propiedades del director, categoría «Tars
 | `MaskGenerator`, `MaskGeneratorRadius` | 0,6 a menos de 9 m | Cuánto tapa el generador con corriente. |
 | `TruckPatience` | 22 s | Lo que espera el camión antes de rodear a quien tiene delante. |
 | `MothsPerLamp`, `MothRange` | 4, 32 m | Polillas por farola y a qué distancia de la cámara dejan de dibujarse. |
-| `bTrastosRule`, `bSwingLampsRule`, `bDoorSwingRule`, `bMaskRule`, `bMothsRule` | sí | Apagan cada cosa por separado. |
+| `ReedSway`, `ReedBend`, `ReedTouch`, `ReedRange` | 2,4°, 24°, 1,5 m, 42 m | Cuánto mece el viento una mata, cuánto se aparta a tu paso, desde qué distancia y a cuánto de la cámara se quedan quietas. |
+| `bTrastosRule`, `bSwingLampsRule`, `bDoorSwingRule`, `bMaskRule`, `bMothsRule`, `bReedsRule` | sí | Apagan cada cosa por separado. |
 
 ## Decisiones
 
@@ -94,11 +101,14 @@ Lo que se puede afinar sin compilar (propiedades del director, categoría «Tars
 
 ## Cómo se prueba
 
-- `prueba_fisicas` de `tools/unreal/pruebas.py` (22 comprobaciones): agachado mueves la lata pero no suena; de pie
+- `prueba_fisicas` de `tools/unreal/pruebas.py` (30 comprobaciones): agachado mueves la lata pero no suena; de pie
   suena y el guardia de cerca va a mirar; lo que tira otro no es ruido tuyo; la piedra contra el cubo; con la regla
   apagada cada cosa vuelve a su sitio; la puerta de la jefatura gira y no estorba; la blindada gira despacio; siete
   lámparas, un golpe de aire las balancea y se paran solas; un guardia de recado en el camino se aparta al arcén y el
-  camión sigue; con un cuerpo en el camino espera y lo rodea; junto al generador el medidor de ruido baja.
+  camión sigue; con un cuerpo en el camino espera y lo rodea; junto al generador el medidor de ruido baja; polillas
+  junto a una farola encendida; una mata de juncos se aparta cuando estás pegado a ella, roza al pasar y se levanta
+  al alejarte; y hay un bote varado junto a donde empiezas que no estorba donde apareces. Se monta en el pasillo
+  del barracón, con el jugador oculto (en la marisma lejana donde aparcan las pruebas no hay suelo de verdad).
 
       py tools/unreal/remoto/pruebas_run.py 600 fisicas
 
@@ -133,6 +143,9 @@ En `C:\LostHorizon\capturas-pcnuevo\` (no van al repositorio), con el prefijo `t
 | Captura | Qué enseña |
 |---|---|
 | `fis_inicio` | Donde empieza la misión, con la cámara nueva: el farol de la obra y el muro. |
+| `bote_dia`, `bote_de_cerca_luz`, `bote_inicio` | El bote varado junto a donde empiezas, de día, a la luz de la linterna y tal como asoma al empezar. |
+| `juncos_dia` | Las matas de juncos de la marisma, de día. |
+| `vis_farol_obra_cerca`, `vis_polillas_farola_cerca` | El farol de la obra con su pantalla y sus polillas; una farola del patio con las suyas. |
 | `fis_brecha_trastos_luz` | El cubo y la lata de dentro del muro, pasada la brecha; por la brecha se ve la niebla de fuera. |
 | `fis_pasillo_luz` | La lata del pasillo del barracón, a la luz de la linterna. |
 | `fis_jefatura_dentro` | Las dos hojas de la puerta de la jefatura abiertas, vistas desde el despacho. |
@@ -146,7 +159,7 @@ En `C:\LostHorizon\capturas-pcnuevo\` (no van al repositorio), con el prefijo `t
 ## Lo que queda apuntado para otra tanda
 
 Del informe de físicas: el ragdoll con motores según la velocidad (ALS, MIT), el tranquilizante con retardo, cables
-Verlet entre postes, carrizo que se aparta y la bisagra física de las puertas. Del informe visual: la lluvia que solo se
+Verlet entre postes y la bisagra física de las puertas. Del informe visual: la lluvia que solo se
 ve donde hay luz, las ondas en los charcos, la humedad según la porosidad y los gobos de los focos de torre. La niebla
 volumétrica del nivel sigue apagada: encenderla haría que las farolas y los focos cortaran los bancos de niebla, pero
 hay que medir lo que cuesta antes.

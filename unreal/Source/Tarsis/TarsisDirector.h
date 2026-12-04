@@ -4874,6 +4874,28 @@ public:
 	/** Polillas a la vista ahora (para las pruebas). */
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
 	int32 MothCount() const;
+	/** 6) Juncos: las matas de la marisma se mecen con el viento y se apartan cuando pasas entre ellas. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	bool bReedsRule = true;
+	/** Grados que las mece el viento, grados que se apartan a tu paso y a que distancia (cm) del pie empiezan a apartarse. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float ReedSway = 2.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float ReedBend = 24.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float ReedTouch = 150.0f;
+	/** A mas de esta distancia (cm) de la camara se quedan quietas. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float ReedRange = 4200.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
+	int32 ReedRustles = 0;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
+	int32 ReedCount() const;
+	/** Cuanto se aparta ahora de la vertical esa mata (grados) y donde tiene el pie. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
+	float ReedLean(int32 Index) const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
+	FVector ReedLocation(int32 Index) const;
 	/** Veces que el ruido de alrededor ha tapado tus pasos (para las pruebas) y el factor de la ultima vez. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
 	int32 MaskedSteps = 0;
@@ -4919,6 +4941,17 @@ private:
 	TArray<FVector2D> LampVel;
 	TArray<float> LampGustT;
 	TArray<bool> LampWind;
+	void ReedsSetup();
+	void ReedsTick(float DeltaSeconds);
+	bool bReedsReady = false;
+	double ReedRustleAt = -10.0;
+	UPROPERTY()
+	TArray<TObjectPtr<class AStaticMeshActor>> Reeds;
+	TArray<FVector> ReedHome;
+	TArray<FQuat> ReedBase;
+	TArray<FVector2D> ReedLeanNow;
+	TArray<FVector2D> ReedApplied;
+	TArray<float> ReedPhase;
 	void MothsSetup();
 	void MothsTick(float DeltaSeconds);
 	bool bMothsReady = false;

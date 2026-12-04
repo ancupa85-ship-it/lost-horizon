@@ -11,8 +11,9 @@ Los cinco finales: **EL MAR**, **EL INCENDIO**, **SÉNECA**, **NÍNIVE** y **LA 
 
 1. **Empezar de cero y seguir los objetivos** (unos 15 minutos). Es el camino de LA CARRETERA DE ROTA: la cizalla, la
    brecha, la llave de Ibarra, la jefatura con Alarcón dentro, la nota, la clave, el expediente y el control de salida.
-2. **Las físicas, en los dos primeros minutos.** Desde donde empiezas se ve el farol de la obra meciéndose con el
-   viento, con sus polillas y la sombra del andamio moviéndose en el muro. Nada más cruzar la brecha, por dentro, hay
+2. **Las físicas, en los dos primeros minutos.** Nada más empezar tienes a tu derecha el bote en el que has llegado,
+   varado entre juncos: pasa entre las matas y verás cómo se apartan y rozan. Al fondo, el farol de la obra se mece
+   con el viento, con sus polillas y la sombra del andamio moviéndose en el muro. Nada más cruzar la brecha, por dentro, hay
    un cubo y dos latas: písalos de pie (suenan, y el que esté cerca viene a mirar) y agachado (no suenan). Tira una
    piedra (Q) contra el cubo. En el pasillo del barracón hay tres más.
 3. **Abrir la jefatura** y mirar la lámpara del despacho: la puerta de dos hojas gira y la lámpara se queda
@@ -125,7 +126,8 @@ la corriente. Al continuar otro día, el parte del final sigue contando la noche
 
 ## Lo que no encajaba y se ha arreglado
 
-Lo encontró el recorrido automático. Todo está corregido, compilado y vuelto a recorrer.
+Lo encontró el recorrido automático (el último punto, al repasar los textos). Todo está corregido, compilado y
+vuelto a recorrer.
 
 1. **La reja de Vidal ofrecía «GOLPEAR LA PUERTA DEL CALABOZO»** estando preso: una misma clave de texto servía para
    dos avisos. Ahora, preso, dice «HABLAR CON EL CABO VIDAL».
@@ -160,6 +162,9 @@ Lo encontró el recorrido automático. Todo está corregido, compilado y vuelto 
 18. **Un consejo tapaba «TE HAN COGIDO».** A los dos segundos de la segunda captura salía encima el consejo de «PARTE
     OÍDO» y no daba tiempo a leer que vuelves al punto de control. Ahora un consejo espera a que acabe el cartel
     que acaba de salir, igual que los apuntes del mapa mental.
+19. **El bote no existía.** El final «EL MAR por el bote» decía «el bote sigue entre los juncos» y el aviso ofrecía
+    «VOLVER AL BOTE», pero en el nivel solo había un punto vacío. Ahora hay un bote de remos varado junto a donde
+    empiezas, con juncos alrededor, dentro del radio del aviso.
 
 ## Cómo se recorre
 
@@ -176,7 +181,7 @@ La crónica de cada ruta (objetivo, aviso de la E, cartel y voces en cada paso) 
 Lo que el recorrido **no** prueba: que un jugador sin modo invisible encuentre el camino entre las rondas (eso lo
 prueban las familias de `pruebas.py` de cada mecánica, y las manos de quien juega).
 
-## Anexo: la última pasada, ruta por ruta (04-12-2026, 15:49)
+## Anexo: la última pasada, ruta por ruta (04-12-2026, 19:18)
 
 Nueve rutas, 268 pasos, 0 fallos, con la versión que queda en el proyecto (físicas, puertas, lámparas y todo lo
 demás encendido). Entre paréntesis, dónde está el jugador en cada paso (x, y en centímetros). Lo saca
@@ -196,25 +201,25 @@ demás encendido). Entre paréntesis, dónde está el jugador en cada paso (x, y
 
 ### `rota`: LA CARRETERA DE ROTA por el camino que marcan los objetivos: la llave de Ibarra, la jefatura con Alarcón dentro (se calla: alarma), la nota de la mesa, la pista del salmo por la radio, el teclado, el expediente sin abrir y el
 
-40 pasos, 0 fallos. Crónica del 2026-12-04 15:40:56.
+40 pasos, 0 fallos. Crónica del 2026-12-04 19:07:12.
 
 2. La E salta la intro y salen las instrucciones (2100, -4200). objetivo: «Consigue la llave de la jefatura: la lleva Ibarra (patio norte)»
 3. Empiezas fuera del muro norte, frente a la brecha (2100, -4200)
 4. Primer objetivo: la llave de Ibarra (2100, -4200)
 5. Control llama al empezar (se coge con la R) (2100, -4200)
 6. La cizalla, en la obra de la brecha (2534, -2250)
-7. Se cruza la brecha andando y de pie (2100, -1324)
-8. Ibarra esta en la base (2100, -1324)
-9. Por la espalda, la E derriba a Ibarra (2592, 1881)
-10. La E le quita la llave de la jefatura (2456, 1921). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
-11. Punto de control «la llave de Ibarra» y objetivo nuevo (2456, 1921)
-12. Control, por la radio, con la llave en la mano (2456, 1921)
-13. Se entra al barracon oeste y se llega a la puerta de la jefatura andando (891, 2960)
-14. La llave abre la jefatura (894, 2972). objetivo: «La clave del archivo esta en la mesa de Alarcon. Y Alarcon, tambien»
-15. Punto de control «la jefatura» y objetivo: la mesa de Alarcon (894, 2972)
-16. Alarcon esta en su despacho (894, 2972)
-17. Al entrar de pie, Alarcon habla: se abre la conversacion (900, 3347)
-18. Callar con la llave: descuelga el telefono (900, 3347)
+7. Se cruza la brecha andando y de pie (2100, -1326)
+8. Ibarra esta en la base (2100, -1326)
+9. Por la espalda, la E derriba a Ibarra (2571, 1882)
+10. La E le quita la llave de la jefatura (2429, 1908). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
+11. Punto de control «la llave de Ibarra» y objetivo nuevo (2429, 1908)
+12. Control, por la radio, con la llave en la mano (2429, 1908)
+13. Se entra al barracon oeste y se llega a la puerta de la jefatura andando (892, 2959)
+14. La llave abre la jefatura (894, 2971). objetivo: «La clave del archivo esta en la mesa de Alarcon. Y Alarcon, tambien»
+15. Punto de control «la jefatura» y objetivo: la mesa de Alarcon (894, 2971)
+16. Alarcon esta en su despacho (894, 2971)
+17. Al entrar de pie, Alarcon habla: se abre la conversacion (900, 3345)
+18. Callar con la llave: descuelga el telefono (900, 3345)
 19. La nota de la mesa de Alarcon se lee (con el al lado) (445, 3528). objetivo: «Abre el archivo: la clave es "la de siempre" de Alarcon»
 20. Objetivo: abrir el archivo (445, 3528)
 21. Llega la alarma: la base en guardia (445, 3528)
@@ -224,17 +229,17 @@ demás encendido). Entre paréntesis, dónde está el jugador en cada paso (x, y
 25. La E abre el teclado del archivo (1130, 3480)
 26. La clave 0129 abre el archivo (1130, 3480). objetivo: «Coge el expediente LH-07 del archivo»
 27. Objetivo: coger el expediente (1130, 3480)
-28. Se entra al archivo andando y de pie (1775, 3446)
-29. La E coge el expediente LH-07 (1796, 3441). objetivo: «Sal de Tarsis: el porton del este, el camion, el portillo de la marisma o el bote de la brecha»
-30. Punto de control «el expediente», y el objetivo ya es salir (1796, 3441)
-31. El expediente va al selector de objetos, en la mano (1796, 3441)
-32. Control llama al abrir el archivo o al coger el expediente (1796, 3441)
-33. Otra llamada (el expediente, o Roig) (1796, 3441)
-34. Se sale de la jefatura andando y de pie (903, 2925)
-35. La noche acaba: final LA CARRETERA DE ROTA por «control» (8725, 5700). objetivo: «LA CARRETERA DE ROTA»
-36. El objetivo ya es el nombre del final (8725, 5700)
-37. Sale la tarjeta del final (8746, 5700)
-38. La E pasa al parte del dia siguiente, que anuncia el final (8746, 5700)
+28. Se entra al archivo andando y de pie (1774, 3447)
+29. La E coge el expediente LH-07 (1794, 3442). objetivo: «Sal de Tarsis: el porton del este, el camion, el portillo de la marisma o el bote de la brecha»
+30. Punto de control «el expediente», y el objetivo ya es salir (1794, 3442)
+31. El expediente va al selector de objetos, en la mano (1794, 3442)
+32. Control llama al abrir el archivo o al coger el expediente (1794, 3442)
+33. Otra llamada (el expediente, o Roig) (1794, 3442)
+34. Se sale de la jefatura andando y de pie (901, 2924)
+35. La noche acaba: final LA CARRETERA DE ROTA por «control» (8723, 5700). objetivo: «LA CARRETERA DE ROTA»
+36. El objetivo ya es el nombre del final (8723, 5700)
+37. Sale la tarjeta del final (8744, 5700)
+38. La E pasa al parte del dia siguiente, que anuncia el final (8744, 5700)
 
 Tarjeta: LA CARRETERA DE ROTA / Cruzas el control con el expediente LH-07 en la chaqueta y echas a andar hacia Rota. / No lo has abierto. Control lo queria asi: lo entregaras, y por la manana no te acordaras de nada. / En la garita, Sanz mira hacia la marisma. No te ve pasar bajo la barrera. / Abajo, la Fuente sigue como estaba: los grupos en marcha, y nadie que la oiga. / ~Laura Sorolla, 2026: "El expedie
 
@@ -242,38 +247,38 @@ Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon a
 
 ### `ninive`: NÍNIVE: las pruebas de lo de abajo leídas en su sitio, Alarcón cede y abre el archivo él, el expediente leído y entendido (la verdad completa) y el control de salida a pie.
 
-37 pasos, 0 fallos. Crónica del 2026-12-04 15:41:57.
+37 pasos, 0 fallos. Crónica del 2026-12-04 19:08:12.
 
 2. La E salta la intro y salen las instrucciones (2100, -4200). objetivo: «Consigue la llave de la jefatura: la lleva Ibarra (patio norte)»
 3. Empiezas fuera del muro norte, frente a la brecha (2100, -4200)
 4. Primer objetivo: la llave de Ibarra (2100, -4200)
 5. Control llama al empezar (se coge con la R) (2100, -4200)
 6. La cizalla, en la obra de la brecha (2534, -2250)
-7. Se cruza la brecha andando y de pie (2100, -1324)
+7. Se cruza la brecha andando y de pie (2100, -1326)
 8. El parte de raciones de la cocina: la E lo lee y queda comprobado (6280, 3352)
-9. El libro de difuntos de la capilla: la E lo lee y queda comprobado (6675, -1300)
+9. El libro de difuntos de la capilla: la E lo lee y queda comprobado (6675, -1299)
 10. Las fichas medicas de la enfermeria: la E lo lee y queda comprobado (7545, -1111)
 11. La camara fria de la enfermeria: la E lo lee y queda comprobado (7755, -1254)
 12. Pruebas de lo de abajo comprobadas: 4 (7755, -1254)
 13. Ibarra esta en la base (7755, -1254)
-14. Por la espalda, la E derriba a Ibarra (1921, 1919)
-15. La E le quita la llave de la jefatura (1966, 1733). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
-16. Punto de control «la llave de Ibarra» y objetivo nuevo (1966, 1733)
-17. Se entra al barracon oeste y se llega a la puerta de la jefatura andando (892, 2960)
-18. La llave abre la jefatura (894, 2972). objetivo: «La clave del archivo esta en la mesa de Alarcon. Y Alarcon, tambien»
-19. Punto de control «la jefatura» y objetivo: la mesa de Alarcon (894, 2972)
-20. Con pruebas, la respuesta de la verdad las nombra (900, 3345)
-21. Con tres pruebas o mas, Alarcon cede y abre el archivo el mismo (900, 3345). objetivo: «Coge el expediente LH-07 del archivo»
-22. Punto de control «ante Alarcon» (900, 3345)
-23. Objetivo: coger el expediente (900, 3345)
-24. Se entra al archivo andando y de pie (1776, 3446)
-25. La E coge el expediente LH-07 (1797, 3441). objetivo: «Sal de Tarsis: el porton del este, el camion, el portillo de la marisma o el bote de la brecha»
-26. Punto de control «el expediente», y el objetivo ya es salir (1797, 3441)
-27. El expediente va al selector de objetos, en la mano (1797, 3441)
-28. Control llama al abrir el archivo o al coger el expediente (1797, 3441)
-29. El clic abre el expediente: con cuatro pruebas, la verdad completa (1797, 3441)
-30. ALEPH-07 comprobado: la verdad completa (1797, 3441)
-31. Otra llamada (el expediente, o Roig) (1797, 3441)
+14. Por la espalda, la E derriba a Ibarra (1922, 1921)
+15. La E le quita la llave de la jefatura (1987, 1719). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
+16. Punto de control «la llave de Ibarra» y objetivo nuevo (1987, 1719)
+17. Se entra al barracon oeste y se llega a la puerta de la jefatura andando (891, 2961)
+18. La llave abre la jefatura (894, 2973). objetivo: «La clave del archivo esta en la mesa de Alarcon. Y Alarcon, tambien»
+19. Punto de control «la jefatura» y objetivo: la mesa de Alarcon (894, 2973)
+20. Con pruebas, la respuesta de la verdad las nombra (900, 3346)
+21. Con tres pruebas o mas, Alarcon cede y abre el archivo el mismo (900, 3346). objetivo: «Coge el expediente LH-07 del archivo»
+22. Punto de control «ante Alarcon» (900, 3346)
+23. Objetivo: coger el expediente (900, 3346)
+24. Se entra al archivo andando y de pie (1777, 3446)
+25. La E coge el expediente LH-07 (1798, 3441). objetivo: «Sal de Tarsis: el porton del este, el camion, el portillo de la marisma o el bote de la brecha»
+26. Punto de control «el expediente», y el objetivo ya es salir (1798, 3441)
+27. El expediente va al selector de objetos, en la mano (1798, 3441)
+28. Control llama al abrir el archivo o al coger el expediente (1798, 3441)
+29. El clic abre el expediente: con cuatro pruebas, la verdad completa (1798, 3441)
+30. ALEPH-07 comprobado: la verdad completa (1798, 3441)
+31. Otra llamada (el expediente, o Roig) (1798, 3441)
 32. La noche acaba: final NINIVE por «control» (8722, 5700). objetivo: «NINIVE»
 33. El objetivo ya es el nombre del final (8722, 5700)
 34. Sale la tarjeta del final (8743, 5700)
@@ -285,33 +290,33 @@ Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon a
 
 ### `mar_portillo`: EL MAR por el portillo: Ramos contigo, la antena cortada (Alarcón sale y deja la puerta abierta), la nota leída con el despacho vacío, el teclado, el expediente y el portillo de la marisma con Ramos.
 
-35 pasos, 0 fallos. Crónica del 2026-12-04 15:43:07.
+35 pasos, 0 fallos. Crónica del 2026-12-04 19:09:22.
 
 2. La E salta la intro y salen las instrucciones (2100, -4200). objetivo: «Consigue la llave de la jefatura: la lleva Ibarra (patio norte)»
 3. Empiezas fuera del muro norte, frente a la brecha (2100, -4200)
 4. Primer objetivo: la llave de Ibarra (2100, -4200)
 5. Control llama al empezar (se coge con la R) (2100, -4200)
 6. La cizalla, en la obra de la brecha (2534, -2250)
-7. Se cruza la brecha andando y de pie (2100, -1325)
-8. Ramos esta en la base (2100, -1325)
-9. Por la espalda, la E agarra a Ramos y habla (1939, 2700)
-10. «Vente conmigo»: Ramos esta contigo y te da la llave del botiquin (1939, 2700)
-11. Objetivo secundario: el botiquin (1939, 2700)
+7. Se cruza la brecha andando y de pie (2100, -1327)
+8. Ramos esta en la base (2100, -1327)
+9. Por la espalda, la E agarra a Ramos y habla (1935, 2700)
+10. «Vente conmigo»: Ramos esta contigo y te da la llave del botiquin (1935, 2700)
+11. Objetivo secundario: el botiquin (1935, 2700)
 12. El botiquin del veterinario: la pistola de dardos (4775, 300)
 13. La E empieza a cortar el cable de la antena (1610, -1055)
 14. El cable queda cortado: la base sin radio (1610, -1055). objetivo: «Alarcon ha salido a mirar la antena: registra su mesa antes de que vuelva»
 15. Alarcon sale a mirar la antena y deja la jefatura abierta (1610, -1055)
-16. Se entra en el despacho vacio andando (722, 3464)
+16. Se entra en el despacho vacio andando (720, 3466)
 17. Con el despacho vacio se lee la nota de su mesa (445, 3528). objetivo: «Abre el archivo: la clave es "la de siempre" de Alarcon»
 18. Y se coge el plano de la base (429, 3445)
 19. La E abre el teclado del archivo (1130, 3480)
 20. La clave 0129 abre el archivo (1130, 3480). objetivo: «Coge el expediente LH-07 del archivo»
 21. Objetivo: coger el expediente (1130, 3480)
-22. Se entra al archivo andando y de pie (1777, 3446)
-23. La E coge el expediente LH-07 (1798, 3441). objetivo: «Sal de Tarsis: el porton del este, el camion, el portillo de la marisma o el bote de la brecha»
-24. Punto de control «el expediente», y el objetivo ya es salir (1798, 3441)
-25. El expediente va al selector de objetos, en la mano (1798, 3441)
-26. Ramos va al portillo en cuanto tienes el expediente (1798, 3441)
+22. Se entra al archivo andando y de pie (1773, 3447)
+23. La E coge el expediente LH-07 (1793, 3442). objetivo: «Sal de Tarsis: el porton del este, el camion, el portillo de la marisma o el bote de la brecha»
+24. Punto de control «el expediente», y el objetivo ya es salir (1793, 3442)
+25. El expediente va al selector de objetos, en la mano (1793, 3442)
+26. Ramos va al portillo en cuanto tienes el expediente (1793, 3442)
 27. Se sale de la jefatura antes de que vuelva Alarcon (899, 2925)
 28. Ramos llega al portillo (560, 7040)
 29. La E en el portillo, con Ramos y el expediente (440, 7390). objetivo: «EL MAR»
@@ -326,7 +331,7 @@ Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon a
 
 ### `mar_bote`: EL MAR por el bote: el expediente por el camino corto (el teclado, agachado, sin que Alarcón te oiga) y de vuelta a la brecha, al bote en el que llegaste.
 
-32 pasos, 0 fallos. Crónica del 2026-12-04 15:43:48.
+32 pasos, 0 fallos. Crónica del 2026-12-04 19:10:03.
 
 2. La E salta la intro y salen las instrucciones (2100, -4200). objetivo: «Consigue la llave de la jefatura: la lleva Ibarra (patio norte)»
 3. Empiezas fuera del muro norte, frente a la brecha (2100, -4200)
@@ -336,27 +341,27 @@ Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon a
 7. Se cruza la brecha andando y de pie (2100, -1327)
 8. Sin el expediente, el bote no se ofrece (2100, -4140)
 9. Ibarra esta en la base (2100, -4140)
-10. Por la espalda, la E derriba a Ibarra (2517, 1883)
-11. La E le quita la llave de la jefatura (2385, 1937). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
-12. Punto de control «la llave de Ibarra» y objetivo nuevo (2385, 1937)
-13. Se entra al barracon oeste y se llega a la puerta de la jefatura andando (891, 2959)
-14. La llave abre la jefatura (893, 2971). objetivo: «La clave del archivo esta en la mesa de Alarcon. Y Alarcon, tambien»
-15. Punto de control «la jefatura» y objetivo: la mesa de Alarcon (893, 2971)
-16. Agachado y sin linterna se cruza el despacho hasta el teclado sin que Alarcon se entere (1105, 3469)
-17. De pie junto al teclado (1109, 3470)
+10. Por la espalda, la E derriba a Ibarra (2504, 1884)
+11. La E le quita la llave de la jefatura (2364, 1911). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
+12. Punto de control «la llave de Ibarra» y objetivo nuevo (2364, 1911)
+13. Se entra al barracon oeste y se llega a la puerta de la jefatura andando (891, 2961)
+14. La llave abre la jefatura (894, 2973). objetivo: «La clave del archivo esta en la mesa de Alarcon. Y Alarcon, tambien»
+15. Punto de control «la jefatura» y objetivo: la mesa de Alarcon (894, 2973)
+16. Agachado y sin linterna se cruza el despacho hasta el teclado sin que Alarcon se entere (1104, 3468)
+17. De pie junto al teclado (1108, 3470)
 18. La E abre el teclado del archivo (1130, 3480)
 19. La clave 0129 abre el archivo (1130, 3480). objetivo: «Coge el expediente LH-07 del archivo»
 20. Objetivo: coger el expediente (1130, 3480)
-21. Se entra al archivo andando y de pie (1774, 3447)
-22. La E coge el expediente LH-07 (1794, 3442). objetivo: «Sal de Tarsis: el porton del este, el camion, el portillo de la marisma o el bote de la brecha»
-23. Punto de control «el expediente», y el objetivo ya es salir (1794, 3442)
-24. El expediente va al selector de objetos, en la mano (1794, 3442)
-25. De vuelta al bote andando (2110, -4058)
-26. La E en el bote, con el expediente (2101, -4077). objetivo: «EL MAR»
-27. La noche acaba: final EL MAR por «bote» (2101, -4077)
-28. El objetivo ya es el nombre del final (2101, -4077)
-29. Sale la tarjeta del final (2101, -4077)
-30. La E pasa al parte del dia siguiente, que anuncia el final (2101, -4077)
+21. Se entra al archivo andando y de pie (1777, 3446)
+22. La E coge el expediente LH-07 (1797, 3441). objetivo: «Sal de Tarsis: el porton del este, el camion, el portillo de la marisma o el bote de la brecha»
+23. Punto de control «el expediente», y el objetivo ya es salir (1797, 3441)
+24. El expediente va al selector de objetos, en la mano (1797, 3441)
+25. De vuelta al bote andando (2109, -4058)
+26. La E en el bote, con el expediente (2100, -4077). objetivo: «EL MAR»
+27. La noche acaba: final EL MAR por «bote» (2100, -4077)
+28. El objetivo ya es el nombre del final (2100, -4077)
+29. Sale la tarjeta del final (2100, -4077)
+30. La E pasa al parte del dia siguiente, que anuncia el final (2100, -4077)
 
 Tarjeta: EL MAR / Vuelves a la brecha por donde entraste. El bote sigue entre los juncos. / Remas solo, de espaldas a Tarsis. Jonas vuelve al mar. / Manana seras nadie en una costa cualquiera, con un numero en un papel que no entiendes del todo. / Abajo, la Fuente sigue como estaba: los grupos en marcha, y nadie que la oiga. / ~Laura Sorolla, 2026: "El expediente dice que volvio. No dice adonde. Ahora creo
 
@@ -364,14 +369,14 @@ Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon a
 
 ### `incendio`: EL INCENDIO: los papeles falsos (impreso, sello, firma calcada y capote), Alarcón abre la puerta y el archivo, el bidón de gasolina, el archivo arde con el expediente dentro y se sale por el bote.
 
-32 pasos, 0 fallos. Crónica del 2026-12-04 15:44:43.
+32 pasos, 0 fallos. Crónica del 2026-12-04 19:10:59.
 
 2. La E salta la intro y salen las instrucciones (2100, -4200). objetivo: «Consigue la llave de la jefatura: la lleva Ibarra (patio norte)»
 3. Empiezas fuera del muro norte, frente a la brecha (2100, -4200)
 4. Primer objetivo: la llave de Ibarra (2100, -4200)
 5. Control llama al empezar (se coge con la R) (2100, -4200)
 6. La cizalla, en la obra de la brecha (2534, -2250)
-7. Se cruza la brecha andando y de pie (2100, -1325)
+7. Se cruza la brecha andando y de pie (2100, -1324)
 8. El bidon de gasolina de junto al generador (4527, 1757)
 9. El capote y el casco del barracon oeste (435, 2270)
 10. El impreso en blanco de transmisiones (6834, 2096)
@@ -383,13 +388,13 @@ Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon a
 16. Con el salvoconducto y el capote se llama a la puerta y Alarcon abre (900, 2960). objetivo: «La clave del archivo esta en la mesa de Alarcon. Y Alarcon, tambien»
 17. Entrando con papeles te toma por un oficial de Rota (900, 3356)
 18. Le pides el expediente y te abre el archivo (900, 3356). objetivo: «Coge el expediente LH-07 del archivo»
-19. Se entra al archivo andando (1725, 3589)
+19. Se entra al archivo andando (1724, 3589)
 20. Dentro del archivo, con el bidon: la E empieza a rociar (1750, 3600)
 21. El archivo arde, con el expediente dentro (1750, 3600). objetivo: «El archivo arde: sal de Tarsis por donde puedas»
 22. Objetivo: salir, y ya se puede (1750, 3600)
 23. Punto de control «el archivo arde» (1750, 3600)
 24. Lo ven: la central da la voz y la base queda en guardia (1750, 3600)
-25. Se sale de la jefatura ardiendo, andando (898, 2927)
+25. Se sale de la jefatura ardiendo, andando (899, 2927)
 26. La E en el bote, con el archivo quemado (2100, -4120). objetivo: «EL INCENDIO»
 27. La noche acaba: final EL INCENDIO por «bote» (2100, -4120)
 28. El objetivo ya es el nombre del final (2100, -4120)
@@ -402,14 +407,14 @@ Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon a
 
 ### `seneca_radio`: SÉNECA por la emisora de transmisiones: sin llave, sin expediente, sin nada.
 
-15 pasos, 0 fallos. Crónica del 2026-12-04 15:45:03.
+15 pasos, 0 fallos. Crónica del 2026-12-04 19:11:19.
 
 2. La E salta la intro y salen las instrucciones (2100, -4200). objetivo: «Consigue la llave de la jefatura: la lleva Ibarra (patio norte)»
 3. Empiezas fuera del muro norte, frente a la brecha (2100, -4200)
 4. Primer objetivo: la llave de Ibarra (2100, -4200)
 5. Control llama al empezar (se coge con la R) (2100, -4200)
 6. La cizalla, en la obra de la brecha (2534, -2250)
-7. Se cruza la brecha andando y de pie (2100, -1325)
+7. Se cruza la brecha andando y de pie (2100, -1324)
 8. La E en la emisora abre las opciones (6395, 2000)
 9. Te entregas por la radio (6395, 2000). objetivo: «SENECA»
 10. La noche acaba: final SENECA por «radio» (6395, 2000)
@@ -423,34 +428,7 @@ Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon a
 
 ### `seneca_alarcon`: SÉNECA ante Alarcón: con la llave de repuesto de Peris (sabiendo el dato) y entregándote en su despacho.
 
-21 pasos, 0 fallos. Crónica del 2026-12-04 15:45:46.
-
-2. La E salta la intro y salen las instrucciones (2100, -4200). objetivo: «Consigue la llave de la jefatura: la lleva Ibarra (patio norte)»
-3. Empiezas fuera del muro norte, frente a la brecha (2100, -4200)
-4. Primer objetivo: la llave de Ibarra (2100, -4200)
-5. Control llama al empezar (se coge con la R) (2100, -4200)
-6. La cizalla, en la obra de la brecha (2534, -2250)
-7. Se cruza la brecha andando y de pie (2100, -1323)
-8. Sin saber el dato, la llave de repuesto no existe para ti (5790, 1255)
-9. Sabiendo el dato (charla de Peris y Ramos), la E coge la llave de repuesto (5790, 1255). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
-10. Objetivo: abrir la jefatura (5790, 1255)
-11. Se entra al barracon oeste y se llega a la puerta de la jefatura andando (892, 2961)
-12. La llave abre la jefatura (894, 2973). objetivo: «La clave del archivo esta en la mesa de Alarcon. Y Alarcon, tambien»
-13. Punto de control «la jefatura» y objetivo: la mesa de Alarcon (894, 2973)
-14. Alarcon habla (900, 3344)
-15. Te entregas ante Alarcon (900, 3344). objetivo: «SENECA»
-16. La noche acaba: final SENECA por «alarcon» (900, 3344)
-17. El objetivo ya es el nombre del final (900, 3344)
-18. Sale la tarjeta del final (900, 3344)
-19. La E pasa al parte del dia siguiente, que anuncia el final (900, 3344)
-
-Tarjeta: SENECA / Se lo dices a Alarcon, y el descuelga el telefono sin volverse. Vienen a por ti en diez minutos, sin prisa. / Te sientan en la silla. Obedeces. Es la unica acusacion que te dejan hacer, y la haces entera. / Abajo, la Fuente sigue como estaba: los grupos en marcha, y nadie que la oiga. / ~Laura Sorolla, 2026: "La cuarta sesion consta. El sujeto, despues, no." / =Tiempo 0:34 Te vieron 0
-
-Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon al Mando de la Zona Sur / Anoche un intruso entro en la jefatura y se entrego al que suscribe. No dio nombre ni numero. No opuso resistencia. / Hasta que se entrego, nadie lo habia visto dentro de la base. / Falta la llave de repuesto de la jefatura, que guardaba el cabo Peris en su mesa. Se le abre expediente. / TU NOCHE: reh
-
-### `camion`: LA CARRETERA DE ROTA en el camión: un rehén ante Alarcón (abre el archivo), el expediente leído a medias y la caja del camión de suministros.
-
-32 pasos, 0 fallos. Crónica del 2026-12-04 15:51:03.
+21 pasos, 0 fallos. Crónica del 2026-12-04 19:12:02.
 
 2. La E salta la intro y salen las instrucciones (2100, -4200). objetivo: «Consigue la llave de la jefatura: la lleva Ibarra (patio norte)»
 3. Empiezas fuera del muro norte, frente a la brecha (2100, -4200)
@@ -458,37 +436,26 @@ Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon a
 5. Control llama al empezar (se coge con la R) (2100, -4200)
 6. La cizalla, en la obra de la brecha (2534, -2250)
 7. Se cruza la brecha andando y de pie (2100, -1325)
-8. Ibarra esta en la base (2100, -1325)
-9. Por la espalda, la E derriba a Ibarra (2574, 1882)
-10. La E le quita la llave de la jefatura (2427, 1910). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
-11. Punto de control «la llave de Ibarra» y objetivo nuevo (2427, 1910)
-12. Se entra al barracon oeste y se llega a la puerta de la jefatura andando (889, 2962)
-13. La llave abre la jefatura (892, 2973). objetivo: «La clave del archivo esta en la mesa de Alarcon. Y Alarcon, tambien»
-14. Punto de control «la jefatura» y objetivo: la mesa de Alarcon (892, 2973)
-15. Hay a quien coger de rehen (892, 2973)
-16. Rehen: Vega va delante de ti (4088, 4606)
-17. Con un rehen delante, Alarcon negocia (900, 3330)
-18. Abre el archivo por el, y la base queda en guardia (900, 3330). objetivo: «Coge el expediente LH-07 del archivo»
-19. Se entra al archivo andando y de pie (1777, 3446)
-20. La E coge el expediente LH-07 (1798, 3441). objetivo: «Sal de Tarsis: el porton del este, el camion, el portillo de la marisma o el bote de la brecha»
-21. Punto de control «el expediente», y el objetivo ya es salir (1798, 3441)
-22. El expediente va al selector de objetos, en la mano (1798, 3441)
-23. El expediente sin pruebas: un nombre que no te dice nada (1798, 3441)
-24. El camion pasa y se puede subir a la caja (4601, 5700)
-25. La E sube a la caja del camion (4766, 5700)
-26. El camion te saca por el control (8650, 5700). objetivo: «LA CARRETERA DE ROTA»
-27. La noche acaba: final LA CARRETERA DE ROTA por «camion» (8650, 5700)
-28. El objetivo ya es el nombre del final (8650, 5700)
-29. Sale la tarjeta del final (12605, 5699)
-30. La E pasa al parte del dia siguiente, que anuncia el final (14253, 5700)
+8. Sin saber el dato, la llave de repuesto no existe para ti (5790, 1255)
+9. Sabiendo el dato (charla de Peris y Ramos), la E coge la llave de repuesto (5790, 1255). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
+10. Objetivo: abrir la jefatura (5790, 1255)
+11. Se entra al barracon oeste y se llega a la puerta de la jefatura andando (891, 2961)
+12. La llave abre la jefatura (894, 2973). objetivo: «La clave del archivo esta en la mesa de Alarcon. Y Alarcon, tambien»
+13. Punto de control «la jefatura» y objetivo: la mesa de Alarcon (894, 2973)
+14. Alarcon habla (900, 3346)
+15. Te entregas ante Alarcon (900, 3346). objetivo: «SENECA»
+16. La noche acaba: final SENECA por «alarcon» (900, 3346)
+17. El objetivo ya es el nombre del final (900, 3346)
+18. Sale la tarjeta del final (900, 3346)
+19. La E pasa al parte del dia siguiente, que anuncia el final (900, 3346)
 
-Tarjeta: LA CARRETERA DE ROTA / Sales de Tarsis bajo la lona del camion de suministros, con el expediente LH-07 en la chaqueta. / Lo has abierto y no lo entiendes del todo. Lo que cuentes sera la palabra de un hombre al que borraron tres veces. / Alguien, algun dia, te creera a medias. / En la garita, Sanz mira los papeles del conductor y levanta la barrera. / Abajo, la Fuente sigue como estaba: los grupos
+Tarjeta: SENECA / Se lo dices a Alarcon, y el descuelga el telefono sin volverse. Vienen a por ti en diez minutos, sin prisa. / Te sientan en la silla. Obedeces. Es la unica acusacion que te dejan hacer, y la haces entera. / Abajo, la Fuente sigue como estaba: los grupos en marcha, y nadie que la oiga. / ~Laura Sorolla, 2026: "La cuarta sesion consta. El sujeto, despues, no." / =Tiempo 0:34 Te vieron 0
 
-Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon al Mando de la Zona Sur / Anoche un intruso salio de la base en la caja del camion de suministros, con el expediente LH-07. En el control miraron los papeles del conductor y nada mas. / Nadie dio la voz de alarma. Quien lo tuvo delante no supo, o no quiso, decir quien era. / Al sargento Ibarra le falta la llave de la jefatura.
+Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon al Mando de la Zona Sur / Anoche un intruso entro en la jefatura y se entrego al que suscribe. No dio nombre ni numero. No opuso resistencia. / Hasta que se entrego, nadie lo habia visto dentro de la base. / Falta la llave de repuesto de la jefatura, que guardaba el cabo Peris en su mesa. Se le abre expediente. / TU NOCHE: reh
 
-### `captura`: Que te cojan y seguir: el calabozo con Vidal, recuperar el equipo del cajón de Peris, la segunda captura (vuelves al último punto de control) y cargar el punto de control desde el menú de pausa.
+### `camion`: LA CARRETERA DE ROTA en el camión: un rehén ante Alarcón (abre el archivo), el expediente leído a medias y la caja del camión de suministros.
 
-24 pasos, 0 fallos. Crónica del 2026-12-04 15:53:04.
+32 pasos, 0 fallos. Crónica del 2026-12-04 19:17:19.
 
 2. La E salta la intro y salen las instrucciones (2100, -4200). objetivo: «Consigue la llave de la jefatura: la lleva Ibarra (patio norte)»
 3. Empiezas fuera del muro norte, frente a la brecha (2100, -4200)
@@ -497,10 +464,48 @@ Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon a
 6. La cizalla, en la obra de la brecha (2534, -2250)
 7. Se cruza la brecha andando y de pie (2100, -1326)
 8. Ibarra esta en la base (2100, -1326)
-9. Por la espalda, la E derriba a Ibarra (2592, 1882)
-10. La E le quita la llave de la jefatura (2450, 1918). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
-11. Punto de control «la llave de Ibarra» y objetivo nuevo (2450, 1918)
-12. A la vista de un guardia, quieto: te dan el alto y vienen a por ti (3922, 4900)
+9. Por la espalda, la E derriba a Ibarra (2578, 1882)
+10. La E le quita la llave de la jefatura (2440, 1916). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
+11. Punto de control «la llave de Ibarra» y objetivo nuevo (2440, 1916)
+12. Se entra al barracon oeste y se llega a la puerta de la jefatura andando (892, 2960)
+13. La llave abre la jefatura (894, 2972). objetivo: «La clave del archivo esta en la mesa de Alarcon. Y Alarcon, tambien»
+14. Punto de control «la jefatura» y objetivo: la mesa de Alarcon (894, 2972)
+15. Hay a quien coger de rehen (894, 2972)
+16. Rehen: Vega va delante de ti (4089, 4610)
+17. Con un rehen delante, Alarcon negocia (900, 3330)
+18. Abre el archivo por el, y la base queda en guardia (900, 3330). objetivo: «Coge el expediente LH-07 del archivo»
+19. Se entra al archivo andando y de pie (1776, 3446)
+20. La E coge el expediente LH-07 (1796, 3441). objetivo: «Sal de Tarsis: el porton del este, el camion, el portillo de la marisma o el bote de la brecha»
+21. Punto de control «el expediente», y el objetivo ya es salir (1796, 3441)
+22. El expediente va al selector de objetos, en la mano (1796, 3441)
+23. El expediente sin pruebas: un nombre que no te dice nada (1796, 3441)
+24. El camion pasa y se puede subir a la caja (4601, 5700)
+25. La E sube a la caja del camion (4766, 5700)
+26. El camion te saca por el control (8643, 5700). objetivo: «LA CARRETERA DE ROTA»
+27. La noche acaba: final LA CARRETERA DE ROTA por «camion» (8643, 5700)
+28. El objetivo ya es el nombre del final (8643, 5700)
+29. Sale la tarjeta del final (12606, 5699)
+30. La E pasa al parte del dia siguiente, que anuncia el final (14235, 5700)
+
+Tarjeta: LA CARRETERA DE ROTA / Sales de Tarsis bajo la lona del camion de suministros, con el expediente LH-07 en la chaqueta. / Lo has abierto y no lo entiendes del todo. Lo que cuentes sera la palabra de un hombre al que borraron tres veces. / Alguien, algun dia, te creera a medias. / En la garita, Sanz mira los papeles del conductor y levanta la barrera. / Abajo, la Fuente sigue como estaba: los grupos
+
+Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon al Mando de la Zona Sur / Anoche un intruso salio de la base en la caja del camion de suministros, con el expediente LH-07. En el control miraron los papeles del conductor y nada mas. / Nadie dio la voz de alarma. Quien lo tuvo delante no supo, o no quiso, decir quien era. / Al sargento Ibarra le falta la llave de la jefatura.
+
+### `captura`: Que te cojan y seguir: el calabozo con Vidal, recuperar el equipo del cajón de Peris, la segunda captura (vuelves al último punto de control) y cargar el punto de control desde el menú de pausa.
+
+24 pasos, 0 fallos. Crónica del 2026-12-04 19:18:47.
+
+2. La E salta la intro y salen las instrucciones (2100, -4200). objetivo: «Consigue la llave de la jefatura: la lleva Ibarra (patio norte)»
+3. Empiezas fuera del muro norte, frente a la brecha (2100, -4200)
+4. Primer objetivo: la llave de Ibarra (2100, -4200)
+5. Control llama al empezar (se coge con la R) (2100, -4200)
+6. La cizalla, en la obra de la brecha (2534, -2250)
+7. Se cruza la brecha andando y de pie (2100, -1324)
+8. Ibarra esta en la base (2100, -1324)
+9. Por la espalda, la E derriba a Ibarra (2575, 1881)
+10. La E le quita la llave de la jefatura (2427, 1915). objetivo: «Abre la jefatura (se entra por el barracon oeste)»
+11. Punto de control «la llave de Ibarra» y objetivo nuevo (2427, 1915)
+12. A la vista de un guardia, quieto: te dan el alto y vienen a por ti (3943, 4900)
 13. Primera captura: despiertas en el calabozo (6300, 2840)
 14. Sin equipo: el objetivo secundario lo dice (6300, 2840)
 15. Control llama al calabozo (6300, 2840)
@@ -509,8 +514,8 @@ Parte: PARTE DEL DIA SIGUIENTE / Base de Tarsis - Del teniente coronel Alarcon a
 18. Escuchando a Vidal (ni amenazar ni comprar) la celda se abre (6300, 2695)
 19. El objetivo secundario sigue mandando al cajon de Peris (6300, 2695)
 20. El cajon de Peris devuelve el equipo (5780, 1385)
-21. Segunda captura: vuelves al ultimo punto de control (2450, 1918)
-22. Y conservas la llave (2450, 1918)
-23. La pausa ofrece cargar el ultimo punto de control (2450, 1918)
-24. Cargar el punto de control funciona (2450, 1918)
+21. Segunda captura: vuelves al ultimo punto de control (2427, 1915)
+22. Y conservas la llave (2427, 1915)
+23. La pausa ofrece cargar el ultimo punto de control (2427, 1915)
+24. Cargar el punto de control funciona (2427, 1915)
 

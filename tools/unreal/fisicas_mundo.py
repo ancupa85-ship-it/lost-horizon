@@ -10,6 +10,7 @@
    el farol de la obra de la brecha (este, ademas, con «viento» y con sombra): el juego esconde las lamparas fijas que
    trae la base y pone las suyas, que se balancean.
 3. Polillas. Marca con «polillas» las farolas y el farol de la obra: el juego pone unas cuantas dando vueltas a cada una.
+4. Juncos. Marca con «junco» y pone Movable las matas de juncos de la marisma: el juego las mece y las aparta a tu paso.
 
 Se puede pasar las veces que haga falta (quita lo que anadio la vez anterior). Estado en builtins._fisicas_mundo.
 Guarda el nivel y las mallas tocadas. Para deshacerlo: builtins._fisicas_mundo_quitar = True antes de pasarlo.
@@ -117,6 +118,18 @@ for a in actores:
     poner_tag(a, 'trasto')
     marcados.append(lab)
 
+# 4) juncos: las matas de la marisma, movibles y con la etiqueta «junco» (el juego las mece y las aparta a tu paso)
+juncos = 0
+for a in actores:
+    if not isinstance(a, unreal.StaticMeshActor):
+        continue
+    m = a.static_mesh_component.static_mesh
+    if not m or 'Juncos' not in m.get_name():
+        continue
+    poner_tag(a, 'junco', not QUITAR)
+    a.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC if QUITAR else unreal.ComponentMobility.MOVABLE)
+    juncos += 0 if QUITAR else 1
+
 extras = []
 if not QUITAR:
     for i, (clave, x, y, giro) in enumerate(EXTRA):
@@ -164,6 +177,6 @@ for a in actores:
 
 les.save_current_level()
 E.update({'estado': 'hecho', 'trastos': len(marcados), 'extras': extras, 'mallas_con_colision_nueva': sorted(set(tocadas)),
-          'fijos': saltados, 'colgantes': luces, 'polillas': polillas})
+          'fijos': saltados, 'colgantes': luces, 'polillas': polillas, 'juncos': juncos})
 unreal.log('fisicas_mundo: %s' % E)
 print('fisicas_mundo:', E)

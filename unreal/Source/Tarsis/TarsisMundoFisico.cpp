@@ -105,6 +105,8 @@ bool ATarsisDirector::DoorSwingBegin(FName Name, UStaticMeshComponent* Door)
 	++DoorSwings;
 	// una puerta que se abre mueve el aire: la lampara de al lado se balancea
 	if (!bDoorSnap) LampPush(Loc, Name == Arch ? 0.35f : 0.6f, 700.0f);
+	// la blindada pesa: mientras gira, gime (el cerrojo ya sono al abrirla; tools/sonido/generar_fisicas.py)
+	if (!bDoorSnap && Name == Arch) PlaySfx(TEXT("blindada_giro"), Loc, 0.9f);
 	return true;
 }
 
@@ -202,8 +204,9 @@ void ATarsisDirector::TrastoSound(int32 Idx, float Speed, bool bKick)
 	if (!Trastos.IsValidIndex(Idx) || !Trastos[Idx]) return;
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Speed < (bKick ? TrastoKickMinSpeed : TrastoMinSpeed) || Now - TrastoLast[Idx] < (bKick ? 0.4 : (double)TrastoCooldown)) return;
-	// recien apartado con cuidado (agachado): lo que roce mientras resbala no cuenta, salvo un golpe de verdad
-	if (!bKick && Now < TrastoQuiet[Idx] && Speed < TrastoFullSpeed * 0.6f) return;
+	// recien apartado con cuidado (agachado): lo que roce mientras resbala no cuenta. Ni un golpe fuerte: con el juego
+	// a pocos fotogramas la capsula llega a pisar la lata y la fisica da un impulso enorme que no es un ruido de verdad
+	if (!bKick && Now < TrastoQuiet[Idx]) return;
 	TrastoLast[Idx] = Now;
 	UStaticMeshComponent* C = Trastos[Idx];
 	const int32 Kind = TrastoKind(C);
@@ -260,7 +263,9 @@ void ATarsisDirector::OnTrastoHit(UPrimitiveComponent* HitComp, AActor* Other, U
 		// (la regla va por estar agachado, como los pasos, y no solo por la velocidad: con el editor a pocos fotogramas
 		// la velocidad que se lee a mitad de un paso largo puede pasarse del umbral)
 		const bool bQuiet = Ch->bIsCrouched || Sp < TrastoKickMinSpeed;
-		const float Want = Sp * FMath::Clamp(1.6f / Mass, 0.3f, bQuiet ? 0.9f : 1.15f);
+		// (tambien despacio sale un pelo por delante de quien lo pisa: si se queda debajo de la capsula, esta lo aplasta
+		// contra el suelo y la fisica devuelve un golpe enorme)
+		const float Want = Sp * FMath::Clamp(1.6f / Mass, 0.3f, bQuiet ? 1.05f : 1.15f);
 		if ((HitComp->GetPhysicsLinearVelocity() | Dir) > Want * 0.85f) return;   // ya va por delante
 		HitComp->WakeRigidBody();
 		HitComp->SetPhysicsLinearVelocity(Dir * Want + FVector(0.0f, 0.0f, bQuiet ? 0.0f : Want * 0.1f));
@@ -630,10 +635,113 @@ int32 ATarsisDirector::MothCount() const
 	return N;
 }
 
+// ---------------------------------------------------------------- 6) juncos que se mecen y se apartan
+
+void ATarsisDirector::ReedsSetup()
+{
+	// Las matas de juncos de la marisma (las marca tools/unreal/fisicas_mundo.py con la etiqueta «junco»). No tienen
+	// colision: se pasa entre ellas. La tecnica de Uncharted 4 es doblar los vertices en el material segun donde esta el
+	// personaje; aqui, con cien matas y sin tocar su material, se inclina la mata entera desde el pie, que es lo que
+	// hace un manojo de tallos secos. Solo se mueven las que estan cerca de la camara.
+	bReedsReady = true;
+	static const FName Tag(TEXT("junco"));
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->ActorHasTag(Tag) || !It->GetRootComponent() || It->GetRootComponent()->Mobility != EComponentMobility::Movable) continue;
+		const FVector L = It->GetActorLocation();
+		Reeds.Add(*It);
+		ReedHome.Add(L);
+		ReedBase.Add(It->GetActorQuat());
+		ReedLeanNow.Add(FVector2D::ZeroVector);
+		ReedApplied.Add(FVector2D::ZeroVector);
+		ReedPhase.Add(L.X * 0.0031f + L.Y * 0.0023f);   // el viento es una ola que cruza la marisma
+	}
+	UE_LOG(LogTemp, Display, TEXT("Tarsis: juncos: %d matas"), Reeds.Num());
+}
+
+void ATarsisDirector::ReedsTick(float DeltaSeconds)
+{
+	if (!bReedsReady) { if (MissionTime > 0.3f) ReedsSetup(); return; }
+	if (Reeds.Num() == 0) return;
+	FVector Cam = FVector::ZeroVector;
+	if (const APlayerCameraManager* Pcm = UGameplayStatics::GetPlayerCameraManager(this, 0)) Cam = Pcm->GetCameraLocation();
+	const APawn* Pl = UGameplayStatics::GetPlayerPawn(this, 0);
+	const FVector PlLoc = Pl ? Pl->GetActorLocation() : FVector(1.0e9f);
+	const float PlSpeed = Pl ? Pl->GetVelocity().Size2D() : 0.0f;
+	const bool bBody = Pl && !bRiding && !bCine && !Pl->IsHidden();
+	const float T = GetWorld()->GetTimeSeconds();
+	const FVector2D Wind(0.925f, 0.38f);                  // el mismo viento que mueve el farol de la obra
+	const float Storm = Weather == 1 ? 1.8f : 1.0f;
+	const float Dt = FMath::Min(DeltaSeconds, 0.05f);
+	float Rustle = 0.0f;
+	FVector RustleAt = FVector::ZeroVector;
+	for (int32 i = 0; i < Reeds.Num(); ++i)
+	{
+		AStaticMeshActor* A = Reeds[i];
+		if (!A) continue;
+		const FVector& L = ReedHome[i];
+		const bool bNear = bReedsRule && FVector::DistSquared2D(L, Cam) < FMath::Square(ReedRange);
+		FVector2D& Now = ReedLeanNow[i];
+		if (!bNear && Now.IsNearlyZero(0.02f) && ReedApplied[i].IsNearlyZero(0.02f)) continue;   // lejos y ya de pie
+		FVector2D Target = FVector2D::ZeroVector;
+		if (bNear)
+		{
+			// el viento: dos vaivenes de distinto paso, con la mata algo vencida hacia donde sopla
+			const float Ph = ReedPhase[i];
+			Target = Wind * (ReedSway * Storm * (0.35f + 0.6f * FMath::Sin(T * 0.9f + Ph) + 0.4f * FMath::Sin(T * 1.7f + Ph * 1.3f)));
+			// tu cuerpo: se apartan hacia fuera, mas cuanto mas pegado pasas
+			if (bBody)
+			{
+				const FVector2D To(L.X - PlLoc.X, L.Y - PlLoc.Y);
+				const float D = To.Size();
+				if (D < ReedTouch && FMath::Abs(PlLoc.Z - L.Z) < 260.0f)
+				{
+					const float K = FMath::Square(1.0f - D / FMath::Max(ReedTouch, 1.0f));
+					Target += (D > 1.0f ? To / D : Wind) * (ReedBend * K);
+					if (PlSpeed > 60.0f && K > Rustle) { Rustle = K; RustleAt = L; }
+				}
+			}
+		}
+		// se vencen deprisa y se levantan despacio
+		Now = FMath::Vector2DInterpTo(Now, Target, Dt, Target.SizeSquared() > Now.SizeSquared() ? 9.0f : 3.0f);
+		if ((Now - ReedApplied[i]).SizeSquared() < FMath::Square(0.04f)) continue;   // menos de cuatro centesimas de grado: no se toca
+		ReedApplied[i] = Now;
+		const float Ang = Now.Size();
+		if (Ang < 0.01f) { A->SetActorRotation(ReedBase[i]); continue; }
+		const FVector2D Dir = Now / Ang;
+		// inclinarse hacia Dir es girar sobre el eje horizontal perpendicular a Dir, con el pie quieto (el pivote de la
+		// malla esta en el suelo)
+		A->SetActorRotation(FQuat(FVector(-Dir.Y, Dir.X, 0.0f), FMath::DegreesToRadians(Ang)) * ReedBase[i]);
+	}
+	// el roce de los tallos al pasar entre ellos
+	if (Rustle > 0.2f && T - ReedRustleAt > 0.42f)
+	{
+		ReedRustleAt = T;
+		++ReedRustles;
+		PlaySfx(FString::Printf(TEXT("junco_roce_%d"), FMath::RandRange(1, 3)), RustleAt + FVector(0.0f, 0.0f, 90.0f), FMath::Clamp(0.25f + 0.5f * Rustle, 0.25f, 0.8f) * FMath::Clamp(PlSpeed / 300.0f, 0.4f, 1.0f));
+	}
+}
+
+int32 ATarsisDirector::ReedCount() const
+{
+	return Reeds.Num();
+}
+
+float ATarsisDirector::ReedLean(int32 Index) const
+{
+	return ReedLeanNow.IsValidIndex(Index) ? ReedLeanNow[Index].Size() : 0.0f;
+}
+
+FVector ATarsisDirector::ReedLocation(int32 Index) const
+{
+	return ReedHome.IsValidIndex(Index) ? ReedHome[Index] : FVector::ZeroVector;
+}
+
 void ATarsisDirector::MundoFisicoTick(float DeltaSeconds)
 {
 	DoorTick(DeltaSeconds);
 	TrastosTick(DeltaSeconds);
 	SwingLampsTick(DeltaSeconds);
 	MothsTick(DeltaSeconds);
+	ReedsTick(DeltaSeconds);
 }

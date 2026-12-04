@@ -13,6 +13,9 @@ import unreal
 V = unreal.Vector
 # sitio: (posición del jugador, punto al que mira)
 SITIOS = [
+    # tanda de fisicas (04-12-2026): donde empieza la mision, en la marisma: juncos que se mecen, el farol de la obra
+    # balanceandose con su sombra, polillas y el bote
+    ('inicio (marisma)', V(2100, -4200, 120), V(2330, -2130, 150)),
     ('entrada', V(500, 500, 120), V(3000, 2400, 150)),
     ('patio central', V(4300, 3500, 120), V(6600, 4100, 150)),
     ('barracon oeste', V(1900, 2350, 120), V(300, 2800, 120)),
