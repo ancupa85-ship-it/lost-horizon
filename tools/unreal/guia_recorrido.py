@@ -16,9 +16,14 @@ def leer(ruta):
     if not os.path.exists(p):
         return None
     lineas = io.open(p, encoding='utf-8', errors='replace').read().split('\n')
-    cab = [l.strip() for l in lineas[:4] if l.strip()]
+    cab = []
+    for l in lineas[:6]:
+        if l.startswith('['):
+            break
+        if l.strip():
+            cab.append(l.strip())
     pasos, act = [], None
-    for l in lineas[3:]:
+    for l in lineas[1:]:
         m = re.match(r'^\[(bien|FALLA)\]\s+(.*)$', l)
         if m:
             act = {'ok': m.group(1) == 'bien', 'titulo': m.group(2).strip(), 'det': [], 'pos': '', 'hora': '', 'aviso': '', 'objetivo': '', 'cartel': ''}
@@ -51,13 +56,13 @@ def main():
     for r in RUTAS:
         x = leer(r)
         if not x:
-            out.append('### `%s`\n\nSin cronica.\n' % r)
+            out.append('### `%s`\n\nSin crónica.\n' % r)
             continue
         cab, pasos = x
         mal = [p for p in pasos if not p['ok']]
         desc = ' '.join(cab[1:3]) if len(cab) > 1 else ''
         out.append('### `%s`: %s\n' % (r, limpio(desc, 300)))
-        out.append('%d pasos, %d fallos. Cronica del %s.\n' % (len(pasos), len(mal), cab[0].split(' - ')[-1] if cab else '?'))
+        out.append('%d pasos, %d fallos. Crónica del %s.\n' % (len(pasos), len(mal), cab[0].split(' - ')[-1] if cab else '?'))
         obj = None
         for i, p in enumerate(pasos, 1):
             if p['titulo'].startswith(('ningun texto pedido', 'el final queda guardado', 'arranca: la intro')):
