@@ -153,6 +153,9 @@ Lo encontró el recorrido automático. Todo está corregido, compilado y vuelto 
     a los doce segundos de subir.
 17. **El parte de SÉNECA decía «Nadie llegó a verlo. Hay quien duda de que existiera»** justo después de contar que lo
     recogieron en transmisiones. Ahora dice «Hasta que se entregó, nadie lo había visto dentro de la base».
+18. **Un consejo tapaba «TE HAN COGIDO».** A los dos segundos de la segunda captura salía encima el consejo de «PARTE
+    OÍDO» y no daba tiempo a leer que vuelves al punto de control. Ahora un consejo espera a que acabe el cartel
+    que acaba de salir, igual que los apuntes del mapa mental.
 
 ## Cómo se recorre
 

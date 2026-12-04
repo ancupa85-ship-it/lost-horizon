@@ -620,7 +620,8 @@ void ATarsisDirector::FinalesTick(float DeltaSeconds)
 			if (!FireLights[i]) continue;
 			// llama: dos senos desfasados por luz, que no parpadeen a la vez
 			const float F = 0.72f + 0.2f * FMath::Sin(FireT * (9.0f + i * 2.3f) + i * 1.7f) + 0.12f * FMath::Sin(FireT * (23.0f + i * 3.1f));
-			FireLights[i]->SetIntensity(FMath::Lerp(180.0f, 800.0f, FMath::Clamp(F, 0.0f, 1.0f)) * FMath::Clamp(FireT / 6.0f, 0.25f, 1.0f));
+			// (04-12-2026, vistas las capturas: con 180-800 lm el archivo salia quemado de luz y las llamas no se distinguian)
+			FireLights[i]->SetIntensity(FMath::Lerp(90.0f, 430.0f, FMath::Clamp(F, 0.0f, 1.0f)) * FMath::Clamp(FireT / 6.0f, 0.25f, 1.0f));
 		}
 		// las llamas, el humo y las chispas: planos que miran a la camara (tools/unreal/visual_fuego.py hace los materiales).
 		// Antes eran esferas con M_Ascua y M_Humo y se veian como globos de luz. Dos lenguas por asiento (una grande y
@@ -715,12 +716,17 @@ void ATarsisDirector::FinalesTick(float DeltaSeconds)
 			const bool bFloor = Seat.Z < 20.0f;
 			// respira: la altura sube y baja con dos senos desfasados por llama
 			const float F = 0.78f + 0.14f * FMath::Sin(FireT * (5.0f + s * 0.7f) + s * 2.1f) + 0.08f * FMath::Sin(FireT * (11.0f + i * 1.3f));
-			const float Wd = (bFloor ? 105.0f : 62.0f) * (bSmall ? 0.62f : 1.0f) * (0.85f + 0.07f * (s % 4)) * Grow;
-			const float Hg = (bFloor ? 215.0f : 125.0f) * (bSmall ? 0.7f : 1.0f) * F * Grow;
+			const float Wd = (bFloor ? 118.0f : 80.0f) * (bSmall ? 0.62f : 1.0f) * (0.85f + 0.07f * (s % 4)) * Grow;
+			const float Hg = (bFloor ? 215.0f : 138.0f) * (bSmall ? 0.7f : 1.0f) * F * Grow;
 			const FVector Side = bSmall ? FVector(34.0f * FMath::Sin(s * 1.9f), 6.0f, 0.0f) : FVector::ZeroVector;
 			M->SetVisibility(true);
 			Upright(M, Seat + Side + FVector(0.0f, 0.0f, -4.0f), Wd, Hg);
-			if (UMaterialInstanceDynamic* Dm = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0))) Dm->SetScalarParameterValue(TEXT("Brillo"), (bSmall ? 6.0f : 8.5f) * (0.75f + 0.5f * F));
+			if (UMaterialInstanceDynamic* Dm = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0)))
+			{
+				Dm->SetScalarParameterValue(TEXT("Brillo"), (bSmall ? 3.2f : 4.4f) * (0.75f + 0.5f * F));
+				// la llama que tienes pegada a la cara se aclara: si no, un plano entero de fuego te tapa la pantalla
+				Dm->SetScalarParameterValue(TEXT("Opacidad"), FMath::Clamp((FVector::Dist2D(Cam, Seat) - 45.0f) / 110.0f, 0.12f, 1.0f));
+			}
 		}
 		// el humo: cinco bocanadas se quedan bajo el techo del archivo y las demas salen por el tejado en columna, crecen,
 		// derivan con el viento y se deshacen

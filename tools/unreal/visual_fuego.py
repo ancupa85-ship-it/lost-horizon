@@ -44,9 +44,9 @@ float ancho = lerp(0.44, 0.03, pow(v, 0.65));
 float cuerpo = saturate(1.0 - abs(u + ladeo) / ancho);
 float punta = saturate(n2 * 1.55 + 0.62 - v * 1.5);
 float I = cuerpo * cuerpo * punta * smoothstep(0.0, 0.07, v) * smoothstep(0.0, 0.05, 0.5 - abs(u));
-float3 c = lerp(float3(1.0, 0.13, 0.015), float3(1.0, 0.48, 0.07), saturate(I * 1.8));
-c = lerp(c, float3(1.0, 0.86, 0.52), saturate(I * I * 1.7 - 0.3));
-return c * I;
+float3 c = lerp(float3(1.0, 0.16, 0.02), float3(1.0, 0.46, 0.06), saturate(I * 1.8));
+c = lerp(c, float3(1.0, 0.80, 0.36), saturate(I * I * 1.7 - 0.3));
+return float4(c, saturate(I * 2.6));     // rgb: el color; a: lo que tapa
 '''
 
 HUMO = RUIDO + '''
@@ -114,18 +114,31 @@ def custom(m, codigo, entradas, tipo, x, y, nombre):
 def llama():
     m = nuevo('M_Llama')
     m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
-    m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_ADDITIVE)
+    # Translucido, no aditivo (04-12-2026, vistas las capturas): sumada a una pared ya encendida por el fuego la llama
+    # no se distinguia, y de cerca echaba un velo naranja por toda la pantalla. Asi tapa lo que tiene detras.
+    m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT)
     m.set_editor_property('two_sided', True)
     uv = E(m, unreal.MaterialExpressionTextureCoordinate, -900, 0)
     t = E(m, unreal.MaterialExpressionTime, -900, 120)
     s = escalar(m, 'Semilla', 0.0, -900, 220)
     vel = escalar(m, 'Velocidad', 1.0, -900, 320)
-    cu = custom(m, LLAMA, ('UV', 'T', 'S', 'Vel'), unreal.CustomMaterialOutputType.CMOT_FLOAT3, -520, 80, 'TarsisLlama')
+    cu = custom(m, LLAMA, ('UV', 'T', 'S', 'Vel'), unreal.CustomMaterialOutputType.CMOT_FLOAT4, -520, 80, 'TarsisLlama')
     conecta(uv, cu, 'UV'); conecta(t, cu, 'T'); conecta(s, cu, 'S'); conecta(vel, cu, 'Vel')
-    b = escalar(m, 'Brillo', 9.0, -520, 360)
+    rgb = E(m, unreal.MaterialExpressionComponentMask, -360, 60)
+    for k, v in (('r', True), ('g', True), ('b', True), ('a', False)):
+        rgb.set_editor_property(k, v)
+    alfa = E(m, unreal.MaterialExpressionComponentMask, -360, 240)
+    for k, v in (('r', False), ('g', False), ('b', False), ('a', True)):
+        alfa.set_editor_property(k, v)
+    conecta(cu, rgb, ''); conecta(cu, alfa, '')
+    b = escalar(m, 'Brillo', 4.0, -520, 360)
     mu = E(m, unreal.MaterialExpressionMultiply, -220, 120)
-    conecta(cu, mu, 'A'); conecta(b, mu, 'B')
+    conecta(rgb, mu, 'A'); conecta(b, mu, 'B')
     mel.connect_material_property(mu, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    op = escalar(m, 'Opacidad', 1.0, -520, 460)      # el juego la baja en la llama que tienes pegada a la cara
+    mo = E(m, unreal.MaterialExpressionMultiply, -220, 300)
+    conecta(alfa, mo, 'A'); conecta(op, mo, 'B')
+    mel.connect_material_property(mo, '', unreal.MaterialProperty.MP_OPACITY)
     mel.recompile_material(m); eal.save_loaded_asset(m, False)
     nota('M_Llama')
 

@@ -402,6 +402,7 @@ void ATarsisDirector::SwingLampsSetup()
 		LampGustT.Add(FMath::FRandRange(2.0f, 9.0f));
 		LampWind.Add(It->ActorHasTag(WindTag));
 		LampCord.Add(Piece(Cyl, Iron));
+		LampSocket.Add(Piece(Cyl, Iron));
 		UStaticMeshComponent* Sh = Piece(Cone, Iron);
 		// la pantalla de chapa da sombra hacia arriba: la luz cae en un charco y el techo se queda a oscuras
 		if (Sh && bLampShadeShadow) Sh->SetCastShadow(true);
@@ -428,14 +429,21 @@ void ATarsisDirector::SwingLampsPlace()
 		const FVector Bulb = LampPivot[i] + Dir * LampLen[i];
 		L->SetActorLocation(Bulb, false, nullptr, ETeleportType::TeleportPhysics);
 		const FRotator Rot = FRotationMatrix::MakeFromZ(-Dir).Rotator();
+		// el cable llega a la punta de la pantalla; de la boca de la pantalla a la bombilla, el portalamparas
+		const float CordLen = FMath::Max(LampLen[i] - 16.0f - LampShadeGap, 4.0f);
 		if (UStaticMeshComponent* C = LampCord.IsValidIndex(i) ? LampCord[i].Get() : nullptr)
 		{
-			C->SetWorldTransform(FTransform(Rot, LampPivot[i] + Dir * (LampLen[i] - 14.0f) * 0.5f, FVector(0.012f, 0.012f, (LampLen[i] - 14.0f) / 100.0f)));
+			C->SetWorldTransform(FTransform(Rot, LampPivot[i] + Dir * CordLen * 0.5f, FVector(0.012f, 0.012f, CordLen / 100.0f)));
+		}
+		if (UStaticMeshComponent* K = LampSocket.IsValidIndex(i) ? LampSocket[i].Get() : nullptr)
+		{
+			const float SockLen = FMath::Max(LampShadeGap - 4.5f, 1.0f);
+			K->SetWorldTransform(FTransform(Rot, Bulb - Dir * (4.5f + SockLen * 0.5f), FVector(0.034f, 0.034f, SockLen / 100.0f)));
 		}
 		if (UStaticMeshComponent* S = LampShade.IsValidIndex(i) ? LampShade[i].Get() : nullptr)
 		{
 			// pantalla de chapa: un cono ancho y bajo, con la boca hacia abajo, por encima de la bombilla
-			S->SetWorldTransform(FTransform(Rot, Bulb - Dir * (8.0f + LampShadeGap), FVector(0.36f, 0.36f, 0.16f)));
+			S->SetWorldTransform(FTransform(Rot, Bulb - Dir * (8.0f + LampShadeGap), FVector(LampShadeRadius / 50.0f, LampShadeRadius / 50.0f, 0.16f)));
 		}
 		if (UStaticMeshComponent* B = LampBulb.IsValidIndex(i) ? LampBulb[i].Get() : nullptr)
 		{

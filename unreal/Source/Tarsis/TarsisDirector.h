@@ -4830,7 +4830,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
 	bool bLampShadeShadow = true;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
-	float LampShadeGap = 5.0f;
+	float LampShadeGap = 10.5f;
+	/** Radio de la boca de la pantalla (cm). Con la bombilla a LampShadeGap por debajo, decide hasta donde sube la luz por las paredes. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Fisicas")
+	float LampShadeRadius = 24.0f;
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Fisicas")
 	int32 LampPushes = 0;
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Fisicas")
@@ -4907,6 +4910,8 @@ private:
 	TArray<bool> LampWind;
 	UPROPERTY()
 	TArray<TObjectPtr<class UStaticMeshComponent>> LampCord;
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> LampSocket;
 	UPROPERTY()
 	TArray<TObjectPtr<class UStaticMeshComponent>> LampShade;
 	UPROPERTY()
