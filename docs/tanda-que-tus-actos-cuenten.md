@@ -263,3 +263,54 @@ comprobaciones. SÉNECA ante Alarcón se prueba al final de `prueba_jefatura`.
 - `tools/unreal/remoto/`: los guiones con que se maneja el editor desde fuera (abrir, compilar, pasar pruebas, lanzar
   un guion y esperar, y el registro de la tarjeta gráfica). Guardan y reponen las partidas de `Saved/SaveGames`.
 
+
+## Bloque 4, hecho (04-12-2026): la caja grande de cobertura
+
+**Qué había.** Las 29 casillas `c` del plano llevaban la caja de `tools/blender/modelos.py`: un bloque de 1,8 x 1,8 x 1,3 m
+con un marco liso y un travesaño en diagonal, que es el que se veía dentado.
+
+**De Fab, no.** La idea era un paquete gratuito de Fab, pero instalarlo pide la ventana de Fab del editor (no se puede
+hacer por código) y sus archivos no pueden ir a git. En el proyecto ya había cajas de Megascans y de Poly Haven, todas
+pequeñas (de 26 a 124 cm): estiradas a 1,8 m, las tablas saldrían del doble de su tamaño.
+
+**Rehecha en Blender** (`tools/blender/caja_grande.py`, dos variantes, 3992 triángulos cada una): un cajón de embalaje
+tabla a tabla.
+
+- Tres patines y un suelo: no apoya plana, y debajo queda una rendija de sombra.
+- Paredes de tablas verticales de 14 cm, cada una con su bisel y un pelo más metida o más salida que la de al lado.
+- Listones por fuera, dos en horizontal y tres en vertical por cara. Ninguno en diagonal.
+- Tapa de tablas con tres travesaños, y cantoneras de chapa en las esquinas.
+- Pintada de verde caqui, con alguna tabla repuesta sin pintar. Son cuatro instancias de `MI_madera` con otro tinte
+  (`MI_caja_oliva`, `MI_caja_oliva2`, `MI_caja_madera` y `MI_caja_liston`), así que no gasta ni una textura nueva.
+
+**En el nivel** (`tools/unreal/cajas.py`): quita las 29 cajas viejas y pone las nuevas en la carpeta «Cajas», con Nanite y
+colisión de caja. Van a escala para que la colisión ocupe la casilla entera (180 x 180 x 130 cm, comprobado): la
+cobertura, lo que ven los guardias y el mapa de navegación son los de antes. Giradas solo a 90 o 270 grados, porque la
+textura de tablas va alineada al mundo: así las tablas de la tapa quedan siempre a favor de la veta.
+
+**Ojo:** `montar_base.py` devuelve las cajas viejas. Después hay que pasar `cajas.py` otra vez.
+
+**Pruebas** de las familias afectadas (guardias, perímetro, cobertura, materia, armados, relleno y paso): **173 de 173**.
+
+**Rendimiento** (Épico con los píxeles de 1440p, editor recién abierto y a la vista; `medir.py`). Entre paréntesis, la
+medida de la puesta a punto del 01-12:
+
+| Sitio | fps medio / peor 1 % | VRAM de toda la tarjeta |
+|---|---|---|
+| entrada | 100,4 / 86,7 (100,0 / 85,4) | 6,9 GB |
+| patio central | 82,5 / 74,7 (78,7 / 68,9) | 6,9 GB |
+| barracón oeste | 83,1 / 74,5 (82,1 / 74,8) | 7,0 GB |
+| portón de entrada | 99,5 / 86,3 (95,0 / 83,6) | 6,9 GB |
+| portón de salida | 102,0 / 90,5 | 6,9 GB |
+| hangar | 79,2 / 72,4 (76,2 / 69,4) | 7,0 GB |
+| plaza de armas | 103,3 / 89,2 | 6,9 GB |
+| enfermería | 84,3 / 57,6 (85,1 / 55,7) | 7,0 GB |
+| camino con el camión | 92,0 / 81,0 | 7,0 GB |
+| **patio con guardias andando** (7 de 17) | **82,7 / 74,1** (76,2 / 65,2) | 7,0 GB |
+| patio con 3 dormidos con ragdoll | 83,2 / 73,8 | 7,0 GB |
+
+Las cajas nuevas no cuestan: el patio con guardias sube de 76 a 83 fps respecto al 01-12, y lo achaco a medir con el
+editor a la vista y sin NVIDIA Overlay ocupando memoria (entonces la tarjeta iba a 8,5 GB; ahora, a 7,0), no a las cajas.
+
+**Capturas:** `C:\LostHorizon\capturas-pcnuevo\actos_b4_caja_antes_*` y `actos_b4_caja_nueva_*` (de día, de noche y con
+linterna). `tools/unreal/foto.py` hace fotos sueltas de cualquier sitio del nivel.
