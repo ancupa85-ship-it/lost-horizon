@@ -251,3 +251,15 @@ si ardió el archivo y lo que hizo Alarcón, para «Ricino».
 `DecideEnding`), `prueba_final_incendio`, `prueba_final_seneca`, `prueba_final_ninive` y `prueba_final_rota`. 116
 comprobaciones. SÉNECA ante Alarcón se prueba al final de `prueba_jefatura`.
 
+**Cierre de los bloques 2 y 3 (04-12, por la mañana, tras el reinicio del PC).**
+
+- El fuego ya no son solo luces: lenguas de brasa sobre las estanterías, los archivadores, la mesa y el reguero, que
+  prenden una tras otra, y bocanadas de humo que salen por el tejado con un resplandor naranja encima. Es provisional
+  (esferas con `M_Ascua` y `M_Humo`): se rehace en la tanda de físicas y experiencia visual.
+- Con la noche acabada, el HUD de juego ya no asoma detrás de la tarjeta del final ni del parte.
+- Pruebas de las familias afectadas (papeles, jefatura y los cinco finales): **199 de 199**.
+- Capturas en `C:\LostHorizon\capturas-pcnuevo\actos_b1_*`, `actos_b2_*` y `actos_b3_*` (las toma
+  `tools/unreal/visual_finales.py`).
+- `tools/unreal/remoto/`: los guiones con que se maneja el editor desde fuera (abrir, compilar, pasar pruebas, lanzar
+  un guion y esperar, y el registro de la tarjeta gráfica). Guardan y reponen las partidas de `Saved/SaveGames`.
+

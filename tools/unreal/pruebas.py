@@ -6302,6 +6302,7 @@ def prueba_final_incendio():
     check('con el archivo quemado ya puedes irte, y el objetivo lo dice', d.can_leave() and 'arde' in str(d.objective()), d.objective())
     yield 8.5
     check('a los pocos segundos lo ven: la base en guardia', d.base_state() >= 1 and P('tension_t') > 200, P('tension_t'))
+    check('hay llamas en el papel y el humo sale por el tejado', d.fire_flames_on() >= 12 and d.fire_smoke_on() >= 1, '%d llamas, %d de humo' % (d.fire_flames_on(), d.fire_smoke_on()))
     bl = P('boat_loc')
     tp(bl.x, bl.y + 60); yield 0.4
     d.interact(); yield 0.5

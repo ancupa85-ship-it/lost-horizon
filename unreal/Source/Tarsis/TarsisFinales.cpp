@@ -32,6 +32,9 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Engine/StaticMesh.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 
@@ -58,6 +61,20 @@ bool ATarsisDirector::ArchiveBurned() const
 bool ATarsisDirector::CanLeave() const
 {
 	return bFile || ArchiveBurned();
+}
+
+int32 ATarsisDirector::FireFlamesOn() const
+{
+	int32 N = 0;
+	for (const UStaticMeshComponent* M : FireFlames) { if (M && M->IsVisible()) ++N; }
+	return N;
+}
+
+int32 ATarsisDirector::FireSmokeOn() const
+{
+	int32 N = 0;
+	for (const UStaticMeshComponent* M : FireSmoke) { if (M && M->IsVisible()) ++N; }
+	return N;
 }
 
 int32 ATarsisDirector::FireLightsOn() const
@@ -511,6 +528,12 @@ void ATarsisDirector::FinalesTick(float DeltaSeconds)
 	{
 		for (UPointLightComponent* Lc : FireLights) { if (Lc) Lc->DestroyComponent(); }
 		FireLights.Reset();
+		for (UStaticMeshComponent* M : FireFlames) { if (M) M->DestroyComponent(); }
+		FireFlames.Reset();
+		FireSeats.Reset();
+		for (UStaticMeshComponent* M : FireSmoke) { if (M) M->DestroyComponent(); }
+		FireSmoke.Reset();
+		if (FireGlow) { FireGlow->DestroyComponent(); FireGlow = nullptr; }
 		if (FireAudio) { FireAudio->Stop(); FireAudio = nullptr; }
 		bFireAlarm = false;
 	}
@@ -526,10 +549,11 @@ void ATarsisDirector::FinalesTick(float DeltaSeconds)
 				UPointLightComponent* Lc = NewObject<UPointLightComponent>(this);
 				Lc->SetMobility(EComponentMobility::Movable);
 				Lc->SetIntensityUnits(ELightUnits::Lumens);
-				Lc->SetIntensity(900.0f);
+				Lc->SetIntensity(500.0f);
 				Lc->SetAttenuationRadius(900.0f);
-				Lc->SetLightColor(FLinearColor(1.0f, 0.42f, 0.1f));
-				Lc->SetCastShadows(false);
+				Lc->SetLightColor(FLinearColor(1.0f, 0.34f, 0.06f));
+				// las dos primeras (una a cada lado del archivo) dibujan sombra: las estanterias bailan en la pared
+				Lc->SetCastShadows(FireLights.Num() < 2);
 				Lc->SetWorldLocation(P);
 				Lc->RegisterComponent();
 				FireLights.Add(Lc);
@@ -540,7 +564,89 @@ void ATarsisDirector::FinalesTick(float DeltaSeconds)
 			if (!FireLights[i]) continue;
 			// llama: dos senos desfasados por luz, que no parpadeen a la vez
 			const float F = 0.72f + 0.2f * FMath::Sin(FireT * (9.0f + i * 2.3f) + i * 1.7f) + 0.12f * FMath::Sin(FireT * (23.0f + i * 3.1f));
-			FireLights[i]->SetIntensity(FMath::Lerp(300.0f, 1500.0f, FMath::Clamp(F, 0.0f, 1.0f)) * FMath::Clamp(FireT / 6.0f, 0.25f, 1.0f));
+			FireLights[i]->SetIntensity(FMath::Lerp(180.0f, 800.0f, FMath::Clamp(F, 0.0f, 1.0f)) * FMath::Clamp(FireT / 6.0f, 0.25f, 1.0f));
+		}
+		// las llamas: lenguas de brasa (M_Ascua) sobre el papel de las estanterias, los archivadores, la mesa y el reguero
+		// de gasolina, que se van prendiendo una tras otra y tiemblan. El humo sale por el tejado en columna (M_Humo, que
+		// solo se ve donde le da luz: se la da el resplandor de encima del tejado, que ademas tine el patio de naranja)
+		if (FireFlames.Num() == 0 && !FireGlow)
+		{
+			static const FVector Seats[] = {
+				FVector(1510.0f, 3232.0f, 97.0f), FVector(1565.0f, 3232.0f, 147.0f), FVector(1530.0f, 3232.0f, 198.0f),
+				FVector(1715.0f, 3232.0f, 147.0f), FVector(1760.0f, 3232.0f, 198.0f),
+				FVector(1915.0f, 3232.0f, 97.0f), FVector(1960.0f, 3232.0f, 147.0f), FVector(1930.0f, 3232.0f, 198.0f),
+				FVector(1875.0f, 3518.0f, 80.0f), FVector(1700.0f, 3520.0f, 2.0f), FVector(1790.0f, 3700.0f, 2.0f),
+				FVector(1613.0f, 3958.0f, 190.0f), FVector(1858.0f, 3958.0f, 190.0f), FVector(1960.0f, 3960.0f, 212.0f),
+				FVector(2116.0f, 3905.0f, 68.0f), FVector(1480.0f, 3958.0f, 190.0f) };
+			UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+			UMaterialInterface* Ember = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tarsis/Materiales/M_Ascua.M_Ascua"));
+			UMaterialInterface* Smoke = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tarsis/Materiales/M_Humo.M_Humo"));
+			auto Make = [this, Sphere](UMaterialInterface* Mat, const FVector& P) -> UStaticMeshComponent*
+			{
+				UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
+				M->SetStaticMesh(Sphere);
+				M->SetMobility(EComponentMobility::Movable);
+				M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				M->SetCastShadow(false);
+				M->SetCanEverAffectNavigation(false);
+				M->SetWorldLocation(P);
+				M->SetWorldScale3D(FVector(0.01f));
+				if (Mat) M->SetMaterial(0, Mat);
+				M->RegisterComponent();
+				M->CreateDynamicMaterialInstance(0);
+				M->SetVisibility(false);
+				return M;
+			};
+			if (Sphere)
+			{
+				for (const FVector& P : Seats) { FireFlames.Add(Make(Ember, P)); FireSeats.Add(P); }
+				for (int32 i = 0; i < 12; ++i) FireSmoke.Add(Make(Smoke, FVector(1750.0f, 3600.0f, 420.0f)));
+			}
+			FireGlow = NewObject<UPointLightComponent>(this);
+			FireGlow->SetMobility(EComponentMobility::Movable);
+			FireGlow->SetIntensityUnits(ELightUnits::Lumens);
+			FireGlow->SetIntensity(0.0f);
+			FireGlow->SetAttenuationRadius(2200.0f);
+			FireGlow->SetLightColor(FLinearColor(1.0f, 0.38f, 0.08f));
+			FireGlow->SetCastShadows(false);
+			FireGlow->SetWorldLocation(FVector(1750.0f, 3600.0f, 480.0f));
+			FireGlow->RegisterComponent();
+		}
+		for (int32 i = 0; i < FireFlames.Num(); ++i)
+		{
+			UStaticMeshComponent* M = FireFlames[i];
+			if (!M || !FireSeats.IsValidIndex(i)) continue;
+			const float Grow = FMath::Clamp((FireT - 0.45f * i) / 4.0f, 0.0f, 1.0f);
+			if (Grow <= 0.02f) { M->SetVisibility(false); continue; }
+			const float F = 0.7f + 0.2f * FMath::Sin(FireT * (11.0f + i * 1.9f) + i * 2.1f) + 0.1f * FMath::Sin(FireT * (27.0f + i * 2.3f));
+			const float Wd = (0.2f + 0.035f * (i % 4)) * Grow;
+			const float Hg = Wd * (2.0f + 1.5f * F);
+			M->SetVisibility(true);
+			M->SetWorldScale3D(FVector(Wd, Wd * 0.8f, Hg));
+			M->SetWorldLocation(FireSeats[i] + FVector(2.5f * FMath::Sin(FireT * 7.0f + i), 2.5f * FMath::Cos(FireT * 5.3f + i * 2.0f), Hg * 42.0f));
+			if (UMaterialInstanceDynamic* Dm = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0))) Dm->SetScalarParameterValue(TEXT("Brillo"), 5.0f + 9.0f * F);
+		}
+		const float SmokeLife = 16.0f;
+		for (int32 i = 0; i < FireSmoke.Num(); ++i)
+		{
+			UStaticMeshComponent* M = FireSmoke[i];
+			if (!M) continue;
+			// cada bocanada sale a su tiempo (la primera, a los 6 s), sube, crece y se deshace; luego vuelve a salir
+			const float T = FireT - 5.0f + i * SmokeLife / FireSmoke.Num();
+			if (T < SmokeLife) { M->SetVisibility(false); continue; }
+			const float Age = FMath::Fmod(T, SmokeLife);
+			M->SetVisibility(true);
+			M->SetWorldLocation(FVector(1750.0f + 90.0f * FMath::Sin(i * 2.4f) + 14.0f * Age, 3600.0f + 120.0f * FMath::Cos(i * 1.7f) + 6.0f * Age, 400.0f + 95.0f * Age));
+			M->SetWorldScale3D(FVector(1.6f + 0.38f * Age));
+			if (UMaterialInstanceDynamic* Dm = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0)))
+			{
+				Dm->SetScalarParameterValue(TEXT("Opacidad"), 0.55f * FMath::Min(1.0f, Age * 1.2f) * (1.0f - Age / SmokeLife));
+			}
+		}
+		if (FireGlow)
+		{
+			const float G = 0.7f + 0.2f * FMath::Sin(FireT * 6.3f) + 0.1f * FMath::Sin(FireT * 17.0f);
+			FireGlow->SetIntensity(FMath::Lerp(2200.0f, 5200.0f, FMath::Clamp(G, 0.0f, 1.0f)) * FMath::Clamp((FireT - 3.0f) / 9.0f, 0.0f, 1.0f));
 		}
 		if (!FireAudio || !FireAudio->IsPlaying())
 		{

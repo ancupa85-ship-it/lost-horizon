@@ -2719,6 +2719,11 @@ public:
 	/** Luces del fuego encendidas ahora (pruebas). */
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Finales")
 	int32 FireLightsOn() const;
+	/** Llamas a la vista y bocanadas de humo subiendo ahora (pruebas). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Finales")
+	int32 FireFlamesOn() const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Finales")
+	int32 FireSmokeOn() const;
 	/** El bote de la brecha: donde empezaste la noche (se apunta solo) y a cuanto (cm) se puede volver a el. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Finales")
 	FVector BoatLoc = FVector::ZeroVector;
@@ -2736,6 +2741,14 @@ public:
 	void BurnDone();
 	UPROPERTY()
 	TArray<TObjectPtr<class UPointLightComponent>> FireLights;
+	// las llamas (lenguas de brasa sobre el papel), el humo que sale por el tejado y el resplandor que lo tine
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> FireFlames;
+	TArray<FVector> FireSeats;
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> FireSmoke;
+	UPROPERTY()
+	TObjectPtr<class UPointLightComponent> FireGlow;
 	UPROPERTY()
 	TObjectPtr<class UAudioComponent> FireAudio;
 	float FireT = 0.0f;

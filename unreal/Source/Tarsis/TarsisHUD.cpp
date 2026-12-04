@@ -79,6 +79,15 @@ void ATarsisHUD::DrawHUD()
 		DrawMenu(D);
 		return;
 	}
+	if (D && D->bDone && (D->bEndCard || D->bReport))
+	{
+		// la noche ha acabado: solo la tarjeta del final, el parte y el menu (sin el HUD de juego asomando detras)
+		DrawEnding(D);
+		DrawReport(D);
+		DrawMenu(D);
+		DrawDebug(D);
+		return;
+	}
 	DrawHiding(D);
 	DrawBox(D);
 	DrawBinoculars(D);
@@ -202,7 +211,7 @@ void ATarsisHUD::DrawEnding(ATarsisDirector* D)
 		const FString& L = D->EndCardLines[i];
 		const bool bSorolla = L.StartsWith(TEXT("~")), bStat = L.StartsWith(TEXT("="));
 		const FString T = (bSorolla || bStat) ? L.RightChop(1) : L;
-		const float Sc = (bStat ? 0.8f : bSorolla ? 0.95f : 1.05f) * S;
+		const float Sc = (bStat ? 0.95f : bSorolla ? 1.1f : 1.25f) * S;
 		const TArray<FString> Wr = Wrap(T, W, Sc);
 		for (int32 k = 0; k < Wr.Num(); ++k) Rows.Add({ Wr[k], bStat ? Dim : bSorolla ? Cold : Bone, Sc, (k == 0 && (bSorolla || (bStat && i > 0 && !D->EndCardLines[i - 1].StartsWith(TEXT("="))))) ? 22.0f * S : (k == 0 && !bStat ? 8.0f * S : 0.0f) });
 	}
