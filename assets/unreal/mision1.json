@@ -72,7 +72,7 @@
    ],
    "movie_caption_at": 3.0,
    "movie_caption_rate": 20.0,
-   "clamor_beam_scatter": 0.1,
+   "clamor_beam_scatter": 0.25,
    "clamor_glow_cd": 300.0,
    "clamor_glow_scatter": 1.0,
    "clamor_pillar_cd": 220000.0,
@@ -88,7 +88,11 @@
    ],
    "clamor_pillar_cone": 4.5,
    "latido_dip": 0.97,
-   "latido_over": 0.7
+   "latido_over": 1.0,
+   "clamor_core_gain": 1.1,
+   "clamor_shaft_gain": 1.1,
+   "clamor_pillar_scatter": 11.0,
+   "clamor_fog_distance": 24000.0
   },
   "guardias": {
    "*": {

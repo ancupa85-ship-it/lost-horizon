@@ -223,6 +223,10 @@ ESCENAS = {
              'un velo lo tapa todo: bajar; no se ven los haces: subir'),
             ('clamor_fog_scale', 'mul', 1.0, 6.0, 2.0, 'extinción de la niebla con luz mientras dura',
              'como el anterior, pero pesa más en lo cercano'),
+            ('clamor_fog_falloff', 'mul', 0.5, 5.0, 2.0, 'por cuánto se multiplica la caída de la niebla con la altura mientras dura (1 = la de la noche normal)',
+             'el cielo es un velo gris parejo: subir; la columna se pierde enseguida al subir o no se ve desde lejos: bajar', 1.0),
+            ('clamor_core_gain', 'mul', 0.2, 4.0, 2.0, 'cuánto alumbra el núcleo de la columna (lo más intenso, abajo)',
+             'de cerca el centro de la columna vira a salmón o a rosa: bajar; la columna es una banda pareja sin centro: subir', 1.8),
             ('clamor_fog_distance', 'mul', 6000.0, 30000.0, 2.0, 'hasta dónde llega la niebla con luz (cm)',
              'la columna no se ve o se corta vista desde lejos: subir'),
             ('clamor_beam_scatter', 'mul', 0.02, 2.0, 4.0, 'cuánto se ven en la niebla los haces de los focos de las torres (veces lo suyo)',
@@ -253,6 +257,15 @@ ESCENAS = {
         ],
     },
 }
+
+# Los remates del Clamor (06-12-2026, tanda «La noche antes»): la misma escena con otro prefijo y sus propias vueltas
+# (dos como mucho), desde los mismos sitios que «clamor». El revisor abre lo que quedó sin pasar: el charco del foco de
+# la torre y el latido (hilera y patio, en calma y en el golpe), los haces y el cielo con la voz y en la rotura, y la
+# columna de cerca y desde la plaza.
+ESCENAS['clamor2'] = dict(
+    ESCENAS['clamor'], prefijo='clamor2', titulo='El latido y el Clamor (remates)', planos_de='clamor', vueltas=2,
+    revisor=['hilera_calma', 'hilera_golpe', 'patio_calma', 'patio_golpe', 'hilera_voz', 'hilera_rotura', 'patio_oscuro',
+             'plaza_oscuro'])
 
 
 def criterios(esc):
@@ -629,12 +642,40 @@ if EN_EDITOR:
                    lambda d: d.get_editor_property('clamor_stage') != 0),
     }
 
+    VELOCIDAD = {}
+
+    def ojo_quieto(w, quieto):
+        # El latido dura una décima: jugando, el ojo (la exposición automática) no llega a adaptarse y el golpe se ve
+        # como una caída. Con el tiempo parado para la foto sí le daba tiempo (pasan segundos de reloj de verdad entre
+        # una toma y otra) y aclaraba la imagen: en «patio» el golpe salía casi igual que la calma (remates, 06-12-2026).
+        # Mientras dura el latido la exposición se queda donde estaba.
+        for v in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.PostProcessVolume):
+            try:
+                if not v.get_editor_property('unbound'):
+                    continue
+                st = v.get_editor_property('settings')
+                if quieto:
+                    VELOCIDAD[v.get_name()] = (st.get_editor_property('override_auto_exposure_speed_up'), st.get_editor_property('auto_exposure_speed_up'),
+                                               st.get_editor_property('override_auto_exposure_speed_down'), st.get_editor_property('auto_exposure_speed_down'))
+                    vals = (True, 0.02, True, 0.02)
+                elif v.get_name() in VELOCIDAD:
+                    vals = VELOCIDAD.pop(v.get_name())
+                else:
+                    continue
+                for k, x in zip(('override_auto_exposure_speed_up', 'auto_exposure_speed_up', 'override_auto_exposure_speed_down', 'auto_exposure_speed_down'), vals):
+                    st.set_editor_property(k, x)
+                v.set_editor_property('settings', st)
+            except Exception as e:
+                aviso('exposición: %s' % str(e)[:120])
+
     def suceso(w, d, nombre, momentos, vistos):
         arranca, reloj, activo = SUCESOS[nombre]
         primero = momentos[0][2][0].split('+')[0]
         if primero in M['planos']:
             yield from encuadrar(w, primero)
         yield from juego(w, 1.0)
+        if nombre == 'latido':
+            ojo_quieto(w, True)
         if not arranca(d):
             aviso('%s: no arranca' % nombre)
             return
@@ -654,6 +695,8 @@ if EN_EDITOR:
             dilatar(w, 1.0)
         dilatar(w, 1.0)
         yield from hasta(lambda: not activo(d), 240.0)
+        if nombre == 'latido':
+            ojo_quieto(w, False)
         yield from juego(w, 1.5)
 
     def pasos():
@@ -896,8 +939,8 @@ def cmd_cierre(esc, args):
 
 def cmd_captura(esc, args, cierre=False):
     n = int(args[0])
-    if not (1 <= n <= MAX_VUELTAS or cierre):
-        sys.exit('las vueltas van de 1 a %d' % MAX_VUELTAS)
+    if not (1 <= n <= esc.get('vueltas', MAX_VUELTAS) or cierre):
+        sys.exit('las vueltas van de 1 a %d' % esc.get('vueltas', MAX_VUELTAS))
     cfg = {'escena': esc['nombre'], 'vuelta': n}
     if '--solo' in args:
         cfg['solo'] = args[args.index('--solo') + 1].split(',')
@@ -921,6 +964,15 @@ def cmd_captura(esc, args, cierre=False):
                     if nombre not in ref:
                         ref[nombre] = info
                         de[nombre] = k
+        if esc.get('planos_de'):                 # los sitios de otra escena (la misma, con otro prefijo)
+            otra = dict(ESCENAS[esc['planos_de']], nombre=esc['planos_de'])
+            for k in range(1, MAX_VUELTAS + 2):
+                f = ruta(otra, k, 'manifiesto.json')
+                if os.path.exists(f):
+                    for nombre, info in (_leer(f).get('planos') or {}).items():
+                        if nombre not in ref:
+                            ref[nombre] = info
+                            de[nombre] = k
         if ref:
             cfg['planos'] = ref
             print('planos: %s' % ', '.join('%s (vuelta %d)' % (p, de[p]) for p in ref))
@@ -1171,8 +1223,8 @@ def cmd_veredicto(esc, args):
     _escribir(ruta(esc, n, 'manifiesto.json'), man)
     if pasa:
         print('hecho: «fijar %d» lleva sus ajustes a la misión' % n)
-    elif n >= MAX_VUELTAS:
-        print('se acabaron las %d vueltas: queda sin pasar %s' % (MAX_VUELTAS, ', '.join(fallan + faltan)))
+    elif n >= esc.get('vueltas', MAX_VUELTAS):
+        print('se acabaron las %d vueltas: queda sin pasar %s' % (esc.get('vueltas', MAX_VUELTAS), ', '.join(fallan + faltan)))
         # lo último que propuso queda apuntado, por si se quiere fijar sin revisar («fijar %d --propuestos»)
         sig = dict(man.get('ajustes') or {})
         sig.update(nuevos)

@@ -5354,6 +5354,23 @@ public:
 	float LatidoDip = 0.85f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
 	float LatidoOver = 0.4f;
+	/** El latido tambien se lleva la luna y el cielo (remates del 06-12-2026): en el patio, lejos de las farolas, el
+	 *  golpe no se notaba porque el muro y la fachada los alumbra la luna, que no caia. Cuanto cae en lo hondo del golpe
+	 *  (0 a 1) y cuanto se pasa al volver (por cada punto que se pasan las farolas). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float LatidoSkyDip = 0.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float LatidoSkyOver = 0.25f;
+	/** Por cuanto va multiplicada ahora la luz de la luna y del cielo (1 fuera del latido). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	float LatidoSkyK = 1.0f;
+	UPROPERTY()
+	TArray<TObjectPtr<class ULightComponent>> LatidoMoons;
+	UPROPERTY()
+	TArray<TObjectPtr<class USkyLightComponent>> LatidoSkies;
+	TArray<float> LatidoMoonBase, LatidoSkyBase;
+	/** K de las farolas en este fotograma; con K menor que cero, la luna y el cielo vuelven a lo suyo. */
+	void LatidoSky(float K);
 	/** Segundos al raso y en calma con el expediente antes del Clamor; con la base en alarma tarda ClamorAfterAlarm. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
 	float ClamorAfter = 2.5f;
@@ -5442,6 +5459,10 @@ public:
 	float ClamorFogScale = 2.4f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
 	float ClamorFogDistance = 16000.0f;
+	/** Por cuanto se multiplica la caida de la niebla con la altura mientras dura (1 = la de siempre): con mas, la
+	 *  niebla pesa abajo y el cielo no es un velo gris parejo (remates del Clamor, 06-12-2026). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorFogFalloff = 1.0f;
 	/** Los focos de las torres mientras dura. ClamorBeamScatter: por cuanto se multiplica lo que se ven sus haces en la
 	 *  niebla (1 = lo suyo, que en la niebla del Clamor es una barra blanca que tapa lo rojo; menos = un haz fino).
 	 *  ClamorBeamBoost: cuanto de lo que brillan de mas con la voz se les deja (1 = todo; 0 = nada). */
@@ -5616,6 +5637,7 @@ private:
 	UPROPERTY() TWeakObjectPtr<class UCameraComponent> ClamorCam;
 	FVector ClamorCamDelta = FVector::ZeroVector;
 	float ClamorFogDist0 = -1.0f;
+	float ClamorFalloff0 = -1.0f;
 	bool bClamorFog = false, bClamorWindows = false, bClamorHowl = false, bClamorAfter = false, bClamorTold = false;
 	float ClamorAfterT = 0.0f;               // lo de despues: las voces, la central, el dato, la llamada de Control
 	int32 ClamorAfterStep = 0;
@@ -5632,4 +5654,5 @@ private:
 	void ClamorAfterTick(float DeltaSeconds);
 	void LatidoTick(float DeltaSeconds);
 	bool ClamorFree() const;                 // nada que lo impida ahora (ni cine, ni captura, ni duelo, ni un papel delante)
+
 };

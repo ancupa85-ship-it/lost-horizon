@@ -603,6 +603,9 @@ void ATarsisGuard::BeginPlay()
 		// captura): ni se podía aprender ni dos medidas del mismo punto valían lo mismo
 		TowerT = SweepPhase;
 		if (TowerLight) LightPitch = TowerLight->GetActorRotation().Pitch;
+		// la penumbra del foco (remates del Clamor): del centro al borde, sin escalon. Solo el cono de dentro
+		if (USpotLightComponent* SP = TowerLight ? TowerLight->FindComponentByClass<USpotLightComponent>() : nullptr)
+			SP->SetInnerConeAngle(SP->OuterConeAngle * FMath::Clamp(GBeamInner, 0.0f, 1.0f));
 		if (HasSweepPath())
 		{
 			const ALight* LA = Cast<ALight>(TowerLight);

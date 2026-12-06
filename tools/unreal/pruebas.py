@@ -7074,7 +7074,10 @@ def prueba_clamor():
           '%.0f de %.0f / %.0f de %.0f' % (P('clamor_glow_now'), P('clamor_glow_cd'), P('clamor_pillar_now'), P('clamor_pillar_cd')))
     yield ('hasta', lambda: director().get_editor_property('clamor_stage') == 4, 5.0)
     on2, off2 = luces()
-    check('revientan todas, en cadena', P('clamor_popped') == n_farolas and len(on2) <= len(on0) - n_farolas, '%d de %d; quedan %s' % (P('clamor_popped'), n_farolas, on2))
+    # tanda «La noche antes»: las luces de las casetas de las torres laten y revientan con las farolas; llevan la etiqueta
+    # del relleno y luces() no las cuenta, así que se descuentan de las que tienen que faltar
+    casetas = len([a for a in unreal.GameplayStatics.get_all_actors_of_class(mundo(), unreal.Light) if a.actor_has_tag('luz_caseta')])
+    check('revientan todas, en cadena', P('clamor_popped') == n_farolas and len(on2) <= len(on0) - (n_farolas - casetas), '%d de %d (%d de caseta); quedan %s' % (P('clamor_popped'), n_farolas, casetas, on2))
     check('y a cada farola reventada se le apaga también la bombilla', d.clamor_covers_on() >= 6, d.clamor_covers_on())
     yield 1.1
     check('a oscuras, su luz roja se suelta de golpe: sube del hangar, enciende la chapa del tejado y asoma por la trampilla', P('clamor_glow_now') > 0.6 * P('clamor_glow_cd')

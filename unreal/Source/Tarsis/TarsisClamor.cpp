@@ -37,7 +37,10 @@
 #include "Components/LightComponent.h"
 #include "Components/LocalLightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/Light.h"
@@ -51,6 +54,7 @@
 float ATarsisGuard::GAweT = 0.0f;
 FVector ATarsisGuard::GAweAt = FVector::ZeroVector;
 float ATarsisGuard::GBeamMul = 1.0f;
+float ATarsisGuard::GBeamInner = 0.25f;
 
 namespace
 {
@@ -154,7 +158,10 @@ void ATarsisDirector::ClamorCollect()
 	{
 		ULocalLightComponent* L = Cast<ULocalLightComponent>(It->GetLightComponent());
 		if (!L || !L->IsVisible() || L->Intensity <= 0.0f) continue;
-		if (It->ActorHasTag(Truck) || It->ActorHasTag(Decor) || It->ActorHasTag(Flare)) continue;   // el camion va con su bateria; el relleno sigue a su farola
+		// el camion va con su bateria; el relleno sigue a su farola. Las luces de las garitas de las torres llevan la
+		// etiqueta del relleno pero no cuelgan de ninguna farola: eran las unicas que no caian en el latido
+		static const FName Cabin(TEXT("luz_caseta"));
+		if (It->ActorHasTag(Truck) || (It->ActorHasTag(Decor) && !It->ActorHasTag(Cabin)) || It->ActorHasTag(Flare)) continue;
 		if (Towers.Contains(static_cast<const AActor*>(*It))) continue;
 		Found.Add(L);
 	}
@@ -458,6 +465,8 @@ void ATarsisDirector::ClamorFog(float K)
 		if (!bClamorFog) return;
 		bClamorFog = false;
 		if (ClamorFogDist0 > 0.0f) F->SetVolumetricFogDistance(ClamorFogDist0);
+		if (ClamorFalloff0 > 0.0f) F->SetFogHeightFalloff(ClamorFalloff0);
+		ClamorFalloff0 = -1.0f;
 		SetWeather(Weather);   // la deja como la tenia el tiempo que hace
 		for (int32 i = 0; i < ClamorBeams.Num(); ++i)
 		{
@@ -477,6 +486,7 @@ void ATarsisDirector::ClamorFog(float K)
 		bClamorFog = true;
 		SetWeather(Weather);   // por si aun no se habia guardado la niebla de base
 		ClamorFogDist0 = F->VolumetricFogDistance;
+		ClamorFalloff0 = F->FogHeightFalloff;
 		F->SetVolumetricFog(true);
 		F->SetVolumetricFogDistance(FMath::Max(ClamorFogDist0, ClamorFogDistance));
 		if (IConsoleVariable* CV = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VolumetricFog"))) CV->Set(1, ECVF_SetByCode);
@@ -514,6 +524,7 @@ void ATarsisDirector::ClamorFog(float K)
 	if (BaseFog > 0.0f) F->SetFogDensity(FMath::Min(0.2f, BaseFog * Mul * FMath::Lerp(1.0f, ClamorFogDensity, K)));
 	F->SetVolumetricFogExtinctionScale((Weather == 2 ? 2.0f : 1.0f) * FMath::Lerp(1.0f, ClamorFogScale, K));
 	F->SetVolumetricFogScatteringDistribution(FMath::Lerp(Weather == 2 ? 0.6f : 0.4f, 0.55f, K));
+	if (ClamorFalloff0 > 0.0f) F->SetFogHeightFalloff(ClamorFalloff0 * FMath::Lerp(1.0f, FMath::Max(0.1f, ClamorFogFalloff), K));
 }
 
 void ATarsisDirector::ClamorLightsOfHers(float Glow, float Pillar)
@@ -732,6 +743,41 @@ bool ATarsisDirector::StartLatido(bool bForce)
 	return true;
 }
 
+void ATarsisDirector::LatidoSky(float K)
+{
+	if (K < 0.0f)
+	{
+		for (int32 i = 0; i < LatidoMoons.Num(); ++i) { if (LatidoMoons[i] && LatidoMoonBase.IsValidIndex(i)) LatidoMoons[i]->SetIntensity(LatidoMoonBase[i]); }
+		for (int32 i = 0; i < LatidoSkies.Num(); ++i) { if (LatidoSkies[i] && LatidoSkyBase.IsValidIndex(i)) LatidoSkies[i]->SetIntensity(LatidoSkyBase[i]); }
+		LatidoMoons.Reset(); LatidoSkies.Reset(); LatidoMoonBase.Reset(); LatidoSkyBase.Reset();
+		LatidoSkyK = 1.0f;
+		return;
+	}
+	if (LatidoSkyDip <= 0.0f && LatidoSkyOver <= 0.0f) return;
+	if (LatidoMoons.Num() == 0 && LatidoSkies.Num() == 0)
+	{
+		// la luna (o el sol) y la luz del cielo, con lo que daban al empezar el latido
+		for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+		{
+			ULightComponent* L = It->GetLightComponent();
+			if (!L || !L->IsVisible() || L->Intensity <= 0.0f) continue;
+			if (L->Mobility == EComponentMobility::Static) L->SetMobility(EComponentMobility::Movable);
+			LatidoMoons.Add(L);
+			LatidoMoonBase.Add(L->Intensity);
+		}
+		for (TActorIterator<ASkyLight> It(GetWorld()); It; ++It)
+		{
+			USkyLightComponent* L = It->GetLightComponent();
+			if (!L || !L->IsVisible() || L->Intensity <= 0.0f || L->Mobility == EComponentMobility::Static) continue;
+			LatidoSkies.Add(L);
+			LatidoSkyBase.Add(L->Intensity);
+		}
+	}
+	LatidoSkyK = K < 1.0f ? 1.0f - FMath::Clamp(LatidoSkyDip, 0.0f, 0.95f) * (1.0f - K) : 1.0f + FMath::Max(0.0f, LatidoSkyOver) * (K - 1.0f);
+	for (int32 i = 0; i < LatidoMoons.Num(); ++i) { if (LatidoMoons[i]) LatidoMoons[i]->SetIntensity(LatidoMoonBase[i] * LatidoSkyK); }
+	for (int32 i = 0; i < LatidoSkies.Num(); ++i) { if (LatidoSkies[i]) LatidoSkies[i]->SetIntensity(LatidoSkyBase[i] * LatidoSkyK); }
+}
+
 void ATarsisDirector::LatidoTick(float DeltaSeconds)
 {
 	LatidoT += DeltaSeconds;
@@ -756,7 +802,10 @@ void ATarsisDirector::LatidoTick(float DeltaSeconds)
 	ClamorFollowTick();
 	ClamorLampK = K;
 	LatidoLowK = FMath::Min(LatidoLowK, K);
-	ATarsisGuard::GBeamMul = K;
+	// los focos de las torres caen al cuadrado: lo que alumbran esta muy por encima del blanco de la imagen, y con la
+	// misma caida que las farolas su charco seguia blanco (la sonda del 06-12-2026: bajaban al 13 % y no se notaba)
+	ATarsisGuard::GBeamMul = K < 1.0f ? K * K : K;
+	LatidoSky(K);   // y la luna y el cielo, algo menos: el golpe se nota tambien donde no hay farolas
 	ClamorHushNow = FMath::FInterpTo(ClamorHushNow, T < 3.4f ? 0.85f : 0.0f, DeltaSeconds, 5.0f);
 	ClamorCamTick(ClamorShake * 0.7f * Kick);
 	if (LatidoSayT > 0.0f && T >= LatidoSayT)
@@ -779,6 +828,7 @@ void ATarsisDirector::LatidoTick(float DeltaSeconds)
 	ClamorCamTick(0.0f);
 	LatidoT = 0.0f;
 	ATarsisGuard::GBeamMul = 1.0f;
+	LatidoSky(-1.0f);
 	// Control lo ha visto en sus agujas (solo con el codec en vivo: no merece parar el juego)
 	if (bCodecLive && bCodecCalls && !CodecTaken.Contains(TEXT("latido"))) CodecRing(TEXT("latido"));
 }
@@ -823,6 +873,7 @@ void ATarsisDirector::ClamorAbort()
 	bClamorWindows = false;
 	ClamorStage = 0;
 	ClamorT = LatidoT = 0.0f;
+	LatidoSky(-1.0f);
 	ClamorAweT = 0.0f;
 	ClamorHushNow = 0.0f;
 	bClamorAfter = false;

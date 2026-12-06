@@ -241,3 +241,30 @@ las ocho; en la 3, con las mismas ocho, lo dio por bueno con los centinelas de �
 Los valores fijados están en `assets/unreal/mision1.json` (`ajustes.director`). Las hojas de antes y después
 (`clamor_antes_despues_<toma>.png`) comparan la vuelta 1 con la foto de cierre (`cierre`: las mismas tomas con los
 valores del nivel, sin revisor).
+
+## Segundo uso: los remates del Clamor (06-12-2026, tanda «La noche antes»)
+
+Escena `clamor2`: las mismas tomas y los mismos sitios que `clamor`, con **dos vueltas como máximo** y las ocho
+capturas reducidas de siempre. Se atacaban los cinco puntos que quedaron sin pasar. **Tampoco pasa entera**, y el
+revisor de la segunda vuelta fue más duro que el de la primera con imágenes casi iguales (10 de 16 y luego 7 de 16).
+Las guías, que son medidas y no opinión, quedan en 28 de 35.
+
+| Punto | Qué se hizo | Cómo queda |
+|---|---|---|
+| Penumbra de los focos de las torres (charco de borde duro) | El cono interior del foco pasa a ser la cuarta parte del exterior (`ATarsisGuard::GBeamInner`). El ángulo con el que el centinela **detecta** no se toca | Vuelta 1: T1 pasa. Vuelta 2: el revisor vuelve a ver una elipse dura, pero bajo una **farola** (no es el foco de la torre) y reflejos de lente en el cielo. Queda para arte |
+| Núcleo de la columna | Ganancia del núcleo y de las hebras a 1,1 (`clamor_core_gain`, `clamor_shaft_gain`), dispersión de la columna a 11 | De cerca, vuelta 1: «de bordes suaves y más intensa abajo». En la 2, desde «patio», «banda casi pareja». Subir más el núcleo (1,4) quema el 3 % de la imagen: se deja en 1,1 |
+| La luz del patio que no entraba en el latido | Las luces de las casetas de las torres entran en el latido (eran las únicas que no caían) y el haz de los focos cae con el cuadrado del golpe; la luna y el cielo bajan también (`LatidoSkyDip` 0,6) | Todas las luces de verdad caen al 6 % (`tools/unreal/sonda_latido.py`: solo quedan las linternas de dos guardias y el flexo de Alarcón). La medida de «patio» sigue en 128 frente a 163: lo que no cae es **una bombilla emisiva** colgada dentro del hangar y lo que alumbra. Pendiente |
+| Cielo con niebla que pese abajo | Probado con caída por altura (`ClamorFogFalloff` 2): dibujaba una banda horizontal en el cielo y debilitaba la columna de lejos | **Descartado a la primera**, como estaba mandado: el valor vuelve a 1 (el mecanismo se queda, apagado) |
+| Haces de las torres con la voz | Dispersión de los haces a 0,25 y niebla volumétrica hasta 240 m mientras dura | Con la voz y en la rotura los haces se leen bien (E1 y E2 pasan en las dos vueltas). A oscuras solo se ve claro uno de los dos (E5 falla) |
+
+Además, el rebote del latido sube a 1,0 (`latido_over`). Lo último que propuso el revisor (luz roja de la nave a 1 200
+cd, haces a 0,6, núcleo a 1,8) se probó a medias en una foto de cierre sin revisor y quemaba: **no se ha fijado**.
+
+La herramienta gana tres cosas: una escena puede tomar los sitios de otra (`planos_de`), puede tener su propio tope de
+vueltas (`vueltas`) y, en las tomas del latido, la exposición se queda quieta mientras el tiempo está parado (antes el
+ojo se adaptaba entre el golpe y la foto).
+
+**Sigue sin pasar** (para arte, no para más vueltas de números): la bombilla emisiva del hangar en el golpe del
+latido (E7), el segundo haz de torre a oscuras (E5), la luz roja de la nave derramándose por el suelo del patio (E4),
+el cielo parejo con la voz (F1) y las cuatro tomas «después», que son oscuras a propósito (las farolas del hangar no
+vuelven) y la guía de contraste las marca.

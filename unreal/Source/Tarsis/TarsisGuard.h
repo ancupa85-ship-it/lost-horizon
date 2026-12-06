@@ -464,6 +464,9 @@ public:
 	static float GAweT;
 	static FVector GAweAt;
 	static float GBeamMul;
+	/** Que parte del cono del foco de cada torre va a pleno brillo (el resto es penumbra). El cono de fuera, que es
+	 *  el que cuenta para el sigilo, no se toca. Con 0,67 (lo del nivel) el charco era una elipse de borde duro. */
+	static float GBeamInner;
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Clamor")
 	bool IsAwed() const { return bAwed && AweDelay <= 0.0f; }
 

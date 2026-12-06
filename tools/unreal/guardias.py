@@ -167,7 +167,7 @@ def centinelas(eas, cls):
                         c.set_editor_property('cast_shadows', not fuera)
                         c.set_editor_property('attenuation_radius', 6500.0)
                         c.set_editor_property('outer_cone_angle', 6.0 if fuera else 5.0)
-                        c.set_editor_property('inner_cone_angle', 4.0 if fuera else 3.5)
+                        c.set_editor_property('inner_cone_angle', 1.5 if fuera else 1.25)   # penumbra ancha (4 y 3,5 hasta el 06-12-2026: borde duro); el juego la pone igual al empezar (GBeamInner)
                     g.set_editor_property('tower_light', f)
                 else:
                     log('AVISO: no encuentro el foco de', t['name'], pu.get('rol'))
