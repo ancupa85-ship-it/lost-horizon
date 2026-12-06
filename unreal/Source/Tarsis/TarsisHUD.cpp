@@ -88,28 +88,39 @@ void ATarsisHUD::DrawHUD()
 		DrawDebug(D);
 		return;
 	}
+	// tanda «Persona real» 5: mientras ella clama la interfaz se aparta (ni paneles ni marcas ni barra: lo que se ve es
+	// lo que pasa). Quedan sus palabras, los subtitulos, los carteles y las cajas que esperan una respuesta
+	const bool bQuiet = D && D->UiQuietNow > 0.5f;
+	if (bQuiet) ++D->QuietFrames;
 	DrawHiding(D);
 	DrawBox(D);
 	DrawBinoculars(D);
-	DrawAim(D);
-	DrawItems(D);   // tanda I: el objeto en mano y el espejo
-	DrawTalk(D);
-	DrawMarked();
-	DrawLastKnown(D);
-	DrawHeard(D);
-	DrawLight(D, C && C->bIsCrouched);
-	DrawAlert();
-	DrawGuardMarks();
+	if (!bQuiet)
+	{
+		DrawAim(D);
+		DrawItems(D);   // tanda I: el objeto en mano y el espejo
+		DrawTalk(D);
+		DrawMarked();
+		DrawLastKnown(D);
+		DrawHeard(D);
+		DrawLight(D, C && C->bIsCrouched);
+		DrawAlert();
+		DrawGuardMarks();
+	}
 	DrawMessage(D);
-	DrawObjective(D);
-	DrawHint(D);
-	DrawPrompt(D);
+	if (!bQuiet)
+	{
+		DrawObjective(D);
+		DrawHint(D);
+		DrawPrompt(D);
+		DrawCompass(D);
+	}
 	DrawKeypad(D);
-	DrawExtras(D);
+	DrawExtras(D, bQuiet);
 	DrawRadioAsk(D);
 	DrawCellAsk(D);
 	DrawArmed(D);
-	DrawCodecRing(D);
+	if (!bQuiet) DrawCodecRing(D);
 	DrawCodecLive(D);
 	DrawMindMap(D);
 	DrawCodecMenu(D);
@@ -231,20 +242,20 @@ void ATarsisHUD::DrawEnding(ATarsisDirector* D)
 	}
 }
 
-void ATarsisHUD::DrawExtras(ATarsisDirector* D)
+void ATarsisHUD::DrawExtras(ATarsisDirector* D, bool bQuiet)
 {
 	if (!D) return;
 	const float S = UiScale();
 	// contador de fps (opción del menú), suavizado
 	const float Dt = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.0f;
 	if (Dt > 0.0f) FpsSmooth = FpsSmooth <= 0.0f ? 1.0f / Dt : FMath::Lerp(FpsSmooth, 1.0f / Dt, 0.05f);
-	if (D->bShowFps)
+	if (D->bShowFps && !bQuiet)
 	{
 		Text(FString::Printf(TEXT("%d FPS"), FMath::RoundToInt(FpsSmooth)), Canvas->ClipX - 20.0f * S - 90.0f * S, 12.0f * S,
 			FpsSmooth >= 55.0f ? FLinearColor(0.6f, 1.0f, 0.6f) : (FpsSmooth >= 30.0f ? FLinearColor(1.0f, 0.85f, 0.4f) : FLinearColor(1.0f, 0.4f, 0.3f)), 0.8f * S, false);
 	}
 	// ayuda de teclas, abajo del todo (opción del menú)
-	if (D->bShowHelp && !D->bKeypad && !D->bMenu)
+	if (D->bShowHelp && !D->bKeypad && !D->bMenu && !bQuiet)
 	{
 		Text(D->HelpLine(), Canvas->ClipX / 2.0f, Canvas->ClipY - 26.0f * S, FLinearColor(0.85f, 0.85f, 0.85f, 0.6f), 0.7f * S, true);
 	}
@@ -448,19 +459,35 @@ void ATarsisHUD::DrawHeard(ATarsisDirector* D)
 
 void ATarsisHUD::DrawObjective(ATarsisDirector* D)
 {
-	if (!D) return;
+	float PW = 0.0f, PH = 0.0f;
+	if (!ObjectiveBox(D, PW, PH)) return;
 	const FString O = D->Objective();
-	if (O.IsEmpty()) return;
 	const float S = UiScale();
 	const float X = 32.0f * S, Y = 28.0f * S;
 	UFont* F = GEngine ? GEngine->GetMediumFont() : nullptr;
 	const FString Side = D->SideObjective();
 	const FString SideT = Side.IsEmpty() ? FString() : TEXT("SECUNDARIA: ") + Side;
-	float W = 0.0f, H = 0.0f, W2 = 0.0f;
-	if (F) GetTextSize(O, W, H, F, 0.9f * S);
-	if (F && !SideT.IsEmpty()) GetTextSize(SideT, W2, H, F, 0.75f * S);
-	Panel(X, Y, FMath::Max(FMath::Max(W, W2), 140.0f * S) + 28.0f * S, (SideT.IsEmpty() ? 62.0f : 88.0f) * S, FLinearColor(0.0f, 0.0f, 0.0f, 0.45f));
-	Text(D->bDone ? TEXT("FIN") : TEXT("OBJETIVO"), X + 14.0f * S, Y + 6.0f * S, FLinearColor(0.95f, 0.8f, 0.4f), 0.8f * S);
+	// tanda «Persona real» 5: cuando el objetivo cambia se anuncia unos segundos (el panel se enciende, una barra ambar
+	// a la izquierda y «NUEVO OBJETIVO»): antes cambiaba en silencio y, si mirabas a otra parte, no te enterabas
+	const bool bNew = D->bClearUiRule && D->ObjectiveNewT > 0.0f && !D->bDone;
+	const float Now = GetWorld() ? (float)GetWorld()->GetRealTimeSeconds() : 0.0f;
+	const float Pulse = bNew ? 0.5f + 0.5f * FMath::Sin(Now * 6.0f) : 0.0f;
+	Panel(X, Y, PW, PH, bNew ? FLinearColor(0.10f + 0.07f * Pulse, 0.07f + 0.045f * Pulse, 0.0f, 0.66f) : FLinearColor(0.0f, 0.0f, 0.0f, 0.45f));
+	if (bNew)
+	{
+		Panel(X, Y, 4.0f * S, PH, FLinearColor(1.0f, 0.78f, 0.3f, 0.95f));
+		++D->ObjectiveNewFrames;
+	}
+	const FString Head = D->bDone ? FString(TEXT("FIN")) : (bNew ? D->Tx(TEXT("hud_objetivo_nuevo"), TEXT("NUEVO OBJETIVO")) : FString(TEXT("OBJETIVO")));
+	Text(Head, X + 14.0f * S, Y + 6.0f * S, bNew ? FLinearColor(1.0f, 0.9f, 0.55f) : FLinearColor(0.95f, 0.8f, 0.4f), 0.8f * S);
+	if (D->bClearUiRule && !D->bDone)
+	{
+		// la hora de la noche, a la derecha de la cabecera: hay cosas que dependen de ella y no estaba en ningun sitio
+		const FString Clock = D->ClockText(D->MissionTime);
+		float CW = 60.0f * S, CH = 0.0f;
+		if (F) GetTextSize(Clock, CW, CH, F, 0.7f * S);
+		Text(Clock, X + PW - 14.0f * S - CW, Y + 8.0f * S, FLinearColor(0.62f, 0.68f, 0.62f, 0.9f), 0.7f * S);
+	}
 	Text(O, X + 14.0f * S, Y + 30.0f * S, FLinearColor(1.0f, 1.0f, 1.0f), 0.9f * S);
 	if (!SideT.IsEmpty()) Text(SideT, X + 14.0f * S, Y + 60.0f * S, FLinearColor(0.7f, 0.85f, 1.0f), 0.75f * S);
 	// pistola de dardos, abajo a la derecha
@@ -533,6 +560,8 @@ void ATarsisHUD::DrawLight(ATarsisDirector* D, bool bCrouched)
 	FString Post = bCrouched ? FString(TEXT("AGACHADO - SILENCIOSO")) : (D
 		? FString::Printf(TEXT("DE PIE  (%s agacharte, %s correr)"), *D->ActionKeys[0].GetDisplayName().ToString(), *D->ActionKeys[4].GetDisplayName().ToString())
 		: FString(TEXT("DE PIE  (C agacharte, Shift correr)")));
+	// tanda «Persona real» 5: las teclas, solo los tres primeros minutos (luego ya se saben; estan en la ayuda de abajo)
+	if (!bCrouched && D && D->bClearUiRule && D->MissionTime > 180.0f) Post = TEXT("DE PIE");
 	FLinearColor PC = bCrouched ? FLinearColor(0.6f, 0.85f, 1.0f) : FLinearColor(0.7f, 0.7f, 0.7f);
 	if (!bCrouched && Nz > 0.0f)
 	{
@@ -543,7 +572,8 @@ void ATarsisHUD::DrawLight(ATarsisDirector* D, bool bCrouched)
 	if (D)
 	{
 		static const TCHAR* Wx[] = { TEXT("DESPEJADO"), TEXT("LLUVIA"), TEXT("NIEBLA") };
-		Text(FString::Printf(TEXT("%s (Y)"), Wx[FMath::Clamp(D->Weather, 0, 2)]), X + W - 120.0f * S, Y + 10.0f * S, FLinearColor(0.6f, 0.7f, 0.8f), 0.7f * S);
+		// (la Y cambia el tiempo: es una tecla de pruebas y con la regla de la interfaz clara no se anuncia)
+		Text(D->bClearUiRule ? FString(Wx[FMath::Clamp(D->Weather, 0, 2)]) : FString::Printf(TEXT("%s (Y)"), Wx[FMath::Clamp(D->Weather, 0, 2)]), X + W - 120.0f * S, Y + 10.0f * S, FLinearColor(0.6f, 0.7f, 0.8f), 0.7f * S);
 		// estado de la base, siempre a la vista (en vez de carteles): tranquila, en guardia (con los segundos) o en alerta
 		{
 			const int32 B = D->BaseState();
@@ -589,18 +619,14 @@ void ATarsisHUD::DrawAlert()
 	const float W = 460.0f * S;
 	// no pisar el panel del objetivo (arriba a la izquierda): con texto grande o en 4:3 se metía debajo de esta barra.
 	// Se aparta a la derecha si cabe y, si no, baja por debajo del objetivo (mismas medidas que DrawObjective)
+	ATarsisDirector* D = nullptr;
+	for (TActorIterator<ATarsisDirector> It(GetWorld()); It; ++It) { D = *It; break; }
 	{
-		ATarsisDirector* D = nullptr;
-		for (TActorIterator<ATarsisDirector> It(GetWorld()); It; ++It) { D = *It; break; }
-		UFont* F = GEngine ? GEngine->GetMediumFont() : nullptr;
-		if (D && F && !D->Objective().IsEmpty())
+		float OW = 0.0f, OH = 0.0f;
+		if (ObjectiveBox(D, OW, OH))
 		{
-			float OW = 0.0f, OH = 0.0f, OW2 = 0.0f;
-			GetTextSize(D->Objective(), OW, OH, F, 0.9f * S);
-			const FString Side = D->SideObjective();
-			if (!Side.IsEmpty()) GetTextSize(TEXT("SECUNDARIA: ") + Side, OW2, OH, F, 0.75f * S);
-			const float ObjRight = 32.0f * S + FMath::Max(FMath::Max(OW, OW2), 140.0f * S) + 28.0f * S;
-			const float ObjBottom = 28.0f * S + (Side.IsEmpty() ? 62.0f : 88.0f) * S;
+			const float ObjRight = 32.0f * S + OW;
+			const float ObjBottom = 28.0f * S + OH;
 			if (CX - W / 2.0f < ObjRight + 12.0f * S)
 			{
 				if (ObjRight + 12.0f * S + W <= Canvas->ClipX - 12.0f * S) CX = ObjRight + 12.0f * S + W / 2.0f;
@@ -608,12 +634,19 @@ void ATarsisHUD::DrawAlert()
 			}
 		}
 	}
+	// los rotulos los da el director (AlertLabel): con la interfaz clara dicen lo que pasa y nada mas
 	FString T = TEXT("TODO TRANQUILO");
 	FLinearColor Col(0.8f, 0.8f, 0.8f);
-	if (Worst == ETarsisGuardState::Alert && bSeen) { T = TEXT("!  TE HAN VISTO: ROMPE LA LINEA DE VISTA"); Col = FLinearColor(1.0f, 0.23f, 0.18f); }
-	else if (Worst == ETarsisGuardState::Alert) { T = TEXT("!  ALERTA POR RADIO: VAN CORRIENDO AL GENERADOR"); Col = FLinearColor(1.0f, 0.45f, 0.2f); }
-	else if (Worst == ETarsisGuardState::Search) { T = TEXT("TE BUSCAN: NO TE MUEVAS DE LA SOMBRA"); Col = FLinearColor(1.0f, 0.6f, 0.2f); }
-	else if (Worst == ETarsisGuardState::Suspicious) { T = TEXT("?  UN GUARDIA SOSPECHA"); Col = FLinearColor(1.0f, 0.82f, 0.23f); }
+	int32 Kind = -1;
+	if (Worst == ETarsisGuardState::Alert && bSeen) { Kind = 3; Col = FLinearColor(1.0f, 0.23f, 0.18f); }
+	else if (Worst == ETarsisGuardState::Alert) { Kind = 2; Col = FLinearColor(1.0f, 0.45f, 0.2f); }
+	else if (Worst == ETarsisGuardState::Search) { Kind = 1; Col = FLinearColor(1.0f, 0.6f, 0.2f); }
+	else if (Worst == ETarsisGuardState::Suspicious) { Kind = 0; Col = FLinearColor(1.0f, 0.82f, 0.23f); }
+	if (Kind >= 0)
+	{
+		static const TCHAR* Old[] = { TEXT("?  UN GUARDIA SOSPECHA"), TEXT("TE BUSCAN: NO TE MUEVAS DE LA SOMBRA"), TEXT("!  ALERTA POR RADIO: VAN CORRIENDO AL GENERADOR"), TEXT("!  TE HAN VISTO: ROMPE LA LINEA DE VISTA") };
+		T = D ? D->AlertLabel(Kind) : FString(Old[Kind]);
+	}
 	Panel(CX - W / 2.0f, Y, W, 52.0f * S, FLinearColor(0.0f, 0.0f, 0.0f, 0.5f));
 	Text(T, CX, Y + 6.0f * S, Col, 1.05f * S, true);
 	// sospecha del guardia más mosqueado
@@ -742,11 +775,15 @@ void ATarsisHUD::DrawHint(ATarsisDirector* D)
 {
 	// consejo del principio, bajo el objetivo (ATarsisDirector::HintTick)
 	if (!D || D->Hint.IsEmpty() || D->bMenu) return;
+	// tanda «Persona real» 5: de una en una. Mientras Control habla o el objetivo acaba de cambiar, el consejo espera
+	if (D->bClearUiRule && (D->bCodecTalk || D->ObjectiveNewT > 0.0f)) return;
 	const float S = UiScale();
 	UFont* F = GEngine ? GEngine->GetMediumFont() : nullptr;
 	float W = 300.0f * S, H = 0.0f;
 	if (F) GetTextSize(D->Hint, W, H, F, 0.8f * S);
-	const float X = 32.0f * S, Y = (D->SideObjective().IsEmpty() ? 98.0f : 124.0f) * S;
+	float OW = 0.0f, OH = 62.0f * S;
+	ObjectiveBox(D, OW, OH);
+	const float X = 32.0f * S, Y = 28.0f * S + (OH > 0.0f ? OH : 62.0f * S) + 8.0f * S;
 	Panel(X, Y, W + 28.0f * S, 34.0f * S, FLinearColor(0.05f, 0.08f, 0.02f, 0.55f));
 	Text(D->Hint, X + 14.0f * S, Y + 7.0f * S, FLinearColor(0.85f, 1.0f, 0.6f), 0.8f * S);
 }
@@ -762,6 +799,7 @@ void ATarsisHUD::DrawMindMap(ATarsisDirector* D)
 	const TArray<FString> Cards = D->MindCards();
 	const TArray<FString> Tabs = D->MindTabs();
 	const int32 Sel = FMath::Clamp(D->MindTab, 0, Tabs.Num() - 1);
+	const int32 Off = D->MindTabOffset();   // tanda «Persona real» 5: con la interfaz clara, delante van «AHORA» y «LA RADIO»
 	const float Mx = 40.0f * S, Top = 104.0f * S;
 	// con la hora: hay datos que dependen de ella (Moya reza de 02:00 a 02:10, los cubos salen a las 02:00) y el HUD no la ensena
 	Text(FString::Printf(TEXT("MAPA MENTAL   %d de %d datos   (%d comprobados)      %s"), D->FactsKnown(), D->Facts.Num(), D->FactsConfirmedCount(),
@@ -774,8 +812,8 @@ void ATarsisHUD::DrawMindMap(ATarsisDirector* D)
 	for (int32 i = 0; i < Tabs.Num(); ++i)
 	{
 		const float Ty = Top + i * Th;
-		bool bAny = i == 0 ? D->FactsKnown() > 0 : false;
-		if (i > 0) for (const FTarsisFact& F : D->Facts) { if (F.Card == Cards[i - 1] && D->FactKnown(F.Id)) { bAny = true; break; } }
+		bool bAny = i < Off ? (i == 0 || D->RadioLog.Num() > 0) : (i == Off ? D->FactsKnown() > 0 : false);
+		if (i > Off) for (const FTarsisFact& F : D->Facts) { if (F.Card == Cards[i - Off - 1] && D->FactKnown(F.Id)) { bAny = true; break; } }
 		if (i == Sel)
 		{
 			Panel(Mx, Ty, Lw, Th - 3.0f * S, FLinearColor(0.6f, 0.9f, 0.7f, 0.22f));
@@ -815,7 +853,29 @@ void ATarsisHUD::DrawMindMap(ATarsisDirector* D)
 		Rows.Last().After = 16.0f * S;
 	};
 	FString Card;
-	if (Sel == 0)
+	if (Sel < Off)
+	{
+		// «AHORA»: que toca y por que, adonde, lo que llevas, lo ultimo que dijo Control y lo ultimo que ha pasado. Y
+		// «LA RADIO»: lo que te han dicho por ella, conversacion a conversacion. Los renglones vienen del director
+		// (NowLines, RadioLines) con una marca delante: # titulo, > apartado, = lo que importa, - lo demas
+		const bool bNow = Sel == 0;
+		if (bNow) ++D->NowFrames; else ++D->RadioFrames;
+		for (const FString& Row : bNow ? D->NowLines() : D->RadioLines())
+		{
+			if (Row.IsEmpty()) continue;
+			const TCHAR Mk = Row[0];
+			const FString T = Row.Mid(1);
+			if (Mk == TEXT('#')) Add(T, Head, 1.15f * S, 0.0f, 12.0f * S);
+			else if (Mk == TEXT('>'))
+			{
+				if (Rows.Num() > 0) Rows.Last().After += 12.0f * S;
+				Add(T, Amber, 0.8f * S, 0.0f, 6.0f * S);
+			}
+			else if (Mk == TEXT('=')) Add(T, Conf, Body, 0.0f, 6.0f * S);
+			else Add(T, Heard, Small * 1.06f, 0.0f, 4.0f * S);
+		}
+	}
+	else if (Sel == Off)
 	{
 		Add(TEXT("TODOS LOS DATOS"), Head, 1.1f * S, 0.0f, 10.0f * S);
 		Add(TEXT("[OK] comprobado      [~] solo oido"), Dim, Small, 0.0f, 10.0f * S);
@@ -835,7 +895,7 @@ void ATarsisHUD::DrawMindMap(ATarsisDirector* D)
 	}
 	else
 	{
-		Card = Cards[Sel - 1];
+		Card = Cards[Sel - Off - 1];
 		Add(Card.ToUpper(), Head, 1.15f * S, 0.0f, 12.0f * S);
 		Add(TEXT("LO QUE SABES"), Amber, 0.8f * S, 0.0f, 6.0f * S);
 		int32 Known = 0, Total = 0;
@@ -1038,10 +1098,20 @@ void ATarsisHUD::DrawArmed(ATarsisDirector* D)
 	{
 		const FString T = D->bFleeing ? D->Tx(TEXT("hud_disparan"), TEXT("TE DISPARAN  -  CUBRETE"))
 			: D->ArrestGuard ? D->Tx(TEXT("hud_detienen"), TEXT("QUIETO  -  VIENEN A DETENERTE"))
+			: (D->bHumanRule && D->FleeWarnT > 0.0f) ? D->Tx(TEXT("hud_alto2"), TEXT("ULTIMO AVISO  -  QUIETO O DISPARA"))
 			: D->Tx(TEXT("hud_alto"), TEXT("ALTO!  TE APUNTAN  -  QUIETO O DISPARAN"));
 		const float W = 620.0f * S, H = 44.0f * S, X = Canvas->ClipX / 2.0f - W / 2.0f, Y = 96.0f * S;
 		Panel(X, Y, W, H, D->bFleeing ? FLinearColor(0.35f, 0.02f, 0.02f, 0.85f) : FLinearColor(0.0f, 0.0f, 0.0f, 0.7f));
 		Text(T, Canvas->ClipX / 2.0f, Y + 10.0f * S, D->bFleeing ? FLinearColor(1.0f, 0.9f, 0.85f) : FLinearColor(1.0f, 0.8f, 0.4f), 1.0f * S, true);
+	}
+	// tanda «Persona real» 4: el parte por radio se ve venir. Mientras habla, la raya se llena; si lo callas antes, no sale
+	if (D->bHumanRule && D->CallT > 0.0f && !D->bCapturing)
+	{
+		const float A = 1.0f - FMath::Clamp(D->CallT / FMath::Max(D->RadioCallSeconds, 0.1f), 0.0f, 1.0f);
+		const float W = 620.0f * S, H = 34.0f * S, X = Canvas->ClipX / 2.0f - W / 2.0f, Y = 146.0f * S;
+		Panel(X, Y, W, H, FLinearColor(0.0f, 0.0f, 0.0f, 0.7f));
+		Panel(X, Y + H - 4.0f * S, W * A, 4.0f * S, FLinearColor(1.0f, 0.55f, 0.15f, 0.95f));
+		Text(D->Tx(TEXT("hud_parte"), TEXT("{0} DA EL PARTE POR RADIO"), { D->CallerName().ToUpper() }), Canvas->ClipX / 2.0f, Y + 6.0f * S, FLinearColor(1.0f, 0.75f, 0.45f), 0.8f * S, true);
 	}
 	if (D->Wounds > 0)
 	{
@@ -1226,7 +1296,8 @@ void ATarsisHUD::DrawCodecLive(ATarsisDirector* D)
 	if (!D || !D->bCodecLive || D->bCodec || D->bMenu || D->bEndCard || D->bReport) return;
 	const float S = UiScale();
 	const float Now = GetWorld() ? (float)GetWorld()->GetRealTimeSeconds() : 0.0f;
-	const float W = FMath::Min(660.0f * S, Canvas->ClipX * 0.44f);
+	// tanda «Persona real» 5: con la interfaz clara la franja es algo mas estrecha (tapa menos patio)
+	const float W = D->bClearUiRule ? FMath::Min(600.0f * S, Canvas->ClipX * 0.38f) : FMath::Min(660.0f * S, Canvas->ClipX * 0.44f);
 	const float X = Canvas->ClipX - W - 28.0f * S, Y = 96.0f * S;
 	UFont* F = GEngine ? GEngine->GetMediumFont() : nullptr;
 	if (!D->bCodecTalk)
@@ -1245,7 +1316,9 @@ void ATarsisHUD::DrawCodecLive(ATarsisDirector* D)
 	}
 	if (!D->CodecLines.IsValidIndex(D->CodecIdx)) return;
 	const ATarsisDirector::FCodecLine& L = D->CodecLines[D->CodecIdx];
-	const float PS = 96.0f * S;                 // el retrato
+	// lo que dice ella (y lo que tu le contestas en su frecuencia) no va en la franja: solo las palabras, en medio
+	if (D->bClearUiRule && L.Freq.StartsWith(TEXT("000"))) { DrawVoice(D); return; }
+	const float PS = (D->bClearUiRule ? 80.0f : 96.0f) * S;   // el retrato
 	const float TS = 0.95f * S;                 // la letra
 	const float TX = X + PS + 32.0f * S;        // donde empieza el texto
 	const float LH = 28.0f * S;

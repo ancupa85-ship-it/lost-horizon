@@ -152,10 +152,20 @@ void ATarsisDirector::SetupPlayer()
 void ATarsisDirector::IntroText()
 {
 	auto K = [this](int32 I) { return ActionKeys[I].GetDisplayName().ToString(); };
+	const bool bCall = bCodecCalls && MissionTime < 5.0f && !CodecTaken.Contains(TEXT("inicio"));
+	if (bClearUiRule)
+	{
+		// tanda «Persona real» 5: dos renglones en vez de siete. Lo demas ya esta en pantalla cuando hace falta: las
+		// teclas en la linea de abajo, el objetivo en su panel, el porque en la pagina «AHORA» del mapa, y lo primero
+		// que hay que hacer lo dice Control, que llama enseguida
+		if (bCall) ShowMessage(Tx(TEXT("intro_breve"), TEXT("TARSIS, DE NOCHE\nControl te llama por la radio: se coge sola, o ya con {0}. Con {1} abres el mapa: en AHORA esta siempre lo que toca y por que."), { K(7), K(9) }), 9.0f);
+		else ShowMessage(Tx(TEXT("intro_breve_sin"), TEXT("TARSIS, DE NOCHE\nCon {0} abres el mapa: en AHORA esta siempre lo que toca y por que."), { K(9) }), 8.0f);
+	}
+	else
 	ShowMessage(Tx(TEXT("intro"), TEXT("TARSIS, DE NOCHE\nEstas fuera del muro norte, frente a la brecha. En la obra de la brecha hay una cizalla: con ella se cortan las vallas.\nBusca la sombra. Agachado ({0}) te ven menos.\nEl expediente LH-07 esta en el archivo de la jefatura. La llave la lleva el sargento Ibarra.\n{1} lanza una piedra para distraer. {2} prismaticos: marca a los guardias que mires.\nTus pasos se oyen: corriendo ({3}) y sobre la gravilla mas que dentro. Agachado, nada.\nP: pausa, opciones, controles y cargar el ultimo punto de control."),
 		{ K(0), K(2), K(3), K(4) }), 11.0f);
 	// Control llama al empezar (no al cargar un punto de control). No para el juego: se coge con la R
-	if (bCodecCalls && MissionTime < 5.0f && !CodecTaken.Contains(TEXT("inicio")))
+	if (bCall)
 	{
 		FTimerHandle H;
 		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]() { if (bCodecCalls && !CodecTaken.Contains(TEXT("inicio"))) CodecRing(TEXT("inicio")); }), 6.0f, false);
@@ -180,6 +190,7 @@ void ATarsisDirector::ShowMessage(const FString& Text, float Seconds)
 	Message = Text;
 	MessageT = Seconds;
 	MessageAge = 0.0f;
+	if (Seconds > 0.0f) JournalAdd(Text);   // tanda «Persona real» 5: lo que sale en pantalla queda en el diario de la noche
 }
 
 void ATarsisDirector::FactNote(const FString& Text, float Seconds)
@@ -416,6 +427,7 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	DetectTick();
 	HintTick();
 	HintsTick(DeltaSeconds);      // tanda «Persona real»: las pistas de Control si pasa un rato sin avanzar
+	ClearUiTick(DeltaSeconds);    // tanda «Persona real» 5: el objetivo que cambia, el diario y la interfaz que se aparta
 	HideTick();
 	RideTick();
 	RideFeelTick(DeltaSeconds);
@@ -517,6 +529,7 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	AimTick(DeltaSeconds);
 	ThirdTick(DeltaSeconds);
 	ArmedTick(DeltaSeconds);
+	HumanTick(DeltaSeconds);         // tanda «Persona real» 4: el parte por radio y las reglas del guardia que reacciona como una persona
 	ClimbTick(DeltaSeconds);
 	DebugTick(DeltaSeconds);      // menu de pruebas (F1): tiempo x4/x8, invisible
 	MundoFisicoTick(DeltaSeconds);   // puertas que giran, trastos que suenan y lamparas que se balancean
@@ -1970,11 +1983,15 @@ void ATarsisDirector::GuardSay(ATarsisGuard* G, const FString& Key, bool bRadio)
 		|| Key == TEXT("tengo") || Key == TEXT("cuerpo") || Key == TEXT("farol") || Key == TEXT("farola") || Key == TEXT("apoyo") || Key == TEXT("voy") || Key == TEXT("perdido") || Key == TEXT("despierta")
 		|| Key == TEXT("sinradio") || Key == TEXT("emisora") || Key == TEXT("antena") || Key == TEXT("antena_ve") || Key == TEXT("gasoil") || Key == TEXT("falta") || Key == TEXT("nirastro") || Key == TEXT("nirastro_solo") || Key == TEXT("lata") || Key == TEXT("tropiezo") || Key == TEXT("trampa") || Key == TEXT("tabaco") || Key == TEXT("sueno") || Key == TEXT("valla") || Key == TEXT("desarmado") || Key == TEXT("mifusil") || Key == TEXT("fusil") || Key == TEXT("papeles") || Key == TEXT("pase") || Key == TEXT("registro")
 		|| Key == TEXT("atacado") || Key == TEXT("desvela")   // tanda «Persona real»
-		|| Key == TEXT("latido") || Key == TEXT("clamor_1") || Key == TEXT("clamor_2");
+		|| Key == TEXT("latido") || Key == TEXT("clamor_1") || Key == TEXT("clamor_2")
+		|| Key == TEXT("susto") || Key == TEXT("alguien") || Key == TEXT("quienva") || Key == TEXT("altodisparo") || Key == TEXT("intruso") || Key == TEXT("seque");   // «Persona real» 4
 	if (!bUrgent && FPlatformTime::Seconds() < VoicesQuietUntil) return;   // tanda Q: callados justo tras la contra o el remate
 	FString& Prev = VoicePrev.FindOrAdd(K);
 	// tras avisar por radio del cuerpo, la alarma que sigue no lo pisa con un «¡alto!»
 	if (Now < Next && (!bUrgent || Prev == TEXT("suelo"))) return;
+	// tanda «Persona real» 4: ni las urgentes se dicen dos veces seguidas (el alto lo daban a la vez el que cambia de
+	// estado y el que te encanona: salia doblado)
+	if (bHumanRule && Now < Next && Prev == Key) return;
 	Prev = Key;
 	Next = Now + 3.5f;
 	FString Who = G->bTowerSentry ? TEXT("centinela") : G->GuardName.ToLower();
@@ -2040,6 +2057,13 @@ void ATarsisDirector::GuardSay(ATarsisGuard* G, const FString& Key, bool bRadio)
 	else if (Key == TEXT("latido")) T = TEXT("Ya esta otra vez... Yo no he oido nada.");
 	else if (Key == TEXT("clamor_1")) T = TEXT("Madre de Dios... Nunca habia sido asi.");
 	else if (Key == TEXT("clamor_2")) T = TEXT("Calla. Aqui no ha pasado nada. Ha sido el generador.");
+	else if (Key == TEXT("susto")) T = TEXT("Eh!");
+	else if (Key == TEXT("alguien")) T = TEXT("Ahi habia alguien... Quien anda ahi?");
+	else if (Key == TEXT("quienva")) T = TEXT("Alto! Quien vive?");
+	else if (Key == TEXT("altodisparo")) T = TEXT("Alto o disparo!");
+	else if (Key == TEXT("intruso")) T = TEXT("Central, intruso a la vista. Mandad apoyo.");
+	else if (Key == TEXT("seque")) T = TEXT("Se que estas ahi. Sal despacio.");
+	else if (Key == TEXT("nadie_visto")) T = TEXT("Nada... Pero aqui habia alguien.");
 	else T = Key;
 	T = Tx(FName(*(TEXT("voz_") + Key)), *T);
 	const FString Name = G->bTowerSentry ? Tx(TEXT("nombre_centinela"), TEXT("CENTINELA")) : G->GuardName.ToUpper();
@@ -3680,6 +3704,8 @@ void ATarsisDirector::Checkpoint(const FString& Name)
 	S->CodecTaken = CodecTaken;
 	S->Weather = Weather;
 	S->Flags = FlagList();
+	S->Journal = Journal;     // tanda «Persona real» 5: el diario de la noche y lo dicho por la radio, como estaban
+	S->RadioLog = RadioLog;
 	SaveItems(S);   // tanda J: objetos, trampas puestas y cortes de la malla
 	// en memoria siempre. Con el menu de pruebas usado el punto vale para esta partida pero no se guarda en disco, y
 	// «cargar punto de control» cargaba entonces la partida del disco, que era la de otro dia
@@ -3754,6 +3780,7 @@ bool ATarsisDirector::LoadCheckpoint()
 	LoadItems(S);   // tanda J
 	Darts = S->Darts;
 	MissionTime = S->MissionTime;
+	RadioLog = S->RadioLog;   // tanda «Persona real» 5: lo dicho despues del punto de control no ha pasado (el diario, al final)
 	Captures = FMath::Max(Captures, S->Captures);
 	// lo que quitaron los puntos ya usados (puertas abiertas, carta y expediente cogidos) y la puerta del archivo
 	bDoorSnap = true;   // las puertas que ya estaban abiertas aparecen abiertas, sin girar
@@ -3786,6 +3813,9 @@ bool ATarsisDirector::LoadCheckpoint()
 			PendingOff.Remove(BL);
 		}
 	}
+	// las que fundio el Clamor van con la bandera cargada: fundidas si en esa partida ya habia pasado; de vuelta si no
+	ClamorDeadSync();
+	ClearUiReset();   // el objetivo que hay tras cargar no es «nuevo»
 	// tanda 32: las llamadas ya cogidas son las del punto de control (antes, al cargar, Control repetia las suyas)
 	CloseCodec();
 	CodecHeld.Reset();
@@ -3819,6 +3849,9 @@ bool ATarsisDirector::LoadCheckpoint()
 	TensionT = 0.0f;
 	if (TruckParts.Num() > 0) TruckReset(FMath::Min(TruckInterval, 45.0f));   // el camión no se guarda: vuelve a esperar fuera
 	ShowMessage(Tx(TEXT("partida_cargada"), TEXT("PARTIDA CARGADA\nUltimo punto de control: {0}."), { CheckpointName }), 3.5f);
+	// tanda «Persona real» 5: el diario, como estaba en el punto de control (lo apuntado despues no ha pasado; y el aviso
+	// de la carga, que acaba de salir, no es cosa de la noche)
+	Journal = S->Journal;
 	return true;
 }
 
@@ -4236,7 +4269,7 @@ FString ATarsisDirector::HelpLine() const
 	if (bHasTorch) S += FString::Printf(TEXT("   %s linterna"), *K(6));
 	if (HasFlag(FName(TEXT("caja")))) S += FString::Printf(TEXT("   %s caja"), *K(8));
 	if (bLeanRule) S += FString::Printf(TEXT("   %s %s asomarse"), *K(11), *K(12));
-	if (FactsLearned > 0 || FactsKnown() > 0) S += FString::Printf(TEXT("   %s mapa"), *K(9));
+	if (bClearUiRule || FactsLearned > 0 || FactsKnown() > 0) S += FString::Printf(TEXT("   %s mapa"), *K(9));   // con la interfaz clara, desde el principio: lleva «AHORA»
 	if (bPowerOff) S += TEXT("   sin luz: busca la sombra de las linternas");
 	S += FString::Printf(TEXT("   %s radio   P pausa"), *K(7));
 	return S;
@@ -4303,7 +4336,7 @@ void ATarsisDirector::DetectTick()
 			if (It->State == ETarsisGuardState::Alert && !It->bRadioCall && !It->bAlly) ++Detections;
 			// lo que dicen: «¡alto!» al verte, «¿quién anda ahí?» o «¿qué ha sido eso?» al mosquearse, y al dejarlo
 			// «aquí no hay nadie» o, si fue por un ruido, «habrá sido el viento»
-			if (It->State == ETarsisGuardState::Alert && !It->bRadioCall) GuardSay(*It, TEXT("alto"));
+			if (It->State == ETarsisGuardState::Alert && !It->bRadioCall) GuardSay(*It, HaltBark());
 			else if (It->State == ETarsisGuardState::Suspicious && Before != ETarsisGuardState::Alert) GuardSay(*It, It->bInvestigate ? TEXT("ruido") : TEXT("quien"));
 			else if (It->State == ETarsisGuardState::Return && Before == ETarsisGuardState::Search) GuardSay(*It, It->bNoiseSearch ? TEXT("viento") : TEXT("nadie"));
 			else if (It->State == ETarsisGuardState::Search && Before == ETarsisGuardState::Alert && !It->bRadioCall) GuardSay(*It, TEXT("perdido"));
@@ -4524,6 +4557,7 @@ void ATarsisDirector::CentralSay(const FString& Key, const FString& Text, float 
 	VoiceLog.Add(LastVoice);
 	if (VoiceLog.Num() > 30) VoiceLog.RemoveAt(0);
 	SaySubtitle(Tx(TEXT("nombre_central"), TEXT("CENTRAL (RADIO)")), Text);
+	JournalAdd(Tx(TEXT("diario_central"), TEXT("LA CENTRAL, POR LA RADIO: {0}"), { Text }));   // lo que sabe la base, al diario
 }
 
 // ---------------------------------------------------------------- te cogen: escena en vez de teletransporte en seco

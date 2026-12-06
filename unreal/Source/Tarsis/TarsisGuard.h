@@ -467,6 +467,64 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Clamor")
 	bool IsAwed() const { return bAwed && AweDelay <= 0.0f; }
 
+	// Tanda «Persona real», cuarta parte (TarsisHumano.cpp): el guardia reacciona como una persona, no como un
+	// interruptor. Al reconocerte no pasa de golpe a perseguirte: da un respingo (el sobresalto: mas corto el veterano,
+	// mas largo el recluta; mas corto si ya iba mosqueado o la base esta en guardia; mas largo si te encuentra de
+	// narices) y, si en ese instante te quitas de delante, no llega a dar la voz: va a mirar. Luego da el alto
+	// reglamentario plantado donde esta, da el parte por radio (hablar lleva su tiempo: si lo tumbas antes, nadie se
+	// entera) y de cerca no apunta: golpea o agarra. Y si te pierde sabiendo que hay un hombre, no se encoge de hombros
+	// a los siete segundos: registra los alrededores un buen rato y se queda receloso. Lo enciende
+	// ATarsisDirector::bHumanRule.
+	static bool GHumanRule;
+	static float GStartleBase;
+	static float GSearchMin;
+	static float GSearchMax;
+	static float GWarySeconds;
+	static float GWaryGain;
+	static bool GOnGuard;
+	/** Temple: 0,7 el veterano que no se asusta; 1,4 el recluta. Escala el sobresalto (de mision1.json, «temper»). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Persona")
+	float Temper = 1.0f;
+	/** > 0: en pleno sobresalto (te ha reconocido y aun no ha reaccionado). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadWrite, Category = "Tarsis|Persona")
+	float StartleT = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	float StartleGiven = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	int32 Startles = 0;
+	/** Sabe que hay un hombre (te ha visto con sus ojos, o le han mandado por radio a por ti): al perderte busca de verdad. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadWrite, Category = "Tarsis|Persona")
+	bool bSawMan = false;
+	/** Receloso tras haberte visto y perdido: mientras dure, la sospecha le sube mas deprisa. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadWrite, Category = "Tarsis|Persona")
+	float WaryT = 0.0f;
+	/** Lo que va a durar el registro en curso, los sitios que piensa mirar y los que ha mirado ya. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	float SearchGiven = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	int32 SearchSpotsDone = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	int32 SearchSpotsPlanned = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	int32 HumanSearchesDone = 0;
+	/** Hablando por la radio (pide apoyo): mientras, te tiene encarado pero no dispara. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadWrite, Category = "Tarsis|Persona")
+	float RadioBusyT = 0.0f;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Persona")
+	bool IsStartled() const { return StartleT > 0.0f; }
+	/** Registrando la zona tras haberte visto y perdido. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Persona")
+	bool IsHumanSearching() const { return bSearchPlanned; }
+	/** Lo que le duraria el sobresalto si te reconociera a esa distancia (bExpecting: ya iba mosqueado hacia ti). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Persona")
+	float StartleFor(float Dist, bool bExpecting) const;
+	/** Para las pruebas: te reconoce ahora mismo, como si acabara de llenarsele la sospecha mirandote. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Persona")
+	bool DebugRecognize();
+	/** Pruebas: como si no hubiera pasado nada (ni sospecha, ni recelo, ni respingo, ni radio): vuelve a su ronda. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Persona")
+	void DebugCalm() { Recover(); }
+
 	/** Nombre para los avisos («Ibarra»...). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis")
 	FString GuardName;
@@ -1192,6 +1250,17 @@ private:
 	bool bAwed = false;
 	float AweDelay = 0.0f;
 	void AweTick(float DeltaSeconds);
+	// tanda «Persona real» 4 (TarsisHumano.cpp)
+	bool HumanStartle(APawn* Player);
+	bool HumanStartleTick(float DeltaSeconds, APawn* Player, float V);
+	bool HumanSearchTick(float DeltaSeconds, APawn* Player, float V);
+	void HumanSearchPlan(float Radius);
+	TArray<FVector> SearchSpots;
+	int32 SearchIdx = 0;
+	float SearchLookT = 0.0f;
+	float SearchSpotT = 0.0f;
+	bool bSearchPlanned = false;
+	bool bSearchSaid = false;
 	bool bInvestigate = false;
 	bool bShadow = false;
 	FVector ShadowFrom = FVector::ZeroVector;
@@ -1255,9 +1324,11 @@ private:
 	void SweepSequence(TArray<int32>& Out) const;
 	float SweepTimeNear(const FVector& P) const;
 	void AimBeam(float DeltaSeconds, bool bSnap);
+	void BeamPulse();          // lo que pinta el foco va siempre con GBeamMul, haga lo que haga su centinela
 	FVector BeamCall = FVector::ZeroVector;
 	bool bSweepAway = false;
 	float BeamPaint = 0.0f;
+	float BeamFixed = 0.0f;    // el foco sin recorrido: lo suyo, apuntado la primera vez que cambia el pulso
 	TObjectPtr<UAnimationAsset> CurrentAnim;
 	// tanda A: animación de Epic
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> GaspBody;

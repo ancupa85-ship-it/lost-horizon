@@ -71,6 +71,7 @@ void ATarsisDirector::CodecLogLine()
 	const FCodecLine& L = CodecLines[CodecIdx];
 	CodecLog.Add(FString::Printf(TEXT("%s: %s"), *L.Who, *L.Text));
 	if (CodecLog.Num() > 160) CodecLog.RemoveAt(0, CodecLog.Num() - 160);
+	RadioLogAdd(L.Who, L.Text, L.bMe);   // y a la pagina «LA RADIO» del cuaderno
 }
 
 namespace
@@ -128,6 +129,7 @@ bool ATarsisDirector::CodecOpenLines(const TArray<FCodecLine>& Lines, bool bNoCu
 	CodecLineAge = 0.0f;
 	CodecCutT = 0.0f;
 	++CodecLiveOpened;
+	RadioLogHead(CodecLines[0].Who);   // la cabecera de la conversacion en la pagina «LA RADIO» (hora y quien llama)
 	CodecLogLine();
 	if (USoundBase* S = Sfx(TEXT("codec_abrir"))) UGameplayStatics::PlaySound2D(this, S, 0.4f);
 	return true;

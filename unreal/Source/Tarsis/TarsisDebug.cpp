@@ -965,7 +965,7 @@ void ATarsisHUD::DrawDebug(ATarsisDirector* D)
 		if (D->bDebugGhost) Tag += TEXT("INVISIBLE   ");
 		if (D->bDebugGod) Tag += TEXT("INMORTAL   ");
 		if (D->DebugSpeed > 1.0f) Tag += FString::Printf(TEXT("TIEMPO x%d   "), FMath::RoundToInt(D->DebugSpeed));
-		if (!Tag.IsEmpty() && !D->bDebugMenu) Text(TEXT("PRUEBAS: ") + Tag.TrimEnd(), 20.0f * S, Canvas->ClipY - 70.0f * S, FLinearColor(1.0f, 0.6f, 0.9f, 0.9f), 0.75f * S, false);
+		if (!Tag.IsEmpty() && !D->bDebugMenu && D->bDebugTags) Text(TEXT("PRUEBAS: ") + Tag.TrimEnd(), 20.0f * S, Canvas->ClipY - 70.0f * S, FLinearColor(1.0f, 0.6f, 0.9f, 0.9f), 0.75f * S, false);
 	}
 	if (!D->bDebugMenu) return;
 	Panel(0.0f, 0.0f, Canvas->ClipX, Canvas->ClipY, FLinearColor(0.02f, 0.0f, 0.04f, 0.65f));

@@ -31,6 +31,8 @@ public:
 	UPROPERTY() bool bLampBroken = false;
 	UPROPERTY() TArray<FVector> BrokenLamps;   // dónde están las farolas rotas de un dardo (tanda 27)
 	UPROPERTY() TArray<FString> CodecTaken;   // conversaciones del codec ya oidas (tanda 32)
+	UPROPERTY() TArray<FString> Journal;      // tanda «Persona real» 5: el diario de la noche (pagina «AHORA» del mapa)
+	UPROPERTY() TArray<FString> RadioLog;     // y lo dicho por la radio (pagina «LA RADIO»)
 	UPROPERTY() int32 Weather = 0;
 	// tanda J: los objetos, el walkie (bandera), las trampas puestas y los cortes de la malla
 	UPROPERTY() int32 ItemCigs = -1;   // -1: partida guardada antes de la tanda J

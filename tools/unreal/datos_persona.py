@@ -8,6 +8,8 @@ veces que haga falta (no duplica nada); luego hay que volcarlo en el nivel con t
 2) Los textos del codec en vivo y las pistas de Control («codec_pista_<punto>_<nivel>»): {k0}..{k15} se cambian por la
    tecla que tengas puesta en cada accion (0 agacharse, 1 usar, 2 piedra, 7 radio, 9 cuaderno).
 3) Los textos del Clamor, de las reacciones de los guardias y de la interfaz (se van anadiendo abajo).
+4) El temple de cada soldado («temper», en ajustes > guardias): cuanto le dura el sobresalto al reconocerte
+   (TarsisHumano.cpp). El veterano, poco; el recluta, mucho.
 
 Todo en ASCII: la letra del HUD no lleva tildes.
 """
@@ -18,6 +20,11 @@ RUTA = os.path.join(RAIZ, 'assets', 'unreal', 'mision1.json')
 
 SUENO = {'*': 300.0, 'Ibarra': 210.0, 'Moya': 240.0, 'Vega': 270.0, 'Sanz': 300.0, 'Peris': 320.0, 'Carmona': 350.0,
          'Lobato': 400.0, 'Ramos': 420.0}
+
+# el temple (tanda «Persona real» 4): por cuanto se multiplica el sobresalto de un hombre corriente. Va con el sueno: el
+# que mas pronto vuelve en si es tambien el que menos se asusta
+TEMPLE = {'*': 1.0, 'Ibarra': 0.7, 'Moya': 0.8, 'Vega': 0.9, 'Sanz': 1.0, 'Peris': 1.05, 'Carmona': 1.15,
+          'Lobato': 1.25, 'Ramos': 1.4}
 
 TEXTOS = {
     # ---- 1: el sueno de cada soldado
@@ -84,6 +91,86 @@ TEXTOS = {
     'voz_clamor_2': 'Calla. Aqui no ha pasado nada. Ha sido el generador.',
     'dt_clamor': 'Algo clama bajo el hangar y se lleva la luz de toda la base. Mientras dura nadie mira otra cosa. La central dice que es el generador.',
     'uso_clamor': 'saber que lo de abajo te oye: su frecuencia es la 000.00 de la radio. Y que aqui todos lo han oido y callan.',
+    # ---- 4: el guardia que reacciona como una persona (TarsisHumano.cpp)
+    'ensena_sobresalto': 'TE HA VISTO\nTarda un instante en reaccionar: quitate de su vista, o golpea ({0}) antes de que levante el arma.',
+    'ensena_respingo': 'NO HA DADO LA VOZ\nTe has quitado de delante a tiempo. Sabe que hay alguien: viene a registrar la zona.',
+    'ensena_parte_radio': 'DA EL PARTE POR RADIO\nMientras habla no dispara. Si lo callas antes de que acabe, no viene nadie.',
+    'ensena_parte_cortado': 'EL PARTE NO HA SALIDO\nLo has callado a media frase: nadie mas sabe donde estas.',
+    'ensena_alto2': 'ULTIMO AVISO\nSi sigues moviendote, dispara. Quieto, se acerca a detenerte.',
+    'ensena_cerca': 'DE CERCA, PEGA\n{0} para el culatazo justo antes de que baje; {1} golpea cuando amaga. O apartate.',
+    'ensena_sorpresa': 'DESPREVENIDO\nNo se lo esperaba: se tambalea. {0} para rematarlo antes de que se rehaga.',
+    'hud_alto2': 'ULTIMO AVISO  -  QUIETO O DISPARA',
+    'hud_parte': '{0} DA EL PARTE POR RADIO',
+    'radio_parte_cortado': 'Aqui Central. No le he copiado. Repita... Responda.',
+    'voz_susto': 'Eh!',
+    'voz_alguien': 'Ahi habia alguien... Quien anda ahi?',
+    'voz_quienva': 'Alto! Quien vive?',
+    'voz_altodisparo': 'Alto o disparo!',
+    'voz_intruso': 'Central, intruso a la vista. Mandad apoyo.',
+    'voz_seque': 'Se que estas ahi. Sal despacio.',
+    'voz_nadie_visto': 'Nada... Pero aqui habia alguien.',
+    # ---- 5: la interfaz clara (TarsisInterfaz.cpp, TarsisHUDClaro.cpp)
+    # la tarjeta del principio: dos renglones ({0} la radio, {1} el mapa; sin llamada, {0} el mapa)
+    'intro_breve': 'TARSIS, DE NOCHE\nControl te llama por la radio: se coge sola, o ya con {0}. Con {1} abres el mapa: en AHORA esta siempre lo que toca y por que.',
+    'intro_breve_sin': 'TARSIS, DE NOCHE\nCon {0} abres el mapa: en AHORA esta siempre lo que toca y por que.',
+    'hud_objetivo_nuevo': 'NUEVO OBJETIVO',
+    'hud_marca_aqui': '{0}: AQUI',
+    # el mapa: las dos pestanas de delante
+    'mapa_ahora': 'AHORA: QUE TOCA',
+    'mapa_radio': 'LA RADIO',
+    'radio_pagina': 'LA RADIO   (lo que te han dicho esta noche; lo ultimo, arriba)',
+    'radio_pagina_nada': 'Nadie te ha llamado todavia.',
+    'diario_objetivo': 'OBJETIVO: {0}',
+    'diario_central': 'LA CENTRAL, POR LA RADIO: {0}',
+    'ahora_titulo': 'AHORA   (son las {0})',
+    'ahora_toca': 'QUE TOCA',
+    'ahora_nada': 'Nada por ahora.',
+    'ahora_ademas': 'ADEMAS',
+    'ahora_donde': 'DONDE',
+    'ahora_sitio': '{0}: a {1} m, hacia el {2}.',
+    'ahora_llevas': 'LLEVAS',
+    'ahora_sin_nada': 'Nada que abra puertas todavia.',
+    'ahora_pista': 'CONTROL TE DIJO',
+    'ahora_ultimo': 'LO ULTIMO',
+    # por que toca lo que toca: un renglon por punto de la mision (los mismos puntos que las pistas de Control)
+    'porque_llave_fuera': 'Control quiere el expediente LH-07, y esta dentro: en el archivo de la jefatura. Lo primero es entrar. La brecha del muro norte esta en obras; en la obra hay una cizalla que luego te abrira las vallas.',
+    'porque_llave': 'La jefatura esta cerrada con llave, y la lleva el sargento Ibarra al cinto. Sin ella no hay archivo. Hay mas de una manera de conseguirla: la base dice cosas si la escuchas.',
+    'porque_jefatura': 'Ya puedes abrir. El archivo esta dentro de la jefatura, tras una puerta blindada. A la jefatura no se entra por fuera: se entra por el barracon oeste.',
+    'porque_mesa': 'El archivo se abre con un teclado y Control no tiene la clave. Alarcon la tiene apuntada en su mesa, y el esta delante: hay que sacarlo de ahi, cruzar a su espalda o darle una razon para que te abra.',
+    'porque_mesa_vacia': 'Alarcon ha salido y su mesa se ha quedado sola un rato. La pista de la clave del archivo esta encima.',
+    'porque_archivo': 'La nota de Alarcon dice que la clave es "la de siempre": cuatro cifras que el repite cada noche. La base las sabe: escucha, lee, o pregunta por la radio.',
+    'porque_expediente': 'El archivo esta abierto. Lo que Control te mando a buscar esta dentro, sobre la mesa.',
+    'porque_salir': 'Ya lo tienes. Falta sacarlo de Tarsis, y no todas las salidas llevan al mismo sitio: lo que sepas, y a quien se lo des, decide como acaba la noche.',
+    'porque_salir_fuego': 'El archivo arde y lo ven desde las torres. Aqui dentro ya no queda nada que hacer: sal por donde puedas.',
+    'porque_celda': 'Te han cogido: estas en el calabozo, y el cabo Vidal vigila la reja. Mientras sigas aqui no hay expediente. Habla con el, o registra la celda.',
+    'porque_equipo': 'Has salido de la celda sin nada: linterna, prismaticos y dardos estan en el cajon de Peris, en la sala de guardia. Sin ellos vas a ciegas.',
+    # los sitios que marca la rosa de rumbos
+    'sitio_equipo': 'TUS COSAS',
+    'sitio_cizalla': 'LA CIZALLA',
+    'sitio_brecha': 'LA BRECHA',
+    'sitio_ibarra': 'IBARRA',
+    'sitio_ibarra_ronda': 'LA RONDA DE IBARRA',
+    'sitio_jefatura': 'LA JEFATURA',
+    'sitio_mesa': 'LA MESA DE ALARCON',
+    'sitio_archivo': 'EL ARCHIVO',
+    'sitio_expediente': 'EL EXPEDIENTE',
+    'sitio_porton': 'EL PORTON DEL ESTE',
+    'sitio_bote': 'EL BOTE',
+    'sitio_portillo': 'EL PORTILLO',
+    'rumbo_n': 'norte', 'rumbo_ne': 'noreste', 'rumbo_e': 'este', 'rumbo_se': 'sureste',
+    'rumbo_s': 'sur', 'rumbo_so': 'suroeste', 'rumbo_o': 'oeste', 'rumbo_no': 'noroeste',
+    # lo que llevas que cuenta para la historia
+    'llevas_expediente': 'El expediente LH-07.',
+    'llevas_llave': 'La llave de la jefatura.',
+    'llevas_clave': 'La pista de la clave del archivo: "la de siempre" de Alarcon. Cuatro cifras.',
+    'llevas_botiquin': 'La llave del botiquin del veterinario.',
+    'llevas_uniforme': 'Capote y casco de centinela: de lejos pasas por uno de ellos.',
+    'llevas_hueso': 'Un hueso para el perro del hangar.',
+    # los rotulos de la barra de alerta: lo que pasa, sin dar ordenes
+    'alerta_visto': '!  TE HAN VISTO',
+    'alerta_radio': '!  ALERTA POR RADIO',
+    'alerta_buscan': 'TE BUSCAN',
+    'alerta_sospecha': '?  SOSPECHAN',
 }
 
 # los datos del cuaderno que anade la tanda
@@ -98,6 +185,8 @@ def aplicar(extra_textos=None, extra_director=None):
     g = m['ajustes']['guardias']
     for nombre, s in SUENO.items():
         g.setdefault(nombre, {})['sleep_seconds'] = s
+    for nombre, s in TEMPLE.items():
+        g.setdefault(nombre, {})['temper'] = s
     t = m['textos']
     cambios = 0
     for k, v in list(TEXTOS.items()) + list((extra_textos or {}).items()):

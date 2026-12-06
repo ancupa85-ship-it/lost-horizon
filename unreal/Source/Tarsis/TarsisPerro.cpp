@@ -500,6 +500,45 @@ void ATarsisDirector::DogTick(float DeltaSeconds)
 	const bool bReach = Pl && !bCine && !bDone && !bCapturing && !bRiding && !InCell() && FMath::Abs(P.Z - DogZ) < 400.0f;
 	const bool bRun = bSprint && Pl && Pl->GetVelocity().SizeSquared2D() > 300.0f * 300.0f;
 	const bool bSense = bReach && (D < DogSmell || (bRun && D < DogHear));
+	// el Clamor: ni pasea por delante de la trampilla ni le grune a nadie. Corre a la punta de su ronda que le queda mas
+	// lejos de ella y se encoge alli, sin quitarle ojo (en la primera vuelta de la revision visual cruzaba el porton tan
+	// tranquilo, por encima de la luz roja). El amigo ya esta tumbado: se queda donde esta
+	if (bClamorRule && ClamorStage >= 1 && DogState != 3)
+	{
+		const FVector Hatch(HatchLoc.X, HatchLoc.Y, DogLoc.Z);
+		const bool bAtB = FVector::DistSquared2D(DogB, Hatch) >= FVector::DistSquared2D(DogA, Hatch);
+		if (!bDogCower)
+		{
+			bDogCower = true;
+			DogCowerT = 0.0f;
+			++DogCowers;
+			DogReset();
+			DogToB = !bAtB;   // al acabar sale hacia la otra punta
+		}
+		const FVector To = bAtB ? DogB : DogA;
+		const FVector Dir(To.X - DogLoc.X, To.Y - DogLoc.Y, 0.0f);
+		if (Dir.SizeSquared() > 30.0f * 30.0f && DogCowerT <= 0.0f)
+		{
+			DogFace(To, DeltaSeconds * 2.0f);
+			DogLoc += Dir.GetSafeNormal() * FMath::Min(Dir.Size(), (bDogWolf ? DogRunSpeed : DogSpeed * 2.5f) * DeltaSeconds);
+			DogAnim(4, true);
+		}
+		else
+		{
+			DogCowerT += DeltaSeconds;
+			DogFace(Hatch, DeltaSeconds * 0.6f);
+			DogAnim(DogCowerT < 0.6f ? 2 : 3, DogCowerT >= 0.6f);
+		}
+		DogPlace();
+		return;
+	}
+	if (bDogCower)
+	{
+		// paso: sigue echado un rato donde esta antes de volver a su ronda (sin repetir el gesto de tumbarse)
+		bDogCower = false;
+		DogCowerT = 0.0f;
+		if (DogState == 0) DogSitT = FMath::Max(0.0f, DogRest - 0.7f);
+	}
 	if (DogState == 3)
 	{
 		// tanda B: a por la piedra

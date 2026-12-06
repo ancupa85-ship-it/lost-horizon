@@ -32,7 +32,7 @@ private:
 	void DrawMarked();
 	void DrawLastKnown(class ATarsisDirector* D);
 	void DrawHeard(class ATarsisDirector* D);
-	void DrawExtras(class ATarsisDirector* D);
+	void DrawExtras(class ATarsisDirector* D, bool bQuiet = false);
 	void DrawMenu(class ATarsisDirector* D);
 	void DrawDebug(class ATarsisDirector* D);   // menu de pruebas (TarsisDebug.cpp)
 	FVector2D DebugMouse = FVector2D(-1.0f, -1.0f);
@@ -52,6 +52,12 @@ private:
 	void DrawCodecMenu(class ATarsisDirector* D);
 	void DrawCodec(class ATarsisDirector* D);
 	void DrawCodecLive(class ATarsisDirector* D);   // tanda «Persona real»: el codec que habla sin parar el juego
+	// tanda «Persona real» 5 (TarsisHUDClaro.cpp): la interfaz clara. La rosa de rumbos con la marca de adonde toca ir,
+	// lo que dice ella (sin caja ni retrato: solo sus palabras) y las medidas del panel del objetivo, que comparten el
+	// propio panel, el consejo de debajo y la barra de alerta (antes cada uno las calculaba por su cuenta)
+	void DrawCompass(class ATarsisDirector* D);
+	void DrawVoice(class ATarsisDirector* D);
+	bool ObjectiveBox(class ATarsisDirector* D, float& W, float& H) const;
 	void DrawPortrait(class ATarsisDirector* D, FName Key, float X, float Y, float Size, bool bTalking);
 	TArray<FString> Wrap(const FString& S, float MaxW, float Scale) const;
 	float FpsSmooth = 0.0f;

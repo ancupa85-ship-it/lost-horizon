@@ -335,13 +335,16 @@ void ATarsisGuard::GestureTick(float DeltaSeconds)
 	// Sin grafo de animación (SingleNode) no hay capas: se apunta cada hueso del brazo hacia donde debe ir. Cada brazo
 	// tiene su peso y su dirección suavizada: de un gesto a otro (tender la mano -> leer) el brazo va, no salta.
 	static const FName NAlto(TEXT("alto")), NPapeles(TEXT("papeles")), NLeer(TEXT("leer")), NPase(TEXT("pase")), NLona(TEXT("lona")), NManos(TEXT("manos"));
+	static const FName NSusto(TEXT("susto")), NRadio(TEXT("radio"));   // tanda «Persona real» 4
 	if (!Pose) return;
 	if (GestureLeft > 0.0f) GestureLeft -= DeltaSeconds;
 	// tanda «Que tus actos cuenten»: plantado y mosqueado (te ha pedido los papeles) tambien gesticula
 	const bool bCalm = (State == ETarsisGuardState::Patrol || State == ETarsisGuardState::Return || (State == ETarsisGuardState::Suspicious && HoldT > 0.0f)) && StunT <= 0.0f
 		&& (Gesture == NAlto || GetVelocity().Size2D() < 45.0f);
 	// manos arriba (interrogado): es justo mientras esta aturdido
-	const bool bOn = GestureLeft > 0.0f && (bCalm || (Gesture == NManos && State != ETarsisGuardState::Down));
+	// tanda «Persona real» 4: el respingo y la mano a la radio son de la alerta: no esperan a que este tranquilo
+	const bool bOn = GestureLeft > 0.0f && (bCalm || (Gesture == NManos && State != ETarsisGuardState::Down)
+		|| (Gesture == NSusto && StartleT > 0.0f) || (Gesture == NRadio && RadioBusyT > 0.0f));
 	if (!bOn && ArmW[0] <= 0.0f && ArmW[1] <= 0.0f && FMath::Abs(GestureHead) < 0.05f && FMath::Abs(GestureLean) < 0.05f)
 	{
 		GestureW = 0.0f;
@@ -373,6 +376,27 @@ void ATarsisGuard::GestureTick(float DeltaSeconds)
 			bUse[0] = true;
 			Want[0][0] = FVector(0.2f, 0.8f, 0.55f);
 			Want[0][1] = FVector(0.1f, 0.12f, 0.98f);
+		}
+		else if (Gesture == NSusto)
+		{
+			// el respingo: los codos se abren, las manos suben a medio pecho y el cuerpo se echa atras
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const float Sg = Side == 0 ? 1.0f : -1.0f;
+				bUse[Side] = true;
+				Want[Side][0] = FVector(0.15f, 0.55f * Sg, -0.8f);
+				Want[Side][1] = FVector(0.75f, 0.1f * Sg, 0.6f);
+			}
+			SpineLean = -7.0f;
+			HeadPitch = -6.0f;
+		}
+		else if (Gesture == NRadio)
+		{
+			// la mano izquierda al aparato, a la altura del hombro, y la cabeza hacia el: esta dando el parte
+			bUse[1] = true;
+			Want[1][0] = FVector(0.35f, -0.25f, -0.9f);
+			Want[1][1] = FVector(0.2f, 0.45f, 0.87f);
+			HeadPitch = 9.0f;
 		}
 		else if (Gesture == NPapeles)
 		{
@@ -723,6 +747,9 @@ void ATarsisGuard::KnockOut()
 	bUnawareNext = false;
 	bNoiseSearch = false;
 	StunT = 0.0f;
+	StartleT = RadioBusyT = 0.0f;   // tanda «Persona real» 4: ni respingo ni parte a medias; al despertar no sabe mas
+	bSawMan = false;
+	bSearchPlanned = false;
 	BodyTarget = nullptr;
 	BodyCheckT = 0.0f;
 	KnockLoc = GetActorLocation();
@@ -796,6 +823,9 @@ void ATarsisGuard::Recover()
 	bFound = false;
 	Meter = 0.0f;
 	UnseenT = 0.0f;
+	StartleT = RadioBusyT = WaryT = 0.0f;   // tanda «Persona real» 4
+	bSawMan = false;
+	bSearchPlanned = false;
 	BeamCallT = 0.0f;
 	StopRagdoll(false);   // tanda C
 	WakeStage = 0;
@@ -870,7 +900,7 @@ void ATarsisGuard::BodyTick(float DeltaSeconds, APawn* Player, float V)
 		BodyTarget = nullptr;
 		BodyCheckT = 0.0f;
 		LastSeen = Player->GetActorLocation();
-		SetState(ETarsisGuardState::Alert);
+		if (!HumanStartle(Player)) SetState(ETarsisGuardState::Alert);
 		return;
 	}
 	// se ha levantado antes de que llegara: da la alarma igual
@@ -911,6 +941,7 @@ void ATarsisGuard::Stun(float Seconds)
 {
 	if (State == ETarsisGuardState::Down || bTowerSentry) return;
 	StunT = Seconds;
+	StartleT = 0.0f;   // tanda «Persona real» 4: el golpe le corta el respingo
 	BodyTarget = nullptr;
 	BodyCheckT = 0.0f;
 	bRepairing = false;
@@ -1014,6 +1045,25 @@ void ATarsisGuard::AimBeam(float DeltaSeconds, bool bSnap)
 	const float Want2 = BeamLumens * FMath::Clamp(FMath::Square(D / SweepRefDist), 0.35f, 2.5f);
 	BeamPaint = bSnap ? Want2 : FMath::FInterpTo(BeamPaint, Want2, DeltaSeconds, 4.0f);
 	LC->SetIntensity(BeamPaint * GBeamMul);   // el Clamor: los focos laten con la voz
+}
+
+// El foco cuelga de la misma corriente que las farolas: lo que pinta va con GBeamMul en cada fotograma, este su
+// centinela barriendo, quieto, pasmado o tumbado. (Vuelta 2 de la revision visual: en el latido los charcos blancos de
+// las torres, lo mas claro de la imagen, no se movian. El pulso solo les llegaba dentro de AimBeam, y en los dos
+// primeros golpes casi todos los centinelas estaban aun en lo que tardan en darse cuenta: AweDelay.)
+void ATarsisGuard::BeamPulse()
+{
+	const ALight* LA = Cast<ALight>(TowerLight);
+	ULightComponent* LC = LA ? LA->GetLightComponent() : nullptr;
+	if (!LC) return;
+	if (BeamLumens > 0.0f) { LC->SetIntensity(BeamPaint * GBeamMul); return; }
+	// el foco fijo (sin recorrido): lo suyo se apunta la primera vez que el pulso deja de ser 1
+	if (BeamFixed <= 0.0f)
+	{
+		if (GBeamMul == 1.0f) return;
+		BeamFixed = LC->Intensity;
+	}
+	LC->SetIntensity(BeamFixed * GBeamMul);
 }
 
 void ATarsisGuard::TowerTick(float DeltaSeconds, APawn* Player, float V)
@@ -1125,6 +1175,10 @@ void ATarsisGuard::SetState(ETarsisGuardState NewState)
 	}
 	if (NewState != ETarsisGuardState::Alert) { bRadioCall = false; bHasCover = false; AimT = 0.0f; }
 	if (NewState == ETarsisGuardState::Alert || NewState == ETarsisGuardState::Patrol || NewState == ETarsisGuardState::Down) bNoiseSearch = false;
+	// tanda «Persona real» 4: cada registro se piensa de nuevo, y en alerta ya no hay respingo que valga
+	bSearchPlanned = false;
+	if (NewState == ETarsisGuardState::Alert || NewState == ETarsisGuardState::Down) StartleT = 0.0f;
+	if (NewState == ETarsisGuardState::Patrol) bSawMan = false;
 	State = NewState;
 	StateT = 0.0f;
 	bRepairing = false;
@@ -1667,6 +1721,7 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	StateT += DeltaSeconds;
+	if (bTowerSentry && TowerLight) BeamPulse();   // el foco, con la corriente (el latido y el Clamor)
 	PhysicsTick(DeltaSeconds);   // tanda C: reacciones a golpes, ragdoll y la capsula siguiendo al cuerpo caido
 	CrossTick(DeltaSeconds);     // tanda E2: no atravesar a nadie; en estrecho, ceder el paso
 	if (DazzleCoolT > 0.0f) DazzleCoolT -= DeltaSeconds;
@@ -1717,6 +1772,8 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 	{
 		HoldT -= DeltaSeconds;
 		if (HoldT <= 0.0f) MoveDest = FVector(1e9f);   // que vuelva a pedir el camino
+		// el de la torre, quieto: su foco no barre, pero sigue colgado de la corriente (con el latido cae como las demas)
+		if (bTowerSentry && TowerLight && HasSweepPath()) AimBeam(DeltaSeconds, false);
 		return;
 	}
 	LookForBodies();
@@ -1728,8 +1785,11 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 		LastSeen = Player->GetActorLocation();
 		UnseenT = 0.0f;
 		// el de la torre mira desde lejos: tarda mas en estar seguro (da tiempo a salir de la mancha del foco)
-		const float Gain = ((State == ETarsisGuardState::Alert || State == ETarsisGuardState::Search) ? 3.0f : 1.0f) * (bTowerSentry ? TowerGain : 1.0f);
+		// tanda «Persona real» 4: el que ya te vio una vez y te perdio esta receloso: se convence antes
+		const float Gain = ((State == ETarsisGuardState::Alert || State == ETarsisGuardState::Search) ? 3.0f : 1.0f) * (bTowerSentry ? TowerGain : 1.0f)
+			* ((GHumanRule && WaryT > 0.0f && !bTowerSentry) ? GWaryGain : 1.0f);
 		Meter = FMath::Min(1.0f, Meter + V * SuspicionRate * Gain * AlertBoost * DeltaSeconds);
+		if (GHumanRule && State == ETarsisGuardState::Alert && !bTowerSentry) bSawMan = true;   // te ha visto con sus ojos: si te pierde, registra
 	}
 	else
 	{
@@ -1740,6 +1800,12 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 			Meter = FMath::Max(0.0f, Meter - SuspicionDecay * DeltaSeconds);
 		}
 	}
+
+	// tanda «Persona real» 4 (TarsisHumano.cpp): el recelo se le va pasando, la radio se suelta y, si esta en pleno
+	// sobresalto, no hace otra cosa: clavado, mirandote
+	if (WaryT > 0.0f) WaryT -= DeltaSeconds;
+	if (RadioBusyT > 0.0f) RadioBusyT -= DeltaSeconds;
+	if (StartleT > 0.0f && HumanStartleTick(DeltaSeconds, Player, V)) return;
 
 	if (bTowerSentry)
 	{
@@ -1757,7 +1823,7 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 	// arreglando el generador: quieto, barre a un lado y otro con la linterna; si te ve del todo, va a por ti
 	if (bRepairing)
 	{
-		if (Meter >= 1.0f) { SetState(ETarsisGuardState::Alert); return; }
+		if (Meter >= 1.0f) { if (!HumanStartle(Player)) SetState(ETarsisGuardState::Alert); return; }
 		if (RepairLookT > 0.0f)
 		{
 			RepairLookT -= DeltaSeconds;
@@ -1777,7 +1843,7 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 	{
 	case ETarsisGuardState::Patrol:
 	{
-		if (Meter >= 1.0f) { SetState(ETarsisGuardState::Alert); break; }
+		if (Meter >= 1.0f) { if (!HumanStartle(Player)) SetState(ETarsisGuardState::Alert); break; }   // «Persona real» 4: antes del alto, el respingo
 		if (Meter > 0.3f) { SetState(ETarsisGuardState::Suspicious); break; }
 		if (bErrand)
 		{
@@ -1810,7 +1876,7 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 	}
 	case ETarsisGuardState::Suspicious:
 		// se para, mira hacia donde vio algo y, si sigue, se acerca despacio
-		if (Meter >= 1.0f) { SetState(ETarsisGuardState::Alert); break; }
+		if (Meter >= 1.0f) { if (!HumanStartle(Player)) SetState(ETarsisGuardState::Alert); break; }
 		// primero se para y se vuelve hacia allí con calma (la cabeza se adelanta: LookTick); luego va
 		if (StateT < 1.4f)
 		{
@@ -1856,7 +1922,8 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 		break;
 	case ETarsisGuardState::Search:
 		// mira a un lado y a otro donde te perdió
-		if (Meter >= 1.0f && V > 0.0f) { SetState(ETarsisGuardState::Alert); break; }
+		if (Meter >= 1.0f && V > 0.0f) { if (!HumanStartle(Player)) SetState(ETarsisGuardState::Alert); break; }
+		if (HumanSearchTick(DeltaSeconds, Player, V)) break;   // «Persona real» 4: el que sabe que hay un hombre registra de verdad
 		AddActorWorldRotation(FRotator(0.0f, FMath::Sin(StateT * 1.3f) * 70.0f * DeltaSeconds, 0.0f));
 		Meter = FMath::Max(0.0f, Meter - SuspicionDecay * DeltaSeconds);
 		if (StateT > 7.0f) { Meter = FMath::Min(Meter, 0.25f); SetState(ETarsisGuardState::Return); }

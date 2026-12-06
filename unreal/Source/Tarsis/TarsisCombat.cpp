@@ -98,6 +98,17 @@ bool ATarsisGuard::ArmedTick(float DeltaSeconds, APawn* Player, float V)
 	// Y nadie detiene sin haber dado antes el alto: el que te encuentra escondido te apunta primero
 	const bool bWarned = D->bHalt && D->HaltT > D->HaltGrace;
 	if (V > 0.0f && Dist < CatchDistance && !D->bFleeing && bWarned && (D->ArrestGuard == this || PlSpeed < 40.0f) && !D->HostageActive()) { Caught(Player); return true; }
+	// tanda «Persona real» 4: a un paso no se apunta con un fusil. Si no te has quedado quieto, te da con la culata o
+	// te agarra: abre el el cuerpo a cuerpo (TarsisDuelo.cpp)
+	if (GHumanRule && V > 0.0f && Dist < D->CloseStrikeRange && D->GuardMayOpenDuel(this, PlSpeed)) { D->GuardOpensDuel(this); return true; }
+	// y mientras da el parte por radio no hace otra cosa: plantado, sin quitarte ojo (no se cubre, no avanza, no tira)
+	if (RadioBusyT > 0.0f)
+	{
+		if (AI && AI->GetMoveStatus() != EPathFollowingStatus::Idle) AI->StopMovement();
+		FaceTowards(V > 0.0f ? PL : LastSeen, DeltaSeconds);
+		if (V > 0.0f) { AimT += DeltaSeconds; D->ReportAim(this, Dist); }
+		return true;
+	}
 	// tanda N2: si le toca flanquear, va a su punto (a un lado del que te fija, nunca a oscuras solo)
 	const FVector FlankP = D->FlankPointOf(this);
 	// tanda R: llegar con holgura (120 cm) y no salir hasta alejarse 250; alli se queda apuntando, sin buscar cobertura
@@ -158,9 +169,13 @@ bool ATarsisGuard::ArmedTick(float DeltaSeconds, APawn* Player, float V)
 		if (D->bFleeing && AimT > 0.5f && ShotT <= 0.0f) FireAt(Player, Dist, V, D);
 		return true;
 	}
+	// tanda «Persona real» 4: mientras nadie haya tirado de verdad ni pegado, nadie corre a cubrirse: da el alto
+	// plantado donde esta, como un centinela. La cobertura es para cuando la cosa va a tiros (bHostile)
+	const bool bStand = GHumanRule && !D->bHostile;
+	if (bStand) bHasCover = false;
 	// la cobertura se eligio para donde estabas: si te has movido mucho, ya no vale
 	if (bHasCover && FVector::Dist2D(CoverThreat, PL) > 400.0f) { bHasCover = false; CoverT = FMath::Min(CoverT, 0.5f); }
-	if (!bHasCover && CoverT <= 0.0f)
+	if (!bStand && !bHasCover && CoverT <= 0.0f)
 	{
 		bHasCover = FindCover(PL, CoverLoc);
 		CoverThreat = PL;
@@ -209,6 +224,7 @@ void ATarsisGuard::FireAt(APawn* Player, float Dist, float V, ATarsisDirector* D
 {
 	// tanda Q: turnos. En el duelo, y 0,8 s despues de cada intercambio, nadie mas dispara; fuera, uno a la vez
 	if (D && !D->MayFire(this)) { ShotT = 0.3f; return; }
+	if (RadioBusyT > 0.0f) { ShotT = 0.3f; return; }   // tanda «Persona real» 4: con una mano en la radio no se dispara
 	// tanda «Pulido + rehén»: no dispara por no darle al rehen; si dispara (la orden de Alarcon), puede darle a el
 	if (D && D->HostageActive())
 	{
@@ -237,6 +253,7 @@ void ATarsisGuard::FireAt(APawn* Player, float Dist, float V, ATarsisDirector* D
 	const bool bHit = !bWarn && FMath::FRand() < Chance;
 	D->LastShotChance = bWarn ? 0.0f : Chance;
 	if (bWarn) ++D->WarnShotsFired;
+	else D->MarkHostile();   // tanda «Persona real» 4: el primer tiro de verdad cambia la alerta: ya no hay avisos
 	// el que falla da cerca: a un lado o al suelo delante (aviso, mas lejos; con buena punteria, mas cerca)
 	const FVector ToP = (Player->GetActorLocation() - Muzzle).GetSafeNormal();
 	const FVector Side = FVector::CrossProduct(ToP, FVector::UpVector).GetSafeNormal() * (FMath::RandBool() ? 1.0f : -1.0f);
@@ -278,14 +295,31 @@ void ATarsisDirector::ArmedTick(float DeltaSeconds)
 			bHalt = true;
 			HaltT = StillT = 0.0f;
 			++Halts;
-			if (Aimer) GuardSay(Aimer, TEXT("alto"));
+			// tanda «Persona real» 4: el alto del centinela mientras nadie haya tirado ni pegado; despues, el de siempre
+			if (Aimer) GuardSay(Aimer, HaltBark());
 			Teach(TEXT("ensena_alto"), TEXT("TE APUNTAN\nQuieto, se acercan y te detienen. Si te mueves, disparan: rompe la linea de vision o cubrete."), {}, 6.0f);
-			if (BackupT <= 0.0f && !bBackupSent) BackupT = BackupDelay;
+			// el apoyo: sin la regla, a los BackupDelay segundos justos; con ella lo pide uno por radio (HumanTick)
+			if (BackupT <= 0.0f && !bBackupSent && !bHumanRule) BackupT = BackupDelay;
+			bFleeWarned = false;
+			FleeWarnT = 0.0f;
 		}
 		HaltT += DeltaSeconds;
 		if (Speed < 40.0f) StillT += DeltaSeconds;
 		else { StillT = 0.0f; if (Speed > 120.0f) ArrestGuard = nullptr; }
 		bFleeing = HaltT > HaltGrace && Speed > 120.0f;
+		// tanda «Persona real» 4: antes del primer tiro, el segundo aviso («Alto o disparo!») y un instante de margen
+		if (bHumanRule && !bHostile)
+		{
+			if (bFleeing && !bFleeWarned)
+			{
+				bFleeWarned = true;
+				FleeWarnT = FleeWarnSeconds;
+				++FleeWarnings;
+				if (Aimer) GuardSay(Aimer, TEXT("altodisparo"));
+				Teach(TEXT("ensena_alto2"), TEXT("ULTIMO AVISO\nSi sigues moviendote, dispara. Quieto, se acerca a detenerte."), {}, 4.0f);
+			}
+			if (FleeWarnT > 0.0f) { FleeWarnT -= DeltaSeconds; bFleeing = false; }
+		}
 		if (StillT > SurrenderSeconds && !ArrestGuard && Aimer)
 		{
 			ArrestGuard = Aimer;
@@ -310,21 +344,7 @@ void ATarsisDirector::ArmedTick(float DeltaSeconds)
 		{
 			bBackupSent = true;
 			if (RadioDead()) { if (Aimer) GuardSay(Aimer, TEXT("sinradio")); }
-			else
-			{
-				const FVector Where = Pl->GetActorLocation();
-				TArray<ATarsisGuard*> Free;
-				for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It)
-				{
-					if (It->bTowerSentry || It->bAlly || It->HoldT > 0.0f) continue;
-					if (It->State == ETarsisGuardState::Down || It->State == ETarsisGuardState::Alert) continue;
-					Free.Add(*It);
-				}
-				Free.Sort([&Where](const ATarsisGuard& A, const ATarsisGuard& B) { return FVector::DistSquared(A.GetActorLocation(), Where) < FVector::DistSquared(B.GetActorLocation(), Where); });
-				for (int32 i = 0; i < Free.Num() && i < BackupCount; ++i) { Free[i]->Alarm(Where); Free[i]->bRadioCall = true; ++ArmedBackups; }
-				TensionT = FMath::Max(TensionT, 120.0f);
-				CentralSay(TEXT("refuerzos"), Tx(TEXT("radio_refuerzos"), TEXT("Intruso a la vista. Las unidades mas cercanas, a apoyar. El resto, cada uno en su puesto.")));
-			}
+			else SendBackup(Pl->GetActorLocation());   // el cuerpo, en TarsisHumano.cpp (lo comparte con el parte por radio)
 		}
 	}
 	// sin nadie en alerta, la proxima vez pueden volver a pedirlos

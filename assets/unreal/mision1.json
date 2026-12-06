@@ -71,13 +71,31 @@
     7
    ],
    "movie_caption_at": 3.0,
-   "movie_caption_rate": 20.0
+   "movie_caption_rate": 20.0,
+   "clamor_beam_scatter": 0.1,
+   "clamor_glow_cd": 300.0,
+   "clamor_glow_scatter": 1.0,
+   "clamor_pillar_cd": 220000.0,
+   "clamor_loc": [
+    4900.0,
+    6830.0,
+    1220.0
+   ],
+   "clamor_color": [
+    1.0,
+    0.035,
+    0.015
+   ],
+   "clamor_pillar_cone": 4.5,
+   "latido_dip": 0.97,
+   "latido_over": 0.7
   },
   "guardias": {
    "*": {
     "knock_out_time": 100.0,
     "morale_base": 70.0,
-    "sleep_seconds": 300.0
+    "sleep_seconds": 300.0,
+    "temper": 1.0
    },
    "centinela de la torre 1": {
     "sweep_path": [
@@ -290,12 +308,14 @@
     "surrender_rule": 2,
     "surrender_fact": "lobato_disparo",
     "papers_rule": 0,
-    "sleep_seconds": 400.0
+    "sleep_seconds": 400.0,
+    "temper": 1.25
    },
    "Carmona": {
     "morale_base": 60.0,
     "surrender_rule": 1,
-    "sleep_seconds": 350.0
+    "sleep_seconds": 350.0,
+    "temper": 1.15
    },
    "Peris": {
     "morale_base": 62.0,
@@ -303,7 +323,8 @@
     "hostage_ties": [
      "Vega"
     ],
-    "sleep_seconds": 320.0
+    "sleep_seconds": 320.0,
+    "temper": 1.05
    },
    "Ibarra": {
     "morale_base": 85.0,
@@ -312,7 +333,8 @@
      "Moya"
     ],
     "papers_rule": 2,
-    "sleep_seconds": 210.0
+    "sleep_seconds": 210.0,
+    "temper": 0.7
    },
    "Moya": {
     "morale_base": 80.0,
@@ -320,13 +342,15 @@
     "hostage_ties": [
      "Ibarra"
     ],
-    "sleep_seconds": 240.0
+    "sleep_seconds": 240.0,
+    "temper": 0.8
    },
    "Vega": {
     "hostage_ties": [
      "Peris"
     ],
-    "sleep_seconds": 270.0
+    "sleep_seconds": 270.0,
+    "temper": 0.9
    },
    "Sanz": {
     "hostage_ties": [
@@ -334,10 +358,12 @@
     ],
     "gate_for": "Lobato",
     "papers_rule": 2,
-    "sleep_seconds": 300.0
+    "sleep_seconds": 300.0,
+    "temper": 1.0
    },
    "Ramos": {
-    "sleep_seconds": 420.0
+    "sleep_seconds": 420.0,
+    "temper": 1.4
    }
   },
   "montaje": {
@@ -1695,7 +1721,85 @@
   "voz_clamor_1": "Madre de Dios... Nunca habia sido asi.",
   "voz_clamor_2": "Calla. Aqui no ha pasado nada. Ha sido el generador.",
   "dt_clamor": "Algo clama bajo el hangar y se lleva la luz de toda la base. Mientras dura nadie mira otra cosa. La central dice que es el generador.",
-  "uso_clamor": "saber que lo de abajo te oye: su frecuencia es la 000.00 de la radio. Y que aqui todos lo han oido y callan."
+  "uso_clamor": "saber que lo de abajo te oye: su frecuencia es la 000.00 de la radio. Y que aqui todos lo han oido y callan.",
+  "ensena_sobresalto": "TE HA VISTO\nTarda un instante en reaccionar: quitate de su vista, o golpea ({0}) antes de que levante el arma.",
+  "ensena_respingo": "NO HA DADO LA VOZ\nTe has quitado de delante a tiempo. Sabe que hay alguien: viene a registrar la zona.",
+  "ensena_parte_radio": "DA EL PARTE POR RADIO\nMientras habla no dispara. Si lo callas antes de que acabe, no viene nadie.",
+  "ensena_parte_cortado": "EL PARTE NO HA SALIDO\nLo has callado a media frase: nadie mas sabe donde estas.",
+  "ensena_alto2": "ULTIMO AVISO\nSi sigues moviendote, dispara. Quieto, se acerca a detenerte.",
+  "ensena_cerca": "DE CERCA, PEGA\n{0} para el culatazo justo antes de que baje; {1} golpea cuando amaga. O apartate.",
+  "ensena_sorpresa": "DESPREVENIDO\nNo se lo esperaba: se tambalea. {0} para rematarlo antes de que se rehaga.",
+  "hud_alto2": "ULTIMO AVISO  -  QUIETO O DISPARA",
+  "hud_parte": "{0} DA EL PARTE POR RADIO",
+  "radio_parte_cortado": "Aqui Central. No le he copiado. Repita... Responda.",
+  "voz_susto": "Eh!",
+  "voz_alguien": "Ahi habia alguien... Quien anda ahi?",
+  "voz_quienva": "Alto! Quien vive?",
+  "voz_altodisparo": "Alto o disparo!",
+  "voz_intruso": "Central, intruso a la vista. Mandad apoyo.",
+  "voz_seque": "Se que estas ahi. Sal despacio.",
+  "voz_nadie_visto": "Nada... Pero aqui habia alguien.",
+  "intro_breve": "TARSIS, DE NOCHE\nControl te llama por la radio: se coge sola, o ya con {0}. Con {1} abres el mapa: en AHORA esta siempre lo que toca y por que.",
+  "intro_breve_sin": "TARSIS, DE NOCHE\nCon {0} abres el mapa: en AHORA esta siempre lo que toca y por que.",
+  "hud_objetivo_nuevo": "NUEVO OBJETIVO",
+  "hud_marca_aqui": "{0}: AQUI",
+  "mapa_ahora": "AHORA: QUE TOCA",
+  "mapa_radio": "LA RADIO",
+  "radio_pagina": "LA RADIO   (lo que te han dicho esta noche; lo ultimo, arriba)",
+  "radio_pagina_nada": "Nadie te ha llamado todavia.",
+  "diario_objetivo": "OBJETIVO: {0}",
+  "diario_central": "LA CENTRAL, POR LA RADIO: {0}",
+  "ahora_titulo": "AHORA   (son las {0})",
+  "ahora_toca": "QUE TOCA",
+  "ahora_nada": "Nada por ahora.",
+  "ahora_ademas": "ADEMAS",
+  "ahora_donde": "DONDE",
+  "ahora_sitio": "{0}: a {1} m, hacia el {2}.",
+  "ahora_llevas": "LLEVAS",
+  "ahora_sin_nada": "Nada que abra puertas todavia.",
+  "ahora_pista": "CONTROL TE DIJO",
+  "ahora_ultimo": "LO ULTIMO",
+  "porque_llave_fuera": "Control quiere el expediente LH-07, y esta dentro: en el archivo de la jefatura. Lo primero es entrar. La brecha del muro norte esta en obras; en la obra hay una cizalla que luego te abrira las vallas.",
+  "porque_llave": "La jefatura esta cerrada con llave, y la lleva el sargento Ibarra al cinto. Sin ella no hay archivo. Hay mas de una manera de conseguirla: la base dice cosas si la escuchas.",
+  "porque_jefatura": "Ya puedes abrir. El archivo esta dentro de la jefatura, tras una puerta blindada. A la jefatura no se entra por fuera: se entra por el barracon oeste.",
+  "porque_mesa": "El archivo se abre con un teclado y Control no tiene la clave. Alarcon la tiene apuntada en su mesa, y el esta delante: hay que sacarlo de ahi, cruzar a su espalda o darle una razon para que te abra.",
+  "porque_mesa_vacia": "Alarcon ha salido y su mesa se ha quedado sola un rato. La pista de la clave del archivo esta encima.",
+  "porque_archivo": "La nota de Alarcon dice que la clave es \"la de siempre\": cuatro cifras que el repite cada noche. La base las sabe: escucha, lee, o pregunta por la radio.",
+  "porque_expediente": "El archivo esta abierto. Lo que Control te mando a buscar esta dentro, sobre la mesa.",
+  "porque_salir": "Ya lo tienes. Falta sacarlo de Tarsis, y no todas las salidas llevan al mismo sitio: lo que sepas, y a quien se lo des, decide como acaba la noche.",
+  "porque_salir_fuego": "El archivo arde y lo ven desde las torres. Aqui dentro ya no queda nada que hacer: sal por donde puedas.",
+  "porque_celda": "Te han cogido: estas en el calabozo, y el cabo Vidal vigila la reja. Mientras sigas aqui no hay expediente. Habla con el, o registra la celda.",
+  "porque_equipo": "Has salido de la celda sin nada: linterna, prismaticos y dardos estan en el cajon de Peris, en la sala de guardia. Sin ellos vas a ciegas.",
+  "sitio_equipo": "TUS COSAS",
+  "sitio_cizalla": "LA CIZALLA",
+  "sitio_brecha": "LA BRECHA",
+  "sitio_ibarra": "IBARRA",
+  "sitio_ibarra_ronda": "LA RONDA DE IBARRA",
+  "sitio_jefatura": "LA JEFATURA",
+  "sitio_mesa": "LA MESA DE ALARCON",
+  "sitio_archivo": "EL ARCHIVO",
+  "sitio_expediente": "EL EXPEDIENTE",
+  "sitio_porton": "EL PORTON DEL ESTE",
+  "sitio_bote": "EL BOTE",
+  "sitio_portillo": "EL PORTILLO",
+  "rumbo_n": "norte",
+  "rumbo_ne": "noreste",
+  "rumbo_e": "este",
+  "rumbo_se": "sureste",
+  "rumbo_s": "sur",
+  "rumbo_so": "suroeste",
+  "rumbo_o": "oeste",
+  "rumbo_no": "noroeste",
+  "llevas_expediente": "El expediente LH-07.",
+  "llevas_llave": "La llave de la jefatura.",
+  "llevas_clave": "La pista de la clave del archivo: \"la de siempre\" de Alarcon. Cuatro cifras.",
+  "llevas_botiquin": "La llave del botiquin del veterinario.",
+  "llevas_uniforme": "Capote y casco de centinela: de lejos pasas por uno de ellos.",
+  "llevas_hueso": "Un hueso para el perro del hangar.",
+  "alerta_visto": "!  TE HAN VISTO",
+  "alerta_radio": "!  ALERTA POR RADIO",
+  "alerta_buscan": "TE BUSCAN",
+  "alerta_sospecha": "?  SOSPECHAN"
  },
  "datos": [
   {

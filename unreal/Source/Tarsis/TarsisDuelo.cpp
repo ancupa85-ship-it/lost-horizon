@@ -51,7 +51,9 @@ bool ATarsisDirector::MeleeEngageTarget(ATarsisGuard*& Out) const
 	{
 		ATarsisGuard* G = *It;
 		if (G->bTowerSentry || G->bAlly || G->State == ETarsisGuardState::Down || G->IsStunned()) continue;
-		if (G->State != ETarsisGuardState::Alert && G->State != ETarsisGuardState::Suspicious) continue;
+		// tanda «Persona real» 4: con la regla, tambien al que aun no te ha reconocido (de ronda, buscando, volviendo):
+		// si te encara y llegas, el golpe entra (MeleeStrike). Por la espalda sigue siendo cosa de la E
+		if (!bHumanRule && G->State != ETarsisGuardState::Alert && G->State != ETarsisGuardState::Suspicious) continue;
 		const FVector D = P->GetActorLocation() - G->GetActorLocation();
 		const float Dist = D.Size2D();
 		if (Dist > Best || FMath::Abs(D.Z) > 120.0f) continue;
@@ -68,9 +70,13 @@ void ATarsisDirector::MeleeStrike()
 	if (!P || bMenu || bCodec || bCapturing || bCine || bDone) return;
 	if (StaminaNow < StaminaHitCost * 0.5f) { ShowMessage(Tx(TEXT("duelo_sin_aguante"), TEXT("SIN ALIENTO\nNo te quedan fuerzas para golpear: para o aparta.")), 1.5f); return; }
 	ATarsisGuard* G = DuelGuard.Get();
+	bool bSurprise = false;
 	if (!G)
 	{
 		if (!MeleeEngageTarget(G)) return;
+		// tanda «Persona real» 4: el que aun no te ha reconocido, o esta en pleno sobresalto, tiene la guardia baja
+		bSurprise = bHumanRule && (G->IsStartled() || G->State != ETarsisGuardState::Alert);
+		MarkHostile();   // has pegado tu: en esta alerta ya no hay avisos
 		// empieza el duelo: el guardia se planta y se cubre
 		DuelGuard = G;
 		if (AAIController* GAI = Cast<AAIController>(G->GetController())) GAI->StopMovement();   // tanda T: se va a cubrir y seguia andando en el duelo
@@ -89,7 +95,20 @@ void ATarsisDirector::MeleeStrike()
 	HeroStrikeAnim();   // tanda Q: sin sacudida por tu propio golpe   // tanda O: en tercera, el puñetazo se ve
 	const FVector At = G->GetActorLocation() + FVector(0.0f, 0.0f, 110.0f);
 	// tanda O: lo que se ve y se oye del golpe va en el contacto del puño (HeroContactLead), no al pulsar (ContactTick)
-	if (DuelPhaseN == DuelGuardUp || DuelPhaseN == DuelStrikeN)
+	if (bSurprise)
+	{
+		// no se lo esperaba: entra limpio y lo deja tambaleandose (la E lo remata, como tras una contra)
+		++SurpriseHits;
+		++MeleeLanded;
+		++MeleeStaggers;
+		DuelContactT = HeroContactLead; DuelContactKind = 1; bDuelSounded = false;
+		DuelNoise(At);
+		DuelPhaseN = DuelStagger; DuelT = 0.0f; DuelPhaseLen = MeleeStaggerSeconds;
+		G->Stun(MeleeStaggerSeconds);
+		G->StaggerSway(MeleeStaggerSeconds);
+		Teach(TEXT("ensena_sorpresa"), TEXT("DESPREVENIDO\nNo se lo esperaba: se tambalea. {0} para rematarlo antes de que se rehaga."), { KeyLabel(1) }, 4.5f);
+	}
+	else if (DuelPhaseN == DuelGuardUp || DuelPhaseN == DuelStrikeN)
 	{
 		// cubierto (o ya lanzado): lo para con el fusil
 		++MeleeBlocked;
@@ -111,6 +130,37 @@ void ATarsisDirector::MeleeStrike()
 		}
 		else { DuelPhaseN = DuelGuardUp; DuelT = 0.0f; DuelPhaseLen = FMath::FRandRange(MeleeGuardUpSeconds.X, MeleeGuardUpSeconds.Y); }
 	}
+}
+
+// ---------------------------------------------------------------- tanda «Persona real» 4: de cerca, el guardia pega
+
+bool ATarsisDirector::GuardMayOpenDuel(const ATarsisGuard* G, float PlayerSpeed) const
+{
+	if (!bHumanRule || !bMeleeRule || !G || DuelGuard.IsValid() || bCapturing || bCine || bDone || bHiding || bRiding || bClimbing) return false;
+	if (G->bDisarmed || G->IsStunned() || G->bTowerSentry || G->bAlly || HostageActive()) return false;
+	if (FPlatformTime::Seconds() < GuardDuelCoolUntil) return false;
+	// quieto es rendirse: a ese se le detiene, no se le pega. Y nadie pega sin haber dado antes el alto (salvo que la
+	// cosa ya vaya a tiros o a golpes)
+	if (ArrestGuard == G || (PlayerSpeed < 40.0f && StillT > 0.5f)) return false;
+	return bHostile || (bHalt && HaltT > 0.6f);
+}
+
+void ATarsisDirector::GuardOpensDuel(ATarsisGuard* G)
+{
+	if (!G) return;
+	// el cuerpo a cuerpo de la tanda N, abierto por el: se cubre un instante corto y enseguida amaga (el amago se lee
+	// igual que siempre: hay con que pararlo)
+	DuelGuard = G;
+	if (AAIController* AI = Cast<AAIController>(G->GetController())) AI->StopMovement();
+	DuelPhaseN = DuelGuardUp;
+	DuelT = 0.0f;
+	DuelPhaseLen = FMath::FRandRange(0.3f, 0.55f);
+	DuelHits = DuelStrikes = 0;
+	bGrabFreed = false;
+	++Duels;
+	++GuardDuels;
+	MarkHostile();
+	Teach(TEXT("ensena_cerca"), TEXT("DE CERCA, PEGA\n{0} para el culatazo justo antes de que baje; {1} golpea cuando amaga. O apartate."), { KeyLabel(15), KeyLabel(14) }, 5.0f);
 }
 
 void ATarsisDirector::BlockOn()
@@ -146,6 +196,7 @@ void ATarsisDirector::DuelEnd()
 	bGrabReactPending = false;
 	bDuelStepping = false;
 	if (DuelGuard.IsValid()) FlankFrozenUntil = FPlatformTime::Seconds() + FlankFreezeAfterDuel;   // tanda S
+	if (DuelGuard.IsValid()) GuardDuelCoolUntil = FPlatformTime::Seconds() + GuardDuelCooldown;   // «Persona real» 4: no abre otro al instante
 	if (ATarsisGuard* G = DuelGuard.Get()) { if (G->GetCharacterMovement()) G->GetCharacterMovement()->bOrientRotationToMovement = true; G->bFootLockOn = false; }   // tanda R, T
 	bPrealigning = false;
 	DuelGuard = nullptr;

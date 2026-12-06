@@ -46,6 +46,15 @@ FRASES = {
     'latido': ('Ya está otra vez... Yo no he oído nada.', False),
     'clamor_1': ('Madre de Dios... Nunca había sido así.', False),
     'clamor_2': ('Calla. Aquí no ha pasado nada. Ha sido el generador.', False),
+    # tanda «Persona real» 4 (06-12-2026): el guardia que reacciona como una persona (TarsisHumano.cpp). El respingo, el
+    # alto del centinela, el segundo aviso, el parte por radio y el registro
+    'susto': ('¡Eh!', False),
+    'alguien': ('Ahí había alguien... ¿Quién anda ahí?', False),
+    'quienva': ('¡Alto! ¿Quién vive?', False),
+    'altodisparo': ('¡Alto o disparo!', False),
+    'intruso': ('Central, intruso a la vista. Mandad apoyo.', True),
+    'seque': ('Sé que estás ahí. Sal despacio.', False),
+    'nadie_visto': ('Nada... Pero aquí había alguien.', False),
 }
 # la central, por radio (voz_central_<clave>): el texto en pantalla lleva el nombre del guardia; la voz, no
 CENTRAL = ('-6%', '0.98')
@@ -57,6 +66,8 @@ FRASES_CENTRAL = {
     'reserva': 'No contesta. Entra la reserva. Todos al generador, ya.',
     'atacado': 'A todas las unidades: han atacado a un centinela. Hay alguien dentro. Buscadlo.',
     'clamor': 'A todas las unidades: ha sido el generador. Seguid en vuestros puestos. Repito: ha sido el generador.',
+    # «Persona real» 4: el parte que se corta a media frase (lo has callado antes de que acabara)
+    'nocopio': 'Aquí Central. No le he copiado. Repita. ... Responda.',
 }
 # guardia -> (tono, velocidad): un sargento grave y lento, un cuartelero joven y deprisa...
 GUARDIAS = {

@@ -950,13 +950,30 @@ def ruta_captura():
     yield from arranque()
     yield from cizalla_y_brecha()
     yield from llave_de_ibarra()
+    # el latido (tanda «Persona real»): llega solo al poco de estar dentro, al raso y en calma, y mientras dura los
+    # guardias se quedan clavados mirando a la nave, sin ver ni oír. Si cae justo al ponerse delante de Vega, este se
+    # vuelve, se le va de la cabeza lo que le escamaba y sigue su ronda (el 06-12-2026 la ruta se cortaba aquí). Se
+    # pasa antes, como le pasaría a quien lleva un rato dentro, y se espera a que los guardias vuelvan en sí
+    if not P('latido_count') and hasattr(d, 'start_latido'):
+        d.start_latido(True)
+    ok = yield from hasta(lambda: director().get_editor_property('latido_t') <= 0.0 and not director().get_editor_property('codec'), 30.0)
+    paso('el latido pasa y la base sigue en calma', ok and P('latido_count') >= 1, 'latidos %s' % P('latido_count'))
+    yield from espera(1.5)
     yield from fantasma(False)
     yield from espera(0.3)
     g = guardia('Vega') or guardia('Moya')
     l = g.get_actor_location(); f = g.get_actor_forward_vector()
     jugador().set_actor_location(V(l.x + f.x * 260.0, l.y + f.y * 260.0, max(l.z, 96.0)), False, True)
     ok = yield from hasta(lambda: director().in_cell() or director().get_editor_property('capturing'), 40.0)
-    paso('a la vista de un guardia, quieto: te dan el alto y vienen a por ti', ok, 'capturando %s; cartel: %s; HUD: %s' % (P('capturing'), limpio(P('message'))[:160], limpio(d.help_line())[:120]))
+    def _como(g):
+        try:
+            gl, pl = g.get_actor_location(), jugador().get_actor_location()
+            return '%s %s medidor %.2f, pasmado %s, respingo %s, a %.0f cm, fantasma %s, alto %s, latidos %s, clamor %s' % (
+                g.get_actor_label(), str(g.get_editor_property('state')).split('.')[-1].split(':')[0], g.get_editor_property('meter'),
+                g.is_awed(), g.is_startled(), math.hypot(gl.x - pl.x, gl.y - pl.y), P('debug_ghost'), P('halt'), P('latido_count'), P('clamor_stage'))
+        except Exception as e:
+            return 'sin datos del guardia: %s' % str(e)[:120]
+    paso('a la vista de un guardia, quieto: te dan el alto y vienen a por ti', ok, 'capturando %s; %s; cartel: %s; HUD: %s' % (P('capturing'), _como(g), limpio(P('message'))[:160], limpio(d.help_line())[:120]))
     ok = yield from hasta(lambda: director().in_cell() and not director().get_editor_property('capturing'), 40.0)
     exige('primera captura: despiertas en el calabozo', ok and P('captures') == 1, 'capturas %s; cartel: %s' % (P('captures'), limpio(P('message'))[:300]))
     yield from fantasma(True)

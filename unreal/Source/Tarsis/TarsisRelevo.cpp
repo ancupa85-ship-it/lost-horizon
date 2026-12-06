@@ -63,6 +63,7 @@ void ATarsisGuard::TakeTowerPost(ATarsisGuard* From, const FVector& Post, const 
 		SweepAim = From->SweepAim;
 		BeamLumens = From->BeamLumens;
 		BeamPaint = From->BeamPaint;
+		BeamFixed = From->BeamFixed;
 	}
 	if (UCharacterMovementComponent* M = GetCharacterMovement()) M->DisableMovement();
 	PatrolPoints.Reset();

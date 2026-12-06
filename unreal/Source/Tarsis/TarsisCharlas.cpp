@@ -73,7 +73,13 @@ void ATarsisDirector::ToggleMindMap()
 		const TArray<FString> C = MindCards();
 		const FTarsisFact* F = LastFact.IsNone() ? nullptr : Facts.FindByPredicate([this](const FTarsisFact& X) { return X.Id == LastFact; });
 		const int32 I = F ? C.IndexOfByKey(F->Card) : INDEX_NONE;
-		MindTab = I == INDEX_NONE ? 0 : I + 1;
+		// tanda «Persona real» 5: con la interfaz clara van delante «AHORA» y «LA RADIO», y se abre por «AHORA» (que
+		// toca) salvo que hayas apuntado un dato desde la ultima vez que lo abriste: entonces por su ficha, que es lo
+		// que venias a mirar
+		int32 Tab = I == INDEX_NONE ? 0 : I + 1 + MindTabOffset();
+		if (bClearUiRule && FactsLearned == MindSeenFacts) Tab = 0;
+		MindSeenFacts = FactsLearned;
+		MindTab = Tab;
 	}
 	PlaySfx(TEXT("tecla"), FVector::ZeroVector, 0.4f, false);
 }
@@ -93,6 +99,11 @@ TArray<FString> ATarsisDirector::MindCards() const
 TArray<FString> ATarsisDirector::MindTabs() const
 {
 	TArray<FString> T;
+	if (bClearUiRule)
+	{
+		T.Add(Tx(TEXT("mapa_ahora"), TEXT("AHORA: QUE TOCA")));
+		T.Add(Tx(TEXT("mapa_radio"), TEXT("LA RADIO")));
+	}
 	T.Add(FString::Printf(TEXT("TODOS LOS DATOS   %d/%d"), FactsKnown(), Facts.Num()));
 	for (const FString& Card : MindCards())
 	{
@@ -111,7 +122,7 @@ FString ATarsisDirector::FactUse(FName Id) const
 void ATarsisDirector::MindMapStep(int32 Dir)
 {
 	if (!bMindMap) return;
-	const int32 N = MindCards().Num() + 1;
+	const int32 N = MindCards().Num() + 1 + MindTabOffset();
 	MindTab = ((MindTab + Dir) % N + N) % N;
 	MindScroll = 0;
 	PlaySfx(TEXT("tecla"), FVector::ZeroVector, 0.25f, false);

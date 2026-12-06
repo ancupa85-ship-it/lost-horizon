@@ -33,7 +33,9 @@ PORTILLO = V(310, 7390, 0)      # WicketLoc: portillo de la marisma, en el muro 
 
 def sin_freno():
     """«Usar menos CPU en segundo plano» del editor, apagado: si no, sin el foco el PIE va a 3 fps y las medidas y las
-    pruebas no valen. No está expuesto a Python, se cambia por reflexión en el objeto por defecto (dura la sesión)."""
+    pruebas no valen. No está expuesto a Python, se cambia por reflexión en el objeto por defecto (dura la sesión).
+    Con la ventana del editor minimizada se frena igual, haya o no esta opción: eso lo arregla remoto/ventana.py, que
+    llaman pruebas_run.py y guion.py antes de lanzar nada y mientras esperan."""
     o = unreal.find_object(None, '/Script/UnrealEd.Default__EditorPerformanceSettings')
     if o:
         o.set_editor_property('bThrottleCPUWhenNotForeground', False)
@@ -6601,6 +6603,26 @@ def _colgar(tmax=60):
     return frases
 
 
+def _fps(seg=1.0):
+    # Fotogramas por segundo de verdad (reloj de pared) durante seg segundos de juego. Con el editor en segundo plano o
+    # la maquina ocupada baja a diez o menos, y lo que dura unas centesimas (el golpe del latido) no llega a verse.
+    f0 = unreal.SystemLibrary.get_frame_count(); t0 = time.time()
+    yield seg
+    return (unreal.SystemLibrary.get_frame_count() - f0) / max(time.time() - t0, 1e-3)
+
+
+def _llamada_del_principio():
+    """Con las llamadas puestas, Control llama a los seis segundos de empezar (IntroText) y, si pilla a media prueba,
+    tapa lo que se mide: el reloj de las pistas no corre mientras alguien habla, y el latido espera a que calle. Se coge
+    ya, se despacha y queda apuntada como cogida: el temporizador la encuentra hecha y no vuelve a sonar."""
+    d = director()
+    d.codec_ring('inicio'); yield 0.2
+    if not d.get_editor_property('codec_talk'):
+        d.codec_key(); yield 0.2
+    yield from _colgar()
+    yield 0.8      # la R de más al colgar no cuenta durante un instante
+
+
 def prueba_sueno():
     """Tanda «Persona real»: la inconsciencia es de cada soldado. Cada uno duerme su tiempo (mision1.json), con un margen
     en cada caída; el dardo dura más que un golpe y el somnífero más todavía; al drogado no lo despiertan a sacudidas;
@@ -6681,7 +6703,8 @@ def prueba_sueno():
     jugador().set_actor_location(V(l.x + f.x * 120, l.y + f.y * 120, max(jugador().get_actor_location().z, 100)), False, True); yield 0.15
     check('aturdido se le puede tumbar hasta de frente', ib.can_be_taken_down(jugador()), 'a %.0f cm' % dist2d(jugador().get_actor_location(), ib.get_actor_location()))
     aparte()
-    yield ('hasta', lambda: director().get_editor_property('wakes') > w0, 14.0)
+    # se espera a su parte, no al primero que se rehaga: Moya (al que acaban de espabilar) puede levantarse a la vez
+    yield ('hasta', lambda: director().get_editor_property('wake_reports') > r0, 14.0)
     check('al rehacerse da el parte por radio', P('wake_reports') == r0 + 1 and 'ibarra_atacado' in list(P('voice_log')), list(P('voice_log'))[-4:])
     check('la base queda en guardia', d.base_state() >= 1 and P('tension_t') > 60.0, '%s %.0f' % (d.base_state(), P('tension_t')))
     check('ya no está aturdido y busca alrededor', not ib.is_groggy() and estado(ib) == 'SEARCH', estado(ib))
@@ -6695,8 +6718,13 @@ def prueba_sueno():
           '%.0f de %.0f' % (pe.get_editor_property('sleep_given'), base['Peris']))
     r1, w1 = P('wake_reports'), P('wakes')
     pe.set_sleep_left(0.2)
-    yield ('hasta', lambda: director().get_editor_property('wakes') > w1, 16.0)
-    check('se despierta y no da parte', P('wakes') == w1 + 1 and P('wake_reports') == r1 and estado(pe) in ('RETURN', 'PATROL'), '%s %s %s' % (P('wakes') - w1, P('wake_reports') - r1, estado(pe)))
+    # a él en persona, no al primero que se rehaga (Moya, al que espabiló un compañero, puede levantarse justo ahora y
+    # sumar al contador: así falló una vez, con Peris todavía tambaleándose)
+    yield ('hasta', lambda: estado(pe) != 'DOWN', 4.0)
+    yield ('hasta', lambda: estado(pe) != 'DOWN' and not pe.is_groggy(), 16.0)
+    yield 0.2
+    check('se despierta y no da parte', P('wakes') > w1 and P('wake_reports') == r1 and estado(pe) in ('RETURN', 'PATROL'),
+          '%s %s %s (el último en rehacerse: %s)' % (P('wakes') - w1, P('wake_reports') - r1, estado(pe), P('last_wake')))
     check('se lo dice a sí mismo', 'peris_desvela' in list(P('voice_log')), list(P('voice_log'))[-4:])
     # con la regla apagada, lo de antes
     d.set_editor_property('sleep_rule', False); yield 0.2
@@ -6839,6 +6867,8 @@ def prueba_pistas():
     aparte(); yield 0.3
     d.codec_reset()
     d.set_editor_property('codec_calls', True); yield 0.2
+    yield from _llamada_del_principio()
+    check('la llamada del principio, despachada', 'inicio' in [str(x) for x in P('codec_taken')] and not P('codec_talk') and str(P('codec_pending')) == 'None', list(P('codec_taken')))
     t = MISION['textos']
     pistas = sorted(k for k in t if k.startswith('codec_pista_'))
     faltan = [o['texto'][4:] for o in MISION['objetivos'] if ('codec_pista_%s_1' % o['texto'][4:]) not in t]
@@ -6892,8 +6922,14 @@ def prueba_pistas():
     yield 5.0
     check('con la base en alarma el reloj no corre ni llama', P('stall_t') <= s1 + 0.1 and P('hints_given') == h1, '%.1f -> %.1f' % (s1, P('stall_t')))
     g.knock_out(); yield 0.3
-    yield ('hasta', lambda: director().get_editor_property('hints_given') > h1, 9.0)
-    check('vuelta la calma, llama con la del punto nuevo', str(P('last_hint')) == 'pista_jefatura_1', P('last_hint'))
+    traza = []
+    for _ in range(40):
+        if P('hints_given') > h1:
+            break
+        traza.append('%.1f%s%s%s%s%s%d' % (P('stall_t'), 'q' if d.codec_quiet() else '-', 'D' if d.codec_danger() else '-', 'T' if P('codec_talk') else '-',
+                                         'M' if P('codec_menu') else '-', 'P' if str(P('codec_pending')) != 'None' else '-', d.base_state()))
+        yield 0.3
+    check('vuelta la calma, llama con la del punto nuevo', str(P('last_hint')) == 'pista_jefatura_1', '%s %s' % (P('last_hint'), traza))
     yield ('hasta', lambda: director().get_editor_property('codec_talk'), 4.0)
     yield from _colgar()
     # se acaban
@@ -6939,6 +6975,8 @@ def prueba_clamor():
     d.codec_reset()
     d.set_editor_property('codec_calls', True)
     d.debug_set_ghost(True)        # hasta que ella clame, que nadie te vea: lo que se mide es lo suyo
+    yield from _llamada_del_principio()
+    check('la llamada del principio, despachada', 'inicio' in [str(x) for x in P('codec_taken')] and not P('codec_talk') and str(P('codec_pending')) == 'None', list(P('codec_taken')))
     niebla = unreal.GameplayStatics.get_all_actors_of_class(mundo(), unreal.ExponentialHeightFog)[0].get_component_by_class(unreal.ExponentialHeightFogComponent)
     f0 = (niebla.get_editor_property('fog_density'), niebla.get_editor_property('enable_volumetric_fog'), niebla.get_editor_property('volumetric_fog_distance'))
     on0, off0 = luces()
@@ -6946,7 +6984,9 @@ def prueba_clamor():
     # ---- el latido
     tp(-33900, -34700); yield 0.3
     d.set_editor_property('latido_after', 1.5)
-    yield 2.5
+    fps = yield from _fps(2.5)
+    # el golpe del latido dura unas centesimas: por debajo de unos veinte fotogramas por segundo no llega a pintarse
+    check('la partida va fluida (si no, lo que sigue no se puede medir: el editor en segundo plano?)', fps >= 20.0, '%.0f fps' % fps)
     check('fuera del muro no hay latido', P('latido_count') == 0 and not d.clamor_on(), P('latido_count'))
     tp(4300, 3950, 90); yield 0.2
     faro = None
@@ -6957,10 +6997,12 @@ def prueba_clamor():
             faro = c; break
     check('hay una farola que mirar', faro is not None)
     i0 = faro.get_editor_property('intensity') if faro else 0.0
-    yield ('hasta', lambda: director().get_editor_property('latido_t') > 0.0, 6.0)
+    yield ('hasta', lambda: director().get_editor_property('latido_t') > 0.0, 30.0)    # no antes de los 20 s de misión
     check('dentro, al raso y en calma, llega el latido', P('latido_t') > 0.0 and P('latido_count') == 1 and d.has_flag('latido_oido'), '%.2f %s' % (P('latido_t'), P('latido_count')))
     check('recoge las farolas encendidas', P('clamor_lamps') >= 15, P('clamor_lamps'))
-    yield 1.6
+    yield ('hasta', lambda: director().clamor_covers_on() >= 5, 1.2)
+    check('en lo hondo del golpe la bombilla cae con su luz (tapadas las de las farolas y la de la nave)', d.clamor_covers_on() >= 5, d.clamor_covers_on())
+    yield 1.4
     check('con cada golpe la luz de toda la base cae', P('latido_low_k') < 0.45, P('latido_low_k'))
     en_pie = [g for g in guardias() if estado(g) != 'DOWN']
     clavados = [g for g in en_pie if g.is_awed()]
@@ -6971,6 +7013,7 @@ def prueba_clamor():
     on1, off1 = luces()
     check('pasa en cinco segundos y las luces quedan como estaban', not d.clamor_on() and on1 == on0 and (not faro or abs(faro.get_editor_property('intensity') - i0) < 0.01 * max(i0, 1.0)),
           '%d/%d luces, %.0f / %.0f' % (len(on1), len(on0), faro.get_editor_property('intensity') if faro else 0, i0))
+    check('y ninguna bombilla se queda tapada', d.clamor_covers_on() == 0 and d.clamor_dead_lamps().x == 0, '%s %s' % (d.clamor_covers_on(), d.clamor_dead_lamps()))
     yield 1.5
     check('los guardias siguen a lo suyo', not any(g.is_awed() for g in guardias()))
     check('uno lo dice para sí', any(str(x).endswith('_latido') for x in P('voice_log')), list(P('voice_log'))[-3:])
@@ -7002,8 +7045,18 @@ def prueba_clamor():
         ux, uy = hangar.x - l.x, hangar.y - l.y
         n = math.hypot(ux, uy) or 1.0
         jugador().set_actor_location(V(l.x + ux / n * 260.0, l.y + uy / n * 260.0, max(jugador().get_actor_location().z, 100)), False, True)
-    yield 3.0
-    check('las farolas brillan con su voz', P('clamor_lamp_k') > 1.25, P('clamor_lamp_k'))
+    # laten con su voz, suben y bajan: se mira lo más que brillan en tres segundos, no un instante suelto
+    kmax = 0.0
+    for _ in range(15):
+        kmax = max(kmax, P('clamor_lamp_k')); yield 0.2
+    check('las farolas brillan con su voz', kmax > 1.25, '%.2f' % kmax)
+    check('y de ella aún no se ve casi nada: se guarda para cuando todo quede a oscuras', 0.0 < P('clamor_glow_now') <= 0.2 * P('clamor_glow_cd') and P('clamor_pillar_now') <= 0.2 * P('clamor_pillar_cd')
+          and P('clamor_ember_now') == 0.0, '%.0f de %.0f / %.0f de %.0f' % (P('clamor_glow_now'), P('clamor_glow_cd'), P('clamor_pillar_now'), P('clamor_pillar_cd')))
+    if P('dog') and d.dog_ready():
+        pb, pa, tr = P('dog_b'), P('dog_a'), P('hatch_loc')
+        lejos_de_ella = pb if dist2d(pb, tr) >= dist2d(pa, tr) else pa
+        check('el perro ha corrido a la punta de su ronda más lejos de la trampilla y se encoge allí', d.dog_cowering() and P('dog_cowers') == 1
+              and dist2d(d.dog_location(), lejos_de_ella) < 90.0 and d.dog_speed2d() < 20.0, '%s %s a %.0f cm' % (d.dog_cowering(), P('dog_cowers'), dist2d(d.dog_location(), lejos_de_ella)))
     check('sube la niebla y asoma su luz', niebla.get_editor_property('enable_volumetric_fog') and P('clamor_glow_now') > 0.0 and d.clamor_hush() > 0.8,
           '%s %.0f %.2f' % (niebla.get_editor_property('enable_volumetric_fog'), P('clamor_glow_now'), d.clamor_hush()))
     if g:
@@ -7017,10 +7070,16 @@ def prueba_clamor():
     torres = [x for x in guardias() if x.get_editor_property('tower_sentry') and estado(x) != 'DOWN']
     lejos = [x.get_actor_label()[8:] for x in torres if dist2d(x.get_editor_property('sweep_aim'), hangar) > 400.0]
     check('los focos de las torres han ido solos al hangar', len(torres) >= 2 and not lejos, lejos)
+    check('mientras revientan, su luz sigue contenida', P('clamor_glow_now') <= 0.2 * P('clamor_glow_cd') and P('clamor_pillar_now') <= 0.2 * P('clamor_pillar_cd'),
+          '%.0f de %.0f / %.0f de %.0f' % (P('clamor_glow_now'), P('clamor_glow_cd'), P('clamor_pillar_now'), P('clamor_pillar_cd')))
     yield ('hasta', lambda: director().get_editor_property('clamor_stage') == 4, 5.0)
     on2, off2 = luces()
     check('revientan todas, en cadena', P('clamor_popped') == n_farolas and len(on2) <= len(on0) - n_farolas, '%d de %d; quedan %s' % (P('clamor_popped'), n_farolas, on2))
-    check('a oscuras, con su luz roja subiendo del hangar', P('clamor_glow_now') > 500.0 and P('clamor_pillar_now') > 1000.0, '%.0f / %.0f' % (P('clamor_glow_now'), P('clamor_pillar_now')))
+    check('y a cada farola reventada se le apaga también la bombilla', d.clamor_covers_on() >= 6, d.clamor_covers_on())
+    yield 1.1
+    check('a oscuras, su luz roja se suelta de golpe: sube del hangar, enciende la chapa del tejado y asoma por la trampilla', P('clamor_glow_now') > 0.6 * P('clamor_glow_cd')
+          and P('clamor_pillar_now') > 0.6 * P('clamor_pillar_cd') and P('clamor_roof_now') > 0.0 and P('clamor_ember_now') > 0.5,
+          '%.0f de %.0f / %.0f de %.0f / tejado %.0f / trampilla %.2f' % (P('clamor_glow_now'), P('clamor_glow_cd'), P('clamor_pillar_now'), P('clamor_pillar_cd'), P('clamor_roof_now'), P('clamor_ember_now')))
     check('nadie miraba otra cosa', P('clamor_awed') >= len(en_pie) - 1, '%d de %d' % (P('clamor_awed'), len(en_pie)))
     yield ('hasta', lambda: director().get_editor_property('codec_talk'), 5.0)
     check('la radio se abre sola en 000.00, sin parar el juego', P('codec_talk') and P('clamor_spoke') and '000.00' in str(d.codec_line()) and 'de profundis' in str(d.codec_line()) and not pausa(), str(d.codec_line())[:60])
@@ -7030,14 +7089,25 @@ def prueba_clamor():
     check('la luz vuelve, menos las farolas del hangar', P('clamor_stage') == 0 and P('clamor_dead') >= 1 and P('clamor_back_on') + P('clamor_dead') == n_farolas and len(on3) == len(on0) - P('clamor_dead'),
           '%d vueltas + %d fundidas de %d; %d luces de %d' % (P('clamor_back_on'), P('clamor_dead'), n_farolas, len(on3), len(on0)))
     check('la farola de antes, con su luz de siempre', not faro or (faro.is_visible() and abs(faro.get_editor_property('intensity') - i0) < 0.01 * max(i0, 1.0)), faro.get_editor_property('intensity') if faro else 0)
+    fundidas = d.clamor_dead_lamps()
+    check('las fundidas se quedan con la bombilla apagada; a las que han vuelto se les quita la tapa', fundidas.x == P('clamor_dead') and fundidas.y >= 2 and d.clamor_covers_on() == 0,
+          '%s; tapas sueltas %d' % (fundidas, d.clamor_covers_on()))
+    check('de la columna y del tejado no queda nada; de la trampilla sigue subiendo un resplandor', P('clamor_glow_now') == 0.0 and P('clamor_pillar_now') == 0.0 and P('clamor_roof_now') == 0.0
+          and P('clamor_ember_now') > 0.9, '%.0f %.0f %.0f %.2f' % (P('clamor_glow_now'), P('clamor_pillar_now'), P('clamor_roof_now'), P('clamor_ember_now')))
+    check('el perro deja de encogerse', not d.dog_cowering())
     f1 = (niebla.get_editor_property('fog_density'), niebla.get_editor_property('enable_volumetric_fog'), niebla.get_editor_property('volumetric_fog_distance'))
     check('y la niebla, como estaba', abs(f1[0] - f0[0]) < 1e-5 and f1[1] == f0[1] and abs(f1[2] - f0[2]) < 1.0, '%s -> %s' % (f0, f1))
     check('no ha puesto la base en alarma', d.base_state() == 0 and P('tension_t') <= 0.0, '%s %.0f' % (d.base_state(), P('tension_t')))
+    # ya está medido que con ella clamando no te ven ni a dos metros y medio: fuera de ahí antes de que se rehagan, que
+    # si no el de delante te ve en cuanto vuelve en sí (como debe) y la llamada de la alarma se cuela delante de las suyas
+    aparte()
+    n_reg = len(P('codec_log'))
     if P('codec_talk'):
         yield from _colgar()
     yield 2.0
     check('los guardias se rehacen', not any(x.is_awed() for x in guardias()))
-    aparte(); yield 0.2
+    check('y ninguno ha dado la alarma al volver en sí (ya no estabas delante)', d.base_state() == 0 and not any(estado(x) == 'ALERT' for x in guardias()), d.base_state())
+    yield 0.2
     yield ('hasta', lambda: any('ha sido el generador' in str(x) for x in director().get_editor_property('subtitle_log')), 12.0)
     check('uno lo dice en voz baja y la central miente por radio', any(str(x).endswith('_clamor_1') for x in P('voice_log')) and 'central_clamor' in list(P('voice_log')),
           list(P('voice_log'))[-4:])
@@ -7051,8 +7121,14 @@ def prueba_clamor():
         if P('codec_talk'):
             oidas += (yield from _colgar())
         yield ('hasta', lambda: director().get_editor_property('codec_talk') or str(director().get_editor_property('codec_pending')) != 'None', 4.0)
-    check('luego entran las que esperaban: el expediente (sin su voz) y Control, que no quiere saber', any('cinta' in x for x in oidas) and any('No lo abras' in x for x in oidas)
-          and sum(1 for x in oidas if '- - -' in x) == 0, oidas)
+    # del registro de lo dicho, no de la frase que hubiera delante al mirar: lejos de todos la llamada del expediente
+    # entra enseguida y sus frases pasan solas mientras se espera otra cosa. Si al apartarte aún hablaba ella, lo suyo
+    # se salta: se cuenta desde la primera frase de Control
+    dichas = [str(x) for x in P('codec_log')][n_reg:]
+    k = next((i for i, x in enumerate(dichas) if x.startswith('CONTROL')), len(dichas))
+    dichas = dichas[k:]
+    check('luego entran las que esperaban: el expediente (sin su voz) y Control, que no quiere saber', any('cinta' in x for x in dichas) and any('No lo abras' in x for x in dichas)
+          and sum(1 for x in dichas if x.startswith('- - -')) == 0, dichas or oidas)
     check('su frecuencia queda abierta en la radio', any('000.00' in str(x) for x in d.codec_menu_lines()), list(d.codec_menu_lines()))
     check('no se repite', not d.clamor_due() and not d.start_clamor(False) and P('clamor_count') == 1)
     # ---- cortarlo a medias (cargar un punto de control): todo como estaba
@@ -7064,13 +7140,489 @@ def prueba_clamor():
     f2 = (niebla.get_editor_property('fog_density'), niebla.get_editor_property('enable_volumetric_fog'))
     check('cortado a medias, todo vuelve', P('clamor_stage') == 0 and on5 == on4 and abs(f2[0] - f0[0]) < 1e-5 and f2[1] == f0[1] and not any(x.is_awed() for x in guardias()),
           '%d/%d luces; niebla %s' % (len(on5), len(on4), f2))
+    check('y las que fundió el primero siguen fundidas, sin tapas de más', d.clamor_dead_lamps().x == fundidas.x and d.clamor_dead_lamps().y == fundidas.y and d.clamor_covers_on() == 0,
+          '%s; %d' % (d.clamor_dead_lamps(), d.clamor_covers_on()))
+    # ---- cargar una partida de antes del Clamor: las fundidas vuelven y el resplandor se va; de después, se quedan
+    # (sin el expediente: si no, con la bandera quitada y tú ya lejos de todos, a los dos segundos y medio volvería a clamar)
+    d.clear_flag('expediente')
+    d.clear_flag('clamor_oido'); d.clamor_dead_sync(); yield 3.0
+    on6, off6 = luces()
+    check('sin la bandera (una partida de antes), las fundidas vuelven a lucir y no queda resplandor', on6 == on0 and d.clamor_dead_lamps().x == 0 and P('clamor_ember_now') == 0.0,
+          '%d/%d luces; %s; %.2f' % (len(on6), len(on0), d.clamor_dead_lamps(), P('clamor_ember_now')))
+    d.set_flag('clamor_oido'); d.clamor_dead_sync(); yield 2.0
+    on7, off7 = luces()
+    check('con la bandera (una partida de después), quedan fundidas las de junto al hangar, con su bombilla tapada, y vuelve el resplandor', len(on7) == len(on0) - fundidas.x
+          and d.clamor_dead_lamps().x == fundidas.x and d.clamor_dead_lamps().y == fundidas.y and P('clamor_ember_now') > 0.9, '%d/%d luces; %s; %.2f' % (len(on7), len(on0), d.clamor_dead_lamps(), P('clamor_ember_now')))
     # ---- con la regla apagada
     d.set_editor_property('clamor_rule', False); yield 0.2
     check('con la regla apagada no hay Clamor', not d.start_clamor(False) and not d.clamor_due())
+    on8, off8 = luces()
+    check('ni queda nada suyo: ni resplandor ni farolas fundidas', P('clamor_ember_now') == 0.0 and d.clamor_dead_lamps().x == 0 and on8 == on0, '%.2f %s %d/%d' % (P('clamor_ember_now'), d.clamor_dead_lamps(), len(on8), len(on0)))
     d.set_editor_property('clamor_rule', True)
     d.set_editor_property('latido_after', 22.0)
     d.set_editor_property('codec_calls', False)
     d.codec_reset()
+
+
+def prueba_humano():
+    """Tanda «Persona real» 4: el guardia reacciona como una persona. Al reconocerte se queda clavado un instante (su
+    temple: el veterano menos, el recluta más; menos si ya te esperaba o la base está en guardia, más de narices) y solo
+    después da el alto del centinela, plantado donde está; el apoyo lo pide hablando por la radio, y acude a donde él te
+    vio, no a donde estás; antes del primer tiro, el segundo aviso; si lo callas a media frase el parte no sale; si te
+    quitas de su vista en el respingo no llega a dar la voz y registra la zona sitio por sitio (y queda receloso); a un
+    paso pega él; y al que aún no te ha reconocido un golpe le entra limpio. Con la regla apagada, lo de antes."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    vl = lambda: [str(x) for x in director().get_editor_property('voice_log')]
+    dice = lambda clave, ultimas=30: any(x.endswith('_' + clave) for x in vl()[-ultimas:])
+    sabido = lambda: [str(x) for x in director().get_editor_property('taught')]
+    ahora = lambda: unreal.GameplayStatics.get_time_seconds(mundo())
+    ronda = lambda: [x for x in guardias() if not x.get_editor_property('tower_sentry') and estado(x) == 'PATROL' and not x.get_actor_label().endswith('Ramos')]
+    aparte(); yield 0.2
+    yield ('hasta', lambda: len(ronda()) > 1, 30.0)
+    rs = ronda()
+    check('hay dos guardias de ronda para la prueba', len(rs) > 1, len(rs))
+    if len(rs) < 2:
+        return
+    g, libre = rs[0], rs[1]
+    G = lambda k: g.get_editor_property(k)
+    nombre = str(G('guard_name'))
+    for x in guardias():
+        if x != g:
+            x.hold(3600.0)
+    d.set_editor_property('tension_t', 0.0)
+    d.set_editor_property('armed_aim', 0.0)
+    d.set_editor_property('player_speed_override', 60.0)   # andando despacio: ni quieto (eso es rendirse) ni huyendo
+    yield 0.3
+    dist = lambda: dist2d(g.get_actor_location(), jugador().get_actor_location())
+    en_paz = lambda: not director().get_editor_property('halt') and not director().duel_active() and director().get_editor_property('call_t') <= 0.0
+    def calma():
+        # entre escena y escena: tú lejos y a oscuras, él como si no hubiera pasado nada, y la base tranquila
+        aparte()
+        d.set_torch(False)
+        g.debug_calm()
+        d.set_editor_property('player_speed_override', 60.0)
+        d.set_editor_property('tension_t', 0.0)
+        d.set_editor_property('hostile', False)
+        d.set_editor_property('wounds', 0)
+
+    # 0) la regla y los datos: el temple de cada uno
+    check('la regla está puesta (y la de los fusiles)', P('human_rule') and P('armed_rule'), '%s %s' % (P('human_rule'), P('armed_rule')))
+    aj = MISION['ajustes']['guardias']
+    dato = lambda n: aj.get(n, {}).get('temper', aj.get('*', {}).get('temper', 1.0))
+    ib, ra = guardia('Ibarra'), guardia('Ramos')
+    check('Ibarra y Ramos están en el nivel', ib is not None and ra is not None)
+    if ib and ra:
+        check('cada soldado trae su temple de mision1.json', abs(ib.get_editor_property('temper') - dato('Ibarra')) < 0.01 and abs(ra.get_editor_property('temper') - dato('Ramos')) < 0.01 and abs(G('temper') - dato(nombre)) < 0.01,
+              'Ibarra %.2f, Ramos %.2f, %s %.2f' % (ib.get_editor_property('temper'), ra.get_editor_property('temper'), nombre, G('temper')))
+        check('el veterano se rehace antes que el recluta', dato('Ibarra') < 1.0 < dato('Ramos') and ib.startle_for(900.0, False) < ra.startle_for(900.0, False), '%.2f / %.2f s' % (ib.startle_for(900.0, False), ra.startle_for(900.0, False)))
+    base = P('startle_base') * max(0.4, min(2.0, G('temper')))
+    check('a media distancia y de nuevas: lo que marca su temple', abs(g.startle_for(900.0, False) - base) < 0.02, '%.2f frente a %.2f' % (g.startle_for(900.0, False), base))
+    check('de narices le dura más; si ya lo esperaba, menos', g.startle_for(200.0, False) > g.startle_for(900.0, False) > g.startle_for(900.0, True),
+          '%.2f > %.2f > %.2f' % (g.startle_for(200.0, False), g.startle_for(900.0, False), g.startle_for(900.0, True)))
+    d.set_editor_property('tension_t', 60.0); yield 0.15
+    check('con la base en guardia nadie se asusta tanto', g.startle_for(900.0, False) < base - 0.05, '%.2f frente a %.2f' % (g.startle_for(900.0, False), base))
+    d.set_editor_property('tension_t', 0.0); yield 0.15
+
+    # 1) el sobresalto: al reconocerte se queda clavado; todavía no es alerta, ni hay alto
+    s0, h0 = P('startles_seen'), P('halts')
+    a_la_vista = a_la_vista_de(g, 900)
+    d.set_torch(True)   # de noche y a 9 m: con la linterna encendida te ve seguro
+    g.debug_recognize()
+    t0 = ahora()
+    yield 0.15
+    dado = G('startle_given')
+    check('al reconocerte se queda clavado: ni alerta ni alto todavía', g.is_startled() and estado(g) != 'ALERT' and not P('halt') and P('halts') == h0,
+          'respingo %s, %s, alto %s (sitio a la vista: %s)' % (g.is_startled(), estado(g), P('halt'), a_la_vista))
+    check('el sobresalto dura lo que marca su temple', P('startles_seen') == s0 + 1 and abs(dado - g.startle_for(dist(), False)) < 0.02, '%d, %.2f frente a %.2f s' % (P('startles_seen') - s0, dado, g.startle_for(dist(), False)))
+    check('se le escapa un «¡eh!»', dice('susto', 3), vl()[-3:])
+    check('se explica la primera vez', 'ensena_sobresalto' in sabido(), str(P('message'))[:40])
+    yield ('hasta', lambda: estado(g) == 'ALERT', 4.0)
+    t1 = ahora()
+    check('pasado el sobresalto, ahora sí: alerta', estado(g) == 'ALERT' and abs((t1 - t0) - dado) < 0.4, '%s a los %.2f s (le tocaban %.2f)' % (estado(g), t1 - t0, dado))
+
+    # 2) el alto reglamentario: plantado donde está, la voz del centinela, sin correr a cubrirse
+    yield ('hasta', lambda: director().get_editor_property('halt'), 6.0)
+    check('da el alto del centinela («¡Alto! ¿Quién vive?»), no el de siempre', P('halt') and P('halts') == h0 + 1 and dice('quienva', 3) and not dice('alto'), vl()[-4:])
+    c0, l0 = P('armed_covers'), g.get_actor_location()
+    cs0, cd0, b0 = P('calls_started'), P('calls_done'), P('armed_backups')
+    yield 1.2
+    check('plantado donde está: ni corre a cubrirse ni se te echa encima', P('armed_covers') == c0 and dist2d(g.get_actor_location(), l0) < 200 and dist() > 400 and not P('capturing'),
+          'coberturas %d, se mueve %.0f cm, a %.0f cm' % (P('armed_covers') - c0, dist2d(g.get_actor_location(), l0), dist()))
+
+    # 3) el parte: pedir apoyo es hablar por la radio; hasta que acaba la frase no ha salido nadie
+    yield ('hasta', lambda: director().get_editor_property('call_t') > 0.0, P('radio_call_after') + 3.0)
+    check('a los pocos segundos echa mano a la radio y da el parte', P('calls_started') == cs0 + 1 and str(d.caller_name()) == nombre and G('radio_busy_t') > 0.0 and dice('intruso', 3),
+          '%d, habla %s, %.1f s, %s' % (P('calls_started') - cs0, d.caller_name(), G('radio_busy_t'), vl()[-3:]))
+    check('mientras habla, todavía no ha salido nadie', 'central_refuerzos' not in vl() and P('armed_backups') == b0 and P('calls_done') == cd0, vl()[-3:])
+    check('se explica', 'ensena_parte_radio' in sabido())
+    visto = g.noise_spot()
+    lib0 = libre.get_actor_location()
+    aparte(); d.set_torch(False)   # te vas a media frase: el parte sale igual, con el sitio donde te vio
+    libre.hold(0.05)               # y hay un compañero libre para acudir
+    yield ('hasta', lambda: director().get_editor_property('calls_done') > cd0, P('radio_call_seconds') + 3.0)
+    yield ('hasta', lambda: 'central_refuerzos' in [str(x) for x in director().get_editor_property('voice_log')], 3.0)
+    check('acabada la frase, la central manda apoyo', P('calls_done') == cd0 + 1 and 'central_refuerzos' in vl() and P('armed_backups') == b0 + 1, '%d partes, %d de apoyo, %s' % (P('calls_done') - cd0, P('armed_backups') - b0, vl()[-3:]))
+    check('el que acude sabe que va a por un hombre', estado(libre) == 'ALERT' and libre.get_editor_property('saw_man'), '%s %s' % (estado(libre), libre.get_editor_property('saw_man')))
+    check('y va a donde el otro te vio, no a donde estás ahora', dist2d(libre.noise_spot(), visto) < 60 and dist2d(libre.noise_spot(), jugador().get_actor_location()) > 3000,
+          'a %.0f cm de donde te vio' % dist2d(libre.noise_spot(), visto))
+    yield 2.5
+    l1 = libre.get_actor_location()
+    check('acude', dist2d(lib0, visto) - dist2d(l1, visto) > 100 or dist2d(l1, visto) < 700, 'estaba a %.0f cm del sitio, ahora a %.0f' % (dist2d(lib0, visto), dist2d(l1, visto)))
+    libre.debug_calm(); libre.hold(3600.0)
+
+    # 4) el segundo aviso: si te mueves con el arma encima, antes del primer tiro lo dice y aguanta un instante
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma(); yield 0.4
+    a_la_vista_de(g, 900); d.set_torch(True); g.debug_recognize()
+    yield ('hasta', lambda: director().get_editor_property('halt'), 8.0)
+    fw0, sh0, w0, cs1 = P('flee_warnings'), P('shots'), P('warn_shots_fired'), P('calls_started')
+    d.set_editor_property('player_speed_override', 350.0)
+    yield ('hasta', lambda: director().get_editor_property('flee_warnings') > fw0, 6.0)
+    tw = ahora()
+    check('echas a correr: antes del primer tiro, «¡alto o disparo!»', P('flee_warnings') == fw0 + 1 and P('shots') == sh0 and P('flee_warn_t') > 0.0 and not P('fleeing') and dice('altodisparo', 3),
+          '%d avisos, %d tiros, %.2f s, huyendo %s, %s' % (P('flee_warnings') - fw0, P('shots') - sh0, P('flee_warn_t'), P('fleeing'), vl()[-3:]))
+    check('se explica', 'ensena_alto2' in sabido())
+    yield ('hasta', lambda: director().get_editor_property('shots') > sh0, 12.0)
+    ts = ahora()
+    check('y aguanta un instante antes de tirar', P('shots') > sh0 and ts - tw >= P('flee_warn_seconds') - 0.15, 'el primer tiro, %.2f s después del aviso (margen %.2f)' % (ts - tw, P('flee_warn_seconds')))
+    if d.warn_shots_now() > 0:
+        check('los primeros tiros son de aviso: la alerta sigue siendo de avisos', P('warn_shots_fired') > w0 and not P('hostile'), '%d de aviso, a tiros %s' % (P('warn_shots_fired') - w0, P('hostile')))
+    yield ('hasta', lambda: director().get_editor_property('hostile'), 25.0)
+    check('con el primer tiro de verdad la alerta ya es otra cosa', P('hostile') and P('shots') - sh0 > d.warn_shots_now() and P('wounds') == 0, '%d tiros, %d de aviso' % (P('shots') - sh0, P('warn_shots_fired') - w0))
+    check('el aviso se dio una vez, y el que está solo y te tira no da el parte a la vez', P('flee_warnings') == fw0 + 1 and P('calls_started') == cs1, '%d avisos, %d partes' % (P('flee_warnings') - fw0, P('calls_started') - cs1))
+
+    # 5) el parte cortado: si lo dejas tambaleándose a media frase, no sale; la central se queda con la mosca
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma(); yield 0.4
+    cc0, cd1, b1 = P('calls_cut'), P('calls_done'), P('armed_backups')
+    a_la_vista_de(g, 600); d.set_torch(True); g.debug_recognize()
+    yield ('hasta', lambda: director().get_editor_property('call_t') > 0.0, 12.0)
+    check('vuelve a dar el parte', P('call_t') > 0.0 and str(d.caller_name()) == nombre, '%.1f s, %s' % (P('call_t'), d.caller_name()))
+    yield 0.8
+    g.stun(3.0); yield 0.3
+    check('lo callas a media frase: el parte no sale', P('calls_cut') == cc0 + 1 and P('calls_done') == cd1 and P('call_t') <= 0.0 and str(P('last_call_cut')) == nombre and G('radio_busy_t') <= 0.0,
+          '%d cortados, %d hechos, quedaban %.1f s, %s' % (P('calls_cut') - cc0, P('calls_done') - cd1, P('call_t'), P('last_call_cut')))
+    check('y no viene nadie', P('armed_backups') == b1, P('armed_backups') - b1)
+    check('la central se queda con la mosca detrás de la oreja', P('tension_t') >= P('call_cut_tension') - 2.0, '%.0f' % P('tension_t'))
+    yield ('hasta', lambda: 'central_nocopio' in [str(x) for x in director().get_editor_property('voice_log')], 4.0)
+    check('y pregunta: «no le he copiado, repita»', 'central_nocopio' in vl(), vl()[-3:])
+    check('se explica', 'ensena_parte_cortado' in sabido())
+
+    # 6) te quitas de delante en el respingo: no llega a dar la voz, pero sabe que hay un hombre y registra la zona
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma(); yield 0.4
+    check('un registro dura de 25 a 45 segundos', abs(P('human_search_min') - 25.0) < 0.1 and abs(P('human_search_max') - 45.0) < 0.1, '%s-%s' % (P('human_search_min'), P('human_search_max')))
+    temple0 = G('temper')
+    d.set_editor_property('human_search_min', 12.0); d.set_editor_property('human_search_max', 14.0)   # solo para la prueba
+    g.set_editor_property('temper', 1.6)   # y un respingo largo, que dé tiempo a quitarse
+    yield 0.2
+    ss0, h1, hs0, he0 = P('startles_slipped'), P('halts'), P('human_searches'), P('human_searches_ended')
+    a_la_vista_de(g, 700); d.set_torch(True); g.debug_recognize()
+    yield 0.2
+    visto = g.noise_spot()
+    aparte(); d.set_torch(False)
+    yield ('hasta', lambda: not g.is_startled(), 4.0)
+    yield 0.1
+    check('te quitas de delante en el respingo: no llega a dar la voz', estado(g) == 'SUSPICIOUS' and P('startles_slipped') == ss0 + 1 and P('halts') == h1 and not P('halt'),
+          '%s, %d escapados, %d altos' % (estado(g), P('startles_slipped') - ss0, P('halts') - h1))
+    check('pero sabe que ha visto a alguien, y lo dice', G('saw_man') and dice('alguien', 3), '%s %s' % (G('saw_man'), vl()[-3:]))
+    check('se explica', 'ensena_respingo' in sabido())
+    yield ('hasta', lambda: g.is_human_searching(), 30.0)
+    tb = ahora()
+    lb = g.get_actor_location()
+    check('va a mirar y registra, linterna en mano', estado(g) == 'SEARCH' and g.is_human_searching() and g.has_flashlight_on() and dist2d(lb, visto) < 320 and P('human_searches') == hs0 + 1,
+          '%s, linterna %s, a %.0f cm de donde te vio, %d registros' % (estado(g), g.has_flashlight_on(), dist2d(lb, visto), P('human_searches') - hs0))
+    check('le va a durar lo que marcan las reglas', 12.0 <= G('search_given') <= 14.0, '%.1f s' % G('search_given'))
+    yield 9.0
+    check('a los nueve segundos sigue buscando (antes lo dejaba a los siete)', g.is_human_searching() and estado(g) == 'SEARCH', estado(g))
+    check('y no desde el sitio: va de un sitio a otro', G('search_spots_planned') >= 1 and (G('search_spots_done') >= 1 or dist2d(g.get_actor_location(), lb) > 150),
+          '%d sitios pensados, %d mirados, a %.0f cm de donde empezó' % (G('search_spots_planned'), G('search_spots_done'), dist2d(g.get_actor_location(), lb)))
+    check('lo dice: «sé que estás ahí»', dice('seque', 4), vl()[-4:])
+    yield ('hasta', lambda: not g.is_human_searching(), 8.0)
+    te = ahora()
+    yield 0.1
+    check('lo deja cuando toca, no antes', 11.5 <= te - tb <= 15.5 and estado(g) in ('RETURN', 'PATROL') and P('human_searches_ended') == he0 + 1, '%.1f s, %s' % (te - tb, estado(g)))
+    check('«nada... pero aquí había alguien»', dice('nadie_visto', 3), vl()[-3:])
+    check('y se queda receloso un buen rato', G('wary_t') > P('wary_seconds') - 10.0 and not G('saw_man'), '%.0f s' % G('wary_t'))
+    a_la_vista_de(g, 900); d.set_torch(True); g.debug_recognize(); yield 0.1
+    check('receloso ya no le coges de nuevas: el respingo le dura la mitad', g.is_startled() and abs(G('startle_given') - g.startle_for(dist(), True)) < 0.02 and G('startle_given') < g.startle_for(dist(), False) * 0.6,
+          '%.2f s (de nuevas, %.2f)' % (G('startle_given'), g.startle_for(dist(), False)))
+    g.set_editor_property('temper', temple0)
+    d.set_editor_property('human_search_min', 25.0); d.set_editor_property('human_search_max', 45.0)
+
+    # 7) de cerca, a golpes: a un paso no se apunta con un fusil; si no te has quedado quieto, abre él el cuerpo a cuerpo
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma(); yield 0.4
+    gd0, du0, c1 = P('guard_duels'), P('duels'), P('captures')
+    a_la_vista_de(g, 600); d.set_torch(True); g.debug_recognize()
+    th = ahora()
+    yield ('hasta', lambda: director().get_editor_property('halt'), 8.0)
+    th = ahora() - th
+    yield 0.9
+    d.set_editor_property('test_next_melee', 1)   # que amague (el agarre lo mide su prueba)
+    def cerca():
+        def s(f):
+            try:
+                return f()
+            except Exception:
+                return 'x'
+        return 'alto %s a los %.1f s, %s, aturdido %s, respingo %s, te ve %s, medidor %s, arresta %s, apunta %s, escondido %s, a tiros %s, radio %s' % (
+            P('halt'), th, estado(g), g.is_stunned(), g.is_startled(), s(lambda: '%.2f' % g.visibility(jugador())), s(lambda: '%.2f' % G('meter')),
+            s(lambda: P('arrest_guard').get_actor_label() if P('arrest_guard') else None), s(lambda: P('aimer').get_actor_label() if P('aimer') else None),
+            s(lambda: P('hiding')), P('hostile'), s(lambda: '%.1f' % G('radio_busy_t')))
+    antes_de = cerca()
+    d.set_torch(False)   # sin la linterna: en la cara y a metro y medio lo deslumbras y se queda aturdido (eso lo mide su prueba)
+    delante_de(g, 150.0)
+    yield 0.25
+    check('a un paso no te apunta: abre él el cuerpo a cuerpo', P('guard_duels') == gd0 + 1 and P('duels') == du0 + 1 and d.duel_active(),
+          '%d %d %s, a %.0f cm [antes: %s] [después: %s]' % (P('guard_duels') - gd0, P('duels') - du0, d.duel_active(), dist(), antes_de, cerca()))
+    check('no te detiene al vuelo, y la alerta ya va en serio', not P('capturing') and P('captures') == c1 and P('hostile'), '%s %s' % (P('capturing'), P('hostile')))
+    yield ('hasta', lambda: director().duel_phase() in (2, 3), 2.0)
+    check('se cubre un instante y enseguida amaga: hay con qué pararlo', d.duel_phase() in (2, 3), d.duel_phase())
+    check('se explica', 'ensena_cerca' in sabido())
+    aparte(); yield 0.4
+    check('te apartas y la pelea se acaba', not d.duel_active(), d.duel_phase())
+
+    # 8) el golpe a quien no te ha reconocido: tenía la guardia baja, entra limpio y lo deja tambaleándose
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma(); yield 0.6
+    su0, du1, st0 = P('surprise_hits'), P('duels'), P('melee_staggers')
+    delante_de(g, 120.0)
+    d.melee_strike(); yield 0.15
+    check('al que aún no te ha reconocido, el golpe le entra limpio', P('surprise_hits') == su0 + 1 and P('duels') == du1 + 1 and P('melee_staggers') == st0 + 1 and g.is_stunned() and d.duel_phase() == 5,
+          '%d %d %d, aturdido %s, fase %d' % (P('surprise_hits') - su0, P('duels') - du1, P('melee_staggers') - st0, g.is_stunned(), d.duel_phase()))
+    check('tambaleándose, la E lo remata', 'DERRIBAR' in str(d.interact_prompt()), str(d.interact_prompt()))
+    check('has pegado tú: la alerta ya no es de avisos', P('hostile'))
+    check('se explica', 'ensena_sorpresa' in sabido())
+    aparte(); yield 0.4
+
+    # 9) con la regla apagada, lo de antes: alerta en el acto y el «¡alto!» de siempre
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma()
+    d.set_editor_property('human_rule', False); yield 0.3
+    s1 = P('startles_seen')
+    a_la_vista_de(g, 900); d.set_torch(True); g.debug_recognize(); yield 0.1
+    check('con la regla apagada, alerta en el acto', estado(g) == 'ALERT' and not g.is_startled() and P('startles_seen') == s1, '%s %s' % (estado(g), g.is_startled()))
+    yield ('hasta', lambda: director().get_editor_property('halt'), 6.0)
+    check('y el «¡alto!» de siempre', P('halt') and dice('alto', 2), vl()[-3:])
+    d.set_editor_property('human_rule', True)
+    calma()
+    d.set_editor_property('player_speed_override', -1.0)
+    d.set_editor_property('armed_aim', 1.0)
+    yield 0.5
+    check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
+
+
+def prueba_interfaz():
+    """Tanda «Persona real» 5: la interfaz clara. La rosa de rumbos dice dónde cae el norte y marca adónde toca ir (el
+    mismo punto de la misión que usan las pistas de Control, y solo sitios que Cuttlas conoce); el objetivo avisa cuando
+    cambia y queda apuntado en el diario; el mapa se abre por «AHORA» (qué toca, por qué, dónde, qué llevas, lo último)
+    y lleva detrás «LA RADIO» con lo que te han dicho; los rótulos de alerta dicen lo que pasa sin dar órdenes; al
+    cargar un punto de control el diario vuelve a como estaba; y mientras ella clama la interfaz se aparta y su voz sale
+    sin caja. Con la regla apagada, lo de antes."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    t = MISION['textos']
+    pt = {p['id']: p for p in MISION['puntos']}
+    sitio = lambda p: V(p['pos'][0], p['pos'][1], 0) if 'pos' in p else V((p['celda'][0] + 0.5) * 200.0, (p['celda'][1] + 0.5) * 200.0, 0)
+    ang = lambda a, b: abs((a - b + 180.0) % 360.0 - 180.0)
+    diario = lambda: [str(x) for x in director().get_editor_property('journal')]
+    def toca(ctx, nombre, donde=None, r=80.0):
+        # el punto de la misión, el nombre del sitio que se marca y dónde cae
+        return str(d.hint_context()) == ctx and str(d.objective_what()) == t[nombre] and (donde is None or dist2d(d.objective_where(), donde) < r)
+    que = lambda: '%s / %s / (%.0f, %.0f)' % (d.hint_context(), d.objective_what(), d.objective_where().x, d.objective_where().y)
+    for g in guardias():
+        g.hold(3600.0)
+    aparte(); yield 0.3
+    d.codec_reset()
+
+    # 0) la regla y los textos
+    check('la regla está puesta (y el códec en vivo)', P('clear_ui_rule') and P('codec_live'), '%s %s' % (P('clear_ui_rule'), P('codec_live')))
+    puntos = ('llave_fuera', 'celda', 'equipo') + tuple(o['texto'][4:] for o in MISION['objetivos'])
+    claves = ['intro_breve', 'intro_breve_sin', 'hud_objetivo_nuevo', 'hud_marca_aqui', 'mapa_ahora', 'mapa_radio', 'radio_pagina', 'radio_pagina_nada', 'diario_objetivo', 'diario_central']
+    claves += ['porque_' + c for c in puntos] + ['rumbo_' + r for r in ('n', 'ne', 'e', 'se', 's', 'so', 'o', 'no')]
+    claves += ['sitio_' + s for s in ('equipo', 'cizalla', 'brecha', 'ibarra', 'ibarra_ronda', 'jefatura', 'mesa', 'archivo', 'expediente', 'porton', 'bote', 'portillo')]
+    claves += ['alerta_' + a for a in ('visto', 'radio', 'buscan', 'sospecha')] + ['llevas_' + x for x in ('expediente', 'llave', 'clave', 'botiquin', 'uniforme', 'hueso')]
+    check('los textos de la interfaz están, con un porqué para cada punto de la misión', all(k in t for k in claves), [k for k in claves if k not in t])
+    j = diario()
+    check('la tarjeta del principio es la de dos renglones, y queda en el diario', any('TARSIS, DE NOCHE' in x and 'AHORA' in x for x in j[:4]) and t['intro_breve'].count('\n') == 1, j[:3])
+    check('y el objetivo con el que empiezas', any(x.endswith('OBJETIVO: ' + t['obj_llave']) for x in j[:4]) and P('objective_changes') == 0, j[:3])
+
+    # 1) la rosa de rumbos: en Tarsis el norte es la brecha (-Y) y el este el portón (+X)
+    c0, m0 = P('compass_frames'), P('marker_frames')
+    yield 0.6
+    check('la rosa de rumbos se pinta, con la marca de adónde toca ir', P('compass_frames') > c0 + 3 and P('marker_frames') > m0 + 3 and d.objective_marker_on(),
+          '%d y %d fotogramas' % (P('compass_frames') - c0, P('marker_frames') - m0))
+    tp(2300, 600, -90.0); yield 0.25
+    check('mirando al muro norte, el rumbo es norte', ang(d.view_bearing(), 0.0) < 2.0 and str(d.compass_word(d.view_bearing())) == 'norte', '%.1f %s' % (d.view_bearing(), d.compass_word(d.view_bearing())))
+    rumbos = []
+    for yaw, grados, palabra in ((0.0, 90.0, 'este'), (90.0, 180.0, 'sur'), (180.0, 270.0, 'oeste'), (-45.0, 45.0, 'noreste')):
+        tp(2300, 600, yaw); yield 0.2
+        rumbos.append((ang(d.view_bearing(), grados) < 2.0 and str(d.compass_word(d.view_bearing())) == palabra, yaw, round(d.view_bearing(), 1), str(d.compass_word(d.view_bearing()))))
+    check('y el este, el sur, el oeste y el noreste caen donde deben', all(r[0] for r in rumbos), rumbos)
+    l = jugador().get_actor_location()
+    br = (d.bearing_to(V(l.x + 1000, l.y, 0)), d.bearing_to(V(l.x, l.y - 1000, 0)), d.bearing_to(V(l.x - 700, l.y + 700, 0)))
+    check('el rumbo de un sitio: al este 90, al norte 0, al suroeste 225', ang(br[0], 90.0) < 1.0 and ang(br[1], 0.0) < 1.0 and ang(br[2], 225.0) < 1.0, ['%.1f' % x for x in br])
+    palabras = [str(d.compass_word(a)) for a in (0, 45, 90, 135, 180, 225, 270, 315, 359, 22, 23)]
+    check('las ocho palabras', palabras == ['norte', 'noreste', 'este', 'sureste', 'sur', 'suroeste', 'oeste', 'noroeste', 'norte', 'norte', 'noreste'], palabras)
+
+    # 2) adónde toca ir, paso a paso (HintContext -> ObjectivePlace)
+    aparte(); yield 0.3
+    ciz = sitio(pt['cizalla'])
+    check('fuera del muro y sin cizalla, la marca es la cizalla de la obra', toca('llave_fuera', 'sitio_cizalla', ciz), que())
+    tp(ciz.x, ciz.y - 900.0); yield 0.3
+    m1 = P('marker_frames'); yield 0.5
+    lejos = P('marker_frames') - m1
+    tp(ciz.x, ciz.y - 300.0); yield 0.3
+    m2, c2 = P('marker_frames'), P('compass_frames'); yield 0.5
+    check('a nueve metros la marca está en la rosa; a tres ya no hay rumbo que marcar, y la rosa sigue', lejos > 3 and P('marker_frames') == m2 and P('compass_frames') > c2 + 3,
+          'lejos %d, cerca %d, rosa %d' % (lejos, P('marker_frames') - m2, P('compass_frames') - c2))
+    modos = []
+    for modo in (0, 1, 2):
+        d.set_editor_property('objective_marker_mode', modo); yield 0.1
+        modos.append(bool(d.objective_marker_on()))
+    check('la marca se puede quitar (0) o dejar para cuando Control ya te ha dado una pista (1)', modos == [False, False, True] and d.hint_level('llave_fuera') == 0, modos)
+    d.set_flag('obj_cizalla'); yield 0.2
+    check('con la cizalla, la brecha', toca('llave_fuera', 'sitio_brecha', P('breach_loc')), que())
+    tp(2300, 600); yield 0.3
+    ib = guardia('Ibarra')
+    try:
+        ronda = list(ib.get_editor_property('patrol_points'))
+    except Exception:
+        ronda = []
+    centro = V(sum(p.x for p in ronda) / len(ronda), sum(p.y for p in ronda) / len(ronda), 0) if ronda else None
+    check('dentro, la ronda de Ibarra: sin marcarlo no sabes dónde está él', toca('llave', 'sitio_ibarra_ronda', centro), '%s; puntos de ronda %d' % (que(), len(ronda)))
+    derribar(ib); yield 0.3
+    check('tumbado, él mismo', toca('llave', 'sitio_ibarra', ib.get_actor_location()), que())
+    oc0, f0, nj = P('objective_changes'), P('objective_new_frames'), len(diario())
+    d.set_flag('llave_jefatura'); yield 0.5
+    j = diario()
+    check('al cambiar el objetivo, el panel lo anuncia un momento', P('objective_changes') == oc0 + 1 and P('objective_new_t') > P('objective_new_seconds') - 1.5 and P('objective_new_frames') > f0,
+          '%d cambios, quedan %.1f s, %d fotogramas' % (P('objective_changes') - oc0, P('objective_new_t'), P('objective_new_frames') - f0))
+    check('y queda apuntado en el diario, con la hora', len(j) > nj and j[-1].endswith('OBJETIVO: ' + t['obj_jefatura']) and j[-1][2] == ':', j[-2:])
+    check('ahora toca la jefatura', toca('jefatura', 'sitio_jefatura', sitio(pt['jefatura'])), que())
+    d.set_flag('jefatura_abierta'); yield 0.3
+    check('abierta, la mesa de Alarcón', toca('mesa', 'sitio_mesa', sitio(pt['mesa_alarcon'])), que())
+    d.set_flag('nota_leida'); yield 0.3
+    check('leída la nota, el archivo (su teclado)', toca('archivo', 'sitio_archivo', V(1300, 3500, 0)), que())
+
+    # 3) el mapa: «AHORA» y «LA RADIO» delante
+    d.simulate_key('M'); yield 0.3
+    pest = [str(x) for x in d.mind_tabs()]
+    check('el mapa lleva delante «AHORA» y «LA RADIO»', P('mind_map') and d.mind_tab_offset() == 2 and pest[0] == t['mapa_ahora'] and pest[1] == t['mapa_radio']
+          and pest[2].startswith('TODOS LOS DATOS') and len(pest) == len(list(d.mind_cards())) + 3, pest[:4])
+    check('y se abre por «AHORA»', P('mind_tab') == 0, P('mind_tab'))
+    n0, c3 = P('now_frames'), P('compass_frames'); yield 0.4
+    ahora = [str(x) for x in d.now_lines()]
+    check('la página se pinta (y con el mapa delante no hay rosa)', P('now_frames') > n0 + 3 and P('compass_frames') == c3, '%d / %d' % (P('now_frames') - n0, P('compass_frames') - c3))
+    check('dice qué toca y por qué', ahora[0].startswith('#') and ('=' + t['obj_archivo']) in ahora and ('-' + t['porque_archivo']) in ahora, ahora[:5])
+    check('dónde, a cuántos metros y hacia qué rumbo', any(x.startswith('=' + t['sitio_archivo'] + ': a ') and ' m, hacia el ' in x for x in ahora), [x for x in ahora if ' m, ' in x])
+    check('qué llevas que cuente', ('=' + t['llevas_llave']) in ahora and ('=' + t['llevas_clave']) in ahora and ('=' + t['llevas_expediente']) not in ahora, [x for x in ahora if x.startswith('=')])
+    check('y lo último que ha pasado', ('>' + t['ahora_ultimo']) in ahora and any(x.startswith('-') and x.endswith('OBJETIVO: ' + t['obj_archivo']) for x in ahora), ahora[-4:])
+    d.mind_map_step(1); yield 0.3
+    r0 = P('radio_frames'); yield 0.4
+    pag = [str(x) for x in d.radio_lines()]
+    check('la pestaña siguiente es «LA RADIO»; sin llamadas, lo dice', P('mind_tab') == 1 and P('radio_frames') > r0 + 3 and pag[0].startswith('#') and pag[1:] == ['-' + t['radio_pagina_nada']], pag)
+    d.simulate_key('M'); yield 0.2
+    d.learn_fact('peris_repuesto'); yield 0.2
+    d.simulate_key('M'); yield 0.3
+    cartas = [str(x) for x in d.mind_cards()]
+    ficha = next((str(f.card) for f in P('facts') if str(f.id) == 'peris_repuesto'), '')
+    check('si acabas de apuntar un dato, se abre por su ficha', ficha in cartas and P('mind_tab') == cartas.index(ficha) + 3, '%s: pestaña %s' % (ficha, P('mind_tab')))
+    d.simulate_key('M'); yield 0.2
+    d.simulate_key('M'); yield 0.3
+    check('y la vez siguiente, otra vez por «AHORA»', P('mind_map') and P('mind_tab') == 0, P('mind_tab'))
+    d.simulate_key('M'); yield 0.2
+    check('cerrado', not P('mind_map'))
+
+    # 4) el diario: los carteles
+    a, b = t['llave_ibarra'].split('\n')[:2]
+    esperado = a + '. ' + b
+    nj = len(diario())
+    d.show_message(t['llave_ibarra'], 2.0); yield 0.2
+    j = diario()
+    check('un cartel queda en el diario: su título y su primer renglón, con la hora', len(j) == nj + 1 and j[-1].endswith(esperado) and j[-1][2] == ':', j[-1:])
+    d.show_message(t['llave_ibarra'], 2.0); yield 0.2
+    d.show_message('PRUEBAS: esto no se apunta', 1.0); yield 0.2
+    j = diario()
+    check('el mismo cartel otra vez no se apunta dos veces, ni lo de las pruebas', sum(1 for x in j if x.endswith(esperado)) == 1 and not any('PRUEBAS' in x for x in j), j[-3:])
+    d.show_message('', 0.0)
+
+    # 5) al cargar un punto de control, el diario vuelve a como estaba
+    d.checkpoint('prueba de la interfaz'); yield 0.3
+    nj = len(diario())
+    d.journal_add('ESTO ES DE DESPUES\nDel punto de control.'); yield 0.2
+    antes = len(diario())
+    ok = d.load_checkpoint(); yield 0.8
+    j = diario()
+    check('al cargar el punto de control, lo apuntado después no ha pasado', ok and antes == nj + 1 and len(j) == nj and not any('DESPUES' in x for x in j) and P('objective_new_t') == 0.0,
+          '%s: %d -> %d -> %d, anuncio %.1f' % (ok, nj, antes, len(j), P('objective_new_t')))
+    for g in guardias():
+        g.hold(3600.0)
+
+    # 6) «LA RADIO»: lo que te dicen queda escrito
+    aparte(); yield 0.3
+    d.set_flag('archivo_abierto'); yield 0.3
+    check('abierto el archivo, el expediente', toca('expediente', 'sitio_expediente', sitio(pt['expediente'])), que())
+    d.set_flag('expediente'); yield 0.3
+    salida = P('exit_loc')
+    tp(salida.x - 1500.0, salida.y); yield 0.3
+    check('con el expediente, la salida que te pille más cerca: a quince metros del portón del este, el portón', toca('salir', 'sitio_porton', salida), que())
+    aparte(); yield 0.3
+    d.set_editor_property('codec_calls', True)
+    yield from _llamada_del_principio()
+    rl = [str(x) for x in P('radio_log')]
+    check('lo que dice Control queda escrito: la cabecera con la hora y quién llama, y sus frases', len(rl) >= 4 and rl[0].startswith('>') and rl[0][3] == ':' and rl[0].endswith('CONTROL')
+          and rl[1].startswith('=CONTROL: Cuttlas.') and rl[2].startswith('=') and not rl[2].startswith('=CONTROL:'), rl[:4])
+    check('lo que contestas tú, con su raya; y al volver a hablar Control, su nombre otra vez', any(x.startswith('-- ') and 'mio' in x for x in rl) and rl[-1].startswith('=CONTROL: '), rl[-3:])
+    clave = str(d.hint_now()); yield 0.2
+    yield ('hasta', lambda: director().get_editor_property('codec_talk'), 5.0)
+    yield from _colgar()
+    yield 0.5
+    pag = [str(x) for x in d.radio_lines()]
+    cab = [i for i, x in enumerate(pag) if x.startswith('>')]
+    check('la página pone la última conversación arriba', clave == 'pista_salir_1' and pag[0].startswith('#') and len(cab) == 2 and 'Cuatro salidas' in ' '.join(pag[cab[0]:cab[1]])
+          and pag[cab[1] + 1].startswith('=CONTROL: Cuttlas.'), '%s %s' % (clave, pag[:4]))
+    ahora = [str(x) for x in d.now_lines()]
+    check('y la pista de este punto sale en «AHORA»', ('>' + t['ahora_pista']) in ahora and any('Cuatro salidas' in x for x in ahora) and ('=' + t['llevas_expediente']) in ahora, [x for x in ahora if 'salidas' in x])
+    d.set_editor_property('objective_marker_mode', 1); yield 0.1
+    check('con la pista dada, la marca sale también en el modo 1', d.objective_marker_on() and d.hint_level('salir') == 1, d.hint_level('salir'))
+    d.set_editor_property('objective_marker_mode', 2)
+    d.set_editor_property('codec_calls', False)
+
+    # 7) los rótulos de la barra de alerta: lo que pasa, sin órdenes
+    rot = [str(d.alert_label(k)) for k in (0, 1, 2, 3)]
+    check('los rótulos de alerta dicen lo que pasa, sin dar órdenes', rot == [t['alerta_sospecha'], t['alerta_buscan'], t['alerta_radio'], t['alerta_visto']], rot)
+
+    # 8) mientras ella clama, la interfaz se aparta
+    d.set_editor_property('clamor_rule', True); yield 0.3
+    check('en calma la interfaz está entera', d.ui_quiet() == 0.0 and P('ui_quiet_now') < 0.05, '%s %.2f' % (d.ui_quiet(), P('ui_quiet_now')))
+    ok = d.start_clamor(True)
+    yield ('hasta', lambda: director().get_editor_property('clamor_stage') >= 2, 6.0)
+    yield 1.2
+    q0, c4 = P('quiet_frames'), P('compass_frames')
+    yield 0.6
+    check('cuando su voz sube, la interfaz se aparta', ok and d.ui_quiet() == 1.0 and P('ui_quiet_now') > 0.9 and P('quiet_frames') > q0 + 3 and P('compass_frames') == c4,
+          '%s %s %.2f, %d fotogramas sin interfaz, rosa %d' % (ok, d.ui_quiet(), P('ui_quiet_now'), P('quiet_frames') - q0, P('compass_frames') - c4))
+    yield ('hasta', lambda: director().get_editor_property('codec_talk') and '000.00' in str(director().codec_line()), 20.0)
+    v0 = P('voice_frames'); yield 0.6
+    check('y lo que ella dice sale sin caja ni retrato', P('codec_talk') and '000.00' in str(d.codec_line()) and P('voice_frames') > v0 + 3, '%s, %d fotogramas' % (str(d.codec_line())[:40], P('voice_frames') - v0))
+    d.clamor_abort(); yield 2.0
+    c5 = P('compass_frames'); yield 0.5
+    check('cuando pasa, la interfaz vuelve', d.ui_quiet() == 0.0 and P('ui_quiet_now') < 0.05 and P('compass_frames') > c5 + 3, '%s %.2f, rosa %d' % (d.ui_quiet(), P('ui_quiet_now'), P('compass_frames') - c5))
+    d.set_editor_property('clamor_rule', False)
+    yield from _colgar()
+
+    # 9) con la regla apagada, lo de antes
+    d.set_editor_property('clear_ui_rule', False); yield 0.3
+    c6 = P('compass_frames'); yield 0.4
+    pest = [str(x) for x in d.mind_tabs()]
+    check('con la regla apagada, lo de antes: sin rosa ni marca, el mapa empieza por TODOS y los rótulos largos', P('compass_frames') == c6 and not d.objective_marker_on() and d.mind_tab_offset() == 0
+          and pest[0].startswith('TODOS LOS DATOS') and 'ROMPE' in str(d.alert_label(3)) and d.ui_quiet() == 0.0, '%d %s %s' % (P('compass_frames') - c6, pest[:1], d.alert_label(3)))
+    d.set_editor_property('clear_ui_rule', True)
+    yield 0.3
+    check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
 
 
 FINALES = (prueba_final_mar, prueba_final_incendio, prueba_final_seneca, prueba_final_ninive, prueba_final_rota)
@@ -7079,7 +7631,7 @@ FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_g
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas], [prueba_fisicas],
             [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles], [prueba_jefatura], [prueba_final_mar], [prueba_final_incendio], [prueba_final_seneca], [prueba_final_ninive], [prueba_final_rota],
-            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor]]
+            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor], [prueba_humano], [prueba_interfaz]]
 PRUEBAS = []
 
 
@@ -7133,10 +7685,18 @@ def _limpieza(siguiente):
         # tanda «Persona real» (06-12-2026): el sueño de cada soldado, el códec en vivo y las pistas de Control, solo en
         # sus pruebas (las demás derriban con los 100 s de siempre y abren el códec en pausa)
         d.set_editor_property('sleep_rule', siguiente is prueba_sueno)
-        d.set_editor_property('codec_live', siguiente in (prueba_codec_vivo, prueba_pistas, prueba_clamor))
+        d.set_editor_property('codec_live', siguiente in (prueba_codec_vivo, prueba_pistas, prueba_clamor, prueba_interfaz))
         d.set_editor_property('hints_rule', siguiente is prueba_pistas)
         # el Clamor y el latido, solo en su prueba: en las demás los guardias se quedarían clavados a media medida
         d.set_editor_property('clamor_rule', siguiente is prueba_clamor)
+        # «Persona real» 4: el guardia que reacciona como una persona (sobresalto, alto del centinela, parte por radio,
+        # segundo aviso, registro), solo en su prueba: las de antes miden el alto al instante y los refuerzos a los 5 s
+        d.set_editor_property('human_rule', siguiente is prueba_humano)
+        d.set_editor_property('hostile', False)
+        # «Persona real» 5: la interfaz clara (la rosa de rumbos, «AHORA» y «LA RADIO» delante en el mapa, los rótulos
+        # cortos), solo en su prueba: las de antes cuentan las pestañas del mapa y leen los rótulos largos
+        d.set_editor_property('clear_ui_rule', siguiente is prueba_interfaz)
+        d.set_editor_property('objective_marker_mode', 2)
         # los consejos (Teach) salen al momento, como cuando se escribieron las pruebas; en el juego esperan a que acabe
         # el cartel que acaba de salir (lo recorre tools/unreal/recorrido.py)
         d.set_editor_property('teach_waits', False)
@@ -7168,7 +7728,7 @@ def _limpieza(siguiente):
         d.set_editor_property('cell_puzzle', siguiente in (prueba_calabozo, prueba_equipo))
         # tanda 37: guardias armados (alto, cobertura, disparos), solo en su prueba: las demás se escribieron con
         # guardias que corren a cogerte y miden otra cosa
-        d.set_editor_property('armed_rule', siguiente is prueba_armados)
+        d.set_editor_property('armed_rule', siguiente in (prueba_armados, prueba_humano))
         # tanda 40: el control de entrada y la parada del camión ante el hangar, solo en su prueba (las del camión miden
         # tiempos de la pasada de antes); y la caja de cartón, quitada
         # tanda 41: las charlas sacan a los guardias de su ronda: solo en su prueba
