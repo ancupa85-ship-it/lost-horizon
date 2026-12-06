@@ -133,7 +133,7 @@ int32 ATarsisDirector::OpenStashesNear(ATarsisGuard* By, FVector Where, float Ra
 		if (G->State != ETarsisGuardState::Down) continue;
 		// lo ha encontrado: el aviso de siempre (va a mirarlo, se agacha y avisa por radio; el caido despierta pronto)
 		G->bFound = true;
-		G->DownT = FMath::Min(G->DownT, 14.0f);
+		G->ShakeAwake(14.0f);
 		if (By && By->State != ETarsisGuardState::Down && !By->BodyTarget)
 		{
 			By->BodyTarget = G;
@@ -160,7 +160,7 @@ bool ATarsisDirector::LookAroundFor(ATarsisGuard* By, float Radius)
 		FHitResult H;
 		if (GetWorld()->LineTraceSingleByChannel(H, Eye, P + FVector(0.0f, 0.0f, 30.0f), ECC_Visibility, Q)) continue;
 		G->bFound = true;
-		G->DownT = FMath::Min(G->DownT, 14.0f);
+		G->ShakeAwake(14.0f);
 		By->BodyTarget = G;
 		By->BodyCheckT = 0.0f;
 		By->MoveDest = FVector(1e9f);

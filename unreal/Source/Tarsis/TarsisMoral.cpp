@@ -241,7 +241,8 @@ void ATarsisDirector::CharlasTick(float DeltaSeconds)
 			{
 				if (S->State != ETarsisGuardState::Down)
 				{
-					S->KnockOutTime = ThermoSleep;
+					if (bSleepRule) SleepPlan(S, 2);   // tanda «Persona real»
+					else S->KnockOutTime = ThermoSleep;
 					S->KnockOut();
 					++ThermoSleeps;
 					if (NearPlayer(S->GetActorLocation(), 5000.0f)) ShowSubtitleLine(Tx(TEXT("termo_duerme"), TEXT("(En la torre NE, el centinela se queda dormido sobre el foco.)")), 4.0f);

@@ -60,7 +60,9 @@ namespace
 		{ TEXT("final_incendio"), TEXT("FINAL EL INCENDIO: dentro del archivo abierto, con el bidon") },
 		{ TEXT("final_seneca"), TEXT("FINAL SENECA: ante la emisora de transmisiones") },
 		{ TEXT("final_ninive"), TEXT("FINAL NINIVE: ante el control, con el pase y la verdad completa") },
-		{ TEXT("final_rota"), TEXT("FINAL LA CARRETERA DE ROTA: ante el control, con el expediente sin abrir") } };
+		{ TEXT("final_rota"), TEXT("FINAL LA CARRETERA DE ROTA: ante el control, con el expediente sin abrir") },
+		{ TEXT("clamor"), TEXT("EL CLAMOR: en mitad de la base, mirando al hangar (empieza al cerrar)") },
+		{ TEXT("latido"), TEXT("EL LATIDO: el aviso de al poco de entrar, aqui mismo") } };
 
 	ATarsisGuard* DbgGuard(UWorld* W, const TCHAR* Name)
 	{
@@ -638,6 +640,21 @@ bool ATarsisDirector::DebugScene(FName Scene)
 		const FVector Look = FVector(4300.0f, 3950.0f, 0.0f);
 		if (!DebugTeleport(AntennaLoc + (Look - AntennaLoc).GetSafeNormal2D() * 120.0f, (AntennaLoc - Look).GetSafeNormal2D().Rotation().Yaw)) return false;
 		return Done(AntennaCut() ? TEXT("ANTENA\nOjo: el cable ya estaba cortado en esta partida.") : TEXT("ANTENA\nCon cizalla y el dato: E para cortar el cable. Alarcon saldra a mirarla."));
+	}
+	if (S == TEXT("clamor"))
+	{
+		// en mitad de la base, al raso, de cara al hangar: se ve la columna, las farolas del patio y dos torres
+		const FVector Here = FVector(4300.0f, 3950.0f, 0.0f);
+		if (ClamorOn()) ClamorAbort();
+		if (!DebugTeleport(Here, (FVector(ClamorLoc.X, ClamorLoc.Y, 0.0f) - Here).GetSafeNormal2D().Rotation().Yaw)) return false;
+		if (!StartClamor(true)) { ShowMessage(TEXT("PRUEBAS: el Clamor no ha podido empezar"), 3.0f); return false; }
+		return true;   // sin cartel: que no tape nada
+	}
+	if (S == TEXT("latido"))
+	{
+		if (ClamorOn()) ClamorAbort();
+		if (!StartLatido(true)) { ShowMessage(TEXT("PRUEBAS: el latido no ha podido empezar"), 3.0f); return false; }
+		return true;
 	}
 	if (S == TEXT("capilla") || S == TEXT("0200"))
 	{

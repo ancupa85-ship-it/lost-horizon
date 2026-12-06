@@ -110,6 +110,7 @@ void ATarsisHUD::DrawHUD()
 	DrawCellAsk(D);
 	DrawArmed(D);
 	DrawCodecRing(D);
+	DrawCodecLive(D);
 	DrawMindMap(D);
 	DrawCodecMenu(D);
 	DrawAsk(D);      // tanda «Que tus actos cuenten»: Alarcon y la emisora
@@ -1216,4 +1217,74 @@ void ATarsisHUD::DrawCodec(ATarsisDirector* D)
 	const bool bBlink = FMath::Fmod(Now, 0.9f) > 0.4f;
 	Text(D->CodecHelp(), CX, Y + H - 40.0f * S, FLinearColor(0.5f, 0.7f, 0.55f, bTyping || bBlink ? 0.9f : 0.5f), 0.72f * S, true);
 	Text(FString::Printf(TEXT("%d / %d"), D->CodecIdx + 1, D->CodecLines.Num()), X + W - 50.0f * S, Y + H - 40.0f * S, FLinearColor(0.4f, 0.6f, 0.45f), 0.7f * S, true);
+}
+
+// tanda «Persona real» (06-12-2026): el codec en vivo. Una franja arriba a la derecha (retrato, quien habla, su
+// frecuencia y la frase escribiendose) mientras sigues jugando. Si Control ha tenido que cortar, lo dice un momento.
+void ATarsisHUD::DrawCodecLive(ATarsisDirector* D)
+{
+	if (!D || !D->bCodecLive || D->bCodec || D->bMenu || D->bEndCard || D->bReport) return;
+	const float S = UiScale();
+	const float Now = GetWorld() ? (float)GetWorld()->GetRealTimeSeconds() : 0.0f;
+	const float W = FMath::Min(660.0f * S, Canvas->ClipX * 0.44f);
+	const float X = Canvas->ClipX - W - 28.0f * S, Y = 96.0f * S;
+	UFont* F = GEngine ? GEngine->GetMediumFont() : nullptr;
+	if (!D->bCodecTalk)
+	{
+		if (D->CodecCutT <= 0.0f) return;
+		// te han visto a media frase: corta, y lo retoma cuando haya calma
+		const float A = FMath::Clamp(D->CodecCutT / 0.6f, 0.0f, 1.0f);
+		const FString T = D->CodecHeldLines() > 0 ? D->Tx(TEXT("codec_corta"), TEXT("... CORTA. SIGUE LUEGO.")) : D->Tx(TEXT("codec_corta_fin"), TEXT("... CORTA."));
+		float TW = 200.0f * S, TH = 0.0f;
+		if (F) GetTextSize(T, TW, TH, F, 0.8f * S);
+		const float CW = TW + 40.0f * S;
+		Panel(Canvas->ClipX - CW - 28.0f * S, Y, CW, 36.0f * S, FLinearColor(0.0f, 0.045f, 0.02f, 0.75f * A));
+		Panel(Canvas->ClipX - CW - 28.0f * S, Y, 4.0f * S, 36.0f * S, FLinearColor(1.0f, 0.75f, 0.35f, 0.9f * A));
+		Text(T, Canvas->ClipX - CW - 28.0f * S + 20.0f * S, Y + 8.0f * S, FLinearColor(1.0f, 0.85f, 0.55f, A), 0.8f * S, false);
+		return;
+	}
+	if (!D->CodecLines.IsValidIndex(D->CodecIdx)) return;
+	const ATarsisDirector::FCodecLine& L = D->CodecLines[D->CodecIdx];
+	const float PS = 96.0f * S;                 // el retrato
+	const float TS = 0.95f * S;                 // la letra
+	const float TX = X + PS + 32.0f * S;        // donde empieza el texto
+	const float LH = 28.0f * S;
+	const TArray<FString> Rows = Wrap(L.Text, W - PS - 50.0f * S, TS);
+	const float H = FMath::Max(PS + 28.0f * S, 50.0f * S + Rows.Num() * LH + 30.0f * S);
+	const bool bVoice = L.Port == TEXT("fuente");
+	const FLinearColor Edge = bVoice ? FLinearColor(0.75f, 0.9f, 1.0f, 0.9f) : FLinearColor(0.35f, 1.0f, 0.45f, 0.9f);
+	// la frase nueva entra con un destello corto del borde: la vista va sola
+	const float Fresh = FMath::Clamp(1.0f - D->CodecLineAge / 0.35f, 0.0f, 1.0f);
+	Panel(X, Y, W, H, FLinearColor(0.0f, 0.045f + 0.05f * Fresh, 0.02f + 0.02f * Fresh, 0.82f));
+	Panel(X, Y, W, 2.0f * S, Edge);
+	Panel(X, Y + H - 2.0f * S, W, 2.0f * S, FLinearColor(Edge.R, Edge.G, Edge.B, 0.35f));
+	Panel(X, Y, 3.0f * S, H, FLinearColor(Edge.R, Edge.G, Edge.B, 0.35f + 0.6f * Fresh));
+	DrawPortrait(D, L.Port, X + 16.0f * S, Y + 14.0f * S, PS, true);
+	// quien habla, por que frecuencia, y las barras de la senal
+	const FLinearColor WhoC = L.bMe ? FLinearColor(0.75f, 0.9f, 1.0f) : FLinearColor(1.0f, 0.85f, 0.55f);
+	Text(L.Who, TX, Y + 10.0f * S, WhoC, 0.85f * S, false);
+	float NW = 80.0f * S, NH = 0.0f;
+	if (F) GetTextSize(L.Who, NW, NH, F, 0.85f * S);
+	Text(L.Freq, TX + NW + 16.0f * S, Y + 13.0f * S, FLinearColor(0.45f, 0.85f, 0.55f), 0.7f * S, false);
+	if (D->bCodecResumed && D->CodecIdx == 0) Text(D->Tx(TEXT("codec_sigue"), TEXT("SIGUE")), TX + NW + 96.0f * S, Y + 13.0f * S, FLinearColor(1.0f, 0.8f, 0.45f), 0.7f * S, false);
+	const int32 Typed = D->CodecTyped();
+	const bool bTyping = Typed < L.Text.Len();
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const float Lvl = bTyping ? 0.25f + 0.75f * FMath::Abs(FMath::Sin(Now * (7.0f + i * 1.3f) + i * 1.7f)) : 0.12f;
+		const float BH = 20.0f * S * Lvl;
+		Panel(X + W - 104.0f * S + i * 10.0f * S, Y + 34.0f * S - BH, 6.0f * S, BH, FLinearColor(Edge.R, Edge.G, Edge.B, 0.3f + 0.5f * Lvl));
+	}
+	// la frase, partida con el texto entero (las palabras no saltan de renglon) y escrita letra a letra
+	int32 Left = Typed;
+	for (int32 i = 0; i < Rows.Num() && Left > 0; ++i)
+	{
+		Text(Rows[i].Left(Left), TX, Y + 44.0f * S + i * LH, bVoice ? FLinearColor(0.85f, 0.95f, 1.0f) : FLinearColor(0.86f, 1.0f, 0.9f), TS, false);
+		Left -= Rows[i].Len() + 1;
+	}
+	// al pie: la tecla que adelanta y por donde va
+	const FString Foot = FString::Printf(TEXT("%s  %s     %d / %d"), *D->KeyLabel(7), *D->Tx(TEXT("codec_adelanta"), TEXT("sigue")), D->CodecIdx + 1, D->CodecLines.Num());
+	float FW = 120.0f * S, FH = 0.0f;
+	if (F) GetTextSize(Foot, FW, FH, F, 0.62f * S);
+	Text(Foot, X + W - FW - 14.0f * S, Y + H - 24.0f * S, FLinearColor(0.5f, 0.7f, 0.55f, 0.8f), 0.62f * S, false);
 }

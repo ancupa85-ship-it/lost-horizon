@@ -289,6 +289,7 @@ void ATarsisDirector::CellTick(float DeltaSeconds)
 	if (CellNextT > 0.0f)
 	{
 		CellNextT -= DeltaSeconds;
+		if (bCodecTalk) CellNextT = FMath::Max(CellNextT, 0.3f);   // codec en vivo: Vidal no te habla encima de Control
 		if (CellNextT <= 0.0f && bCellPuzzle && !bCellAsk && !bVidalGone && !bCodec && CellStage < 3 && InCell() && NearPlayer(CellDoor, 260.0f)) CellAsk();
 	}
 	// si te apartas de la reja, la pregunta se queda sin contestar (no cuenta como fallo)

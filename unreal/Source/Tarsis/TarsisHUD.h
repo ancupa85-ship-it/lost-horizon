@@ -51,6 +51,7 @@ private:
 	void DrawCodecRing(class ATarsisDirector* D);
 	void DrawCodecMenu(class ATarsisDirector* D);
 	void DrawCodec(class ATarsisDirector* D);
+	void DrawCodecLive(class ATarsisDirector* D);   // tanda «Persona real»: el codec que habla sin parar el juego
 	void DrawPortrait(class ATarsisDirector* D, FName Key, float X, float Y, float Size, bool bTalking);
 	TArray<FString> Wrap(const FString& S, float MaxW, float Scale) const;
 	float FpsSmooth = 0.0f;

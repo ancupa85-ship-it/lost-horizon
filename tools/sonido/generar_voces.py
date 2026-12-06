@@ -39,6 +39,13 @@ FRASES = {
     'registro': ('Hay orden de mirar la carga. Abre atrás.', False),
     # tanda P: el aviso del culatazo en el duelo (justo antes de bajar la culata)
     'toma': ('¡Toma!', False),
+    # tanda «Persona real» (06-12-2026): el que vuelve en sí y da el parte, y el del somnífero, que se lo calla
+    'atacado': ('Central... me han dejado sin sentido. No sé cuánto llevo en el suelo. Hay alguien dentro.', True),
+    'desvela': ('Mmm... ¿Me he quedado traspuesto? Que no se entere el sargento.', False),
+    # el Clamor (tanda «Persona real»): lo han oído otras noches y nadie habla de ello
+    'latido': ('Ya está otra vez... Yo no he oído nada.', False),
+    'clamor_1': ('Madre de Dios... Nunca había sido así.', False),
+    'clamor_2': ('Calla. Aquí no ha pasado nada. Ha sido el generador.', False),
 }
 # la central, por radio (voz_central_<clave>): el texto en pantalla lleva el nombre del guardia; la voz, no
 CENTRAL = ('-6%', '0.98')
@@ -48,6 +55,8 @@ FRASES_CENTRAL = {
     'luz': 'Se ha ido la luz en toda la base. Que alguien mire el generador.',
     'comova': 'Central. ¿Cómo va ese generador?',
     'reserva': 'No contesta. Entra la reserva. Todos al generador, ya.',
+    'atacado': 'A todas las unidades: han atacado a un centinela. Hay alguien dentro. Buscadlo.',
+    'clamor': 'A todas las unidades: ha sido el generador. Seguid en vuestros puestos. Repito: ha sido el generador.',
 }
 # guardia -> (tono, velocidad): un sargento grave y lento, un cuartelero joven y deprisa...
 GUARDIAS = {

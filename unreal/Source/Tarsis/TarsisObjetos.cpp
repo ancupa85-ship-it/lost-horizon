@@ -561,7 +561,8 @@ void ATarsisDirector::ItemsTick(float DeltaSeconds)
 		if (G->State != ETarsisGuardState::Down && !G->bAlly)
 		{
 			GuardSay(G, TEXT("sueno"));
-			G->KnockOutTime = SleepTime;
+			if (bSleepRule) SleepPlan(G, 2);   // tanda «Persona real»: su tiempo, mas largo, y no sabe que le han dormido
+			else G->KnockOutTime = SleepTime;
 			G->KnockOut();
 			++SleptByDrug;
 		}

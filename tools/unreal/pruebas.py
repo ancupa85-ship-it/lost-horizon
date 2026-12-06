@@ -6582,12 +6582,504 @@ def prueba_fisicas():
         check('hay un bote varado junto a donde empiezas, dentro del radio del aviso', False, 'no hay ningun actor con la etiqueta bote')
     aparte()
 
+# ---------------------------------------------------------------- tanda «Persona real» (06-12-2026)
+
+def _colgar(tmax=60):
+    """Con el códec en vivo: adelanta la conversación con la R hasta que acaba. Devuelve las frases oídas."""
+    d = director()
+    frases = []
+    for _ in range(tmax):
+        if not d.get_editor_property('codec_talk'):
+            break
+        l = str(d.codec_line())
+        if not frases or frases[-1] != l:
+            frases.append(l)
+        d.codec_key(); yield 0.04
+        if not d.get_editor_property('codec_talk'):
+            break
+        d.codec_key(); yield 0.04
+    return frases
+
+
+def prueba_sueno():
+    """Tanda «Persona real»: la inconsciencia es de cada soldado. Cada uno duerme su tiempo (mision1.json), con un margen
+    en cada caída; el dardo dura más que un golpe y el somnífero más todavía; al drogado no lo despiertan a sacudidas;
+    antes de levantarse se remueve y gime; se pone en pie aturdido (se le puede tumbar otra vez) y, ya entero, da el
+    parte por radio: la base queda en guardia. Al del somnífero nadie le ha atacado: se despierta y se lo calla."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    aparte(); yield 0.2
+    for g in guardias():
+        g.hold(3600.0)
+    check('la regla está puesta', P('sleep_rule'))
+    aj = MISION['ajustes']['guardias']
+    dato = lambda n: aj.get(n, {}).get('sleep_seconds', aj['*'].get('sleep_seconds', 0.0))
+    nombres = ['Ibarra', 'Moya', 'Vega', 'Peris', 'Ramos']
+    gs = {n: guardia(n) for n in nombres}
+    check('los guardias con nombre están', all(gs.values()), [n for n in nombres if not gs[n]])
+    base = {n: gs[n].get_editor_property('sleep_seconds') for n in nombres if gs[n]}
+    check('cada soldado trae su tiempo de mision1.json', all(abs(base[n] - dato(n)) < 0.5 for n in base), base)
+    check('no duermen todos lo mismo', len(set(round(v) for v in base.values())) >= 4, base)
+    check('ninguno menos de tres minutos (antes, 100 s todos)', min(base.values()) >= 180.0, min(base.values()))
+    check('el veterano vuelve en sí antes que el recluta', base['Ibarra'] < base['Ramos'], '%s / %s' % (base['Ibarra'], base['Ramos']))
+    # un golpe: su tiempo, con un margen
+    moya = gs['Moya']
+    moya.knock_out(); yield 0.3
+    dado = moya.get_editor_property('sleep_given')
+    check('un golpe: su tiempo con un margen del 12 %', abs(dado - base['Moya']) <= base['Moya'] * 0.125 and estado(moya) == 'DOWN', '%.0f de %.0f' % (dado, base['Moya']))
+    check('sabe que le han atacado', moya.get_editor_property('knows_attack') and not moya.get_editor_property('drugged'))
+    check('el parte de quién duerme lo dice', 'Moya' in str(d.sleep_report()), d.sleep_report())
+    # el dardo dura más
+    vega = gs['Vega']
+    d.sleep_plan(vega, 1); vega.knock_out(); yield 0.3
+    dv = vega.get_editor_property('sleep_given')
+    check('el dardo duerme más que un golpe', dv > base['Vega'] * 1.5 and vega.get_editor_property('drugged'), '%.0f de %.0f' % (dv, base['Vega']))
+    # un compañero que lo encuentra: al del golpe lo espabila; al drogado, no. Cada cuerpo lo encuentra uno distinto:
+    # el que ya ha dado la voz por el primero queda en alarma y no se para a mirar otro
+    libres = [g for g in guardias() if g not in (vega, moya) and estado(g) == 'PATROL' and not g.get_editor_property('tower_sentry')
+              and str(g.get_editor_property('guard_name')) not in ('Ibarra', 'Peris', 'Ramos', 'Alarcon')]
+    check('hay dos compañeros de ronda para encontrarlos', len(libres) >= 2, [str(g.get_editor_property('guard_name')) for g in libres])
+    for caido, quiero in ((vega, False), (moya, True)):
+        obs = libres.pop(0)
+        cl = caido.get_actor_location()
+        obs.set_actor_location(V(cl.x + 300, cl.y, obs.get_actor_location().z), False, True)
+        obs.set_actor_rotation(unreal.Rotator(0, 0, 180), True)
+        obs.hold(0.0)
+        antes = caido.sleep_left()
+        yield ('hasta', lambda: obs.is_checking_body(), 6.0)
+        yield ('hasta', lambda: not obs.is_checking_body(), 10.0)
+        yield 0.3
+        obs.hold(3600.0)
+        queda = caido.sleep_left()
+        if quiero:
+            check('al del golpe, el compañero lo espabila', queda <= 15.0 or estado(caido) != 'DOWN', '%.0f -> %.0f s' % (antes, queda))
+        else:
+            check('al del dardo no lo despiertan a sacudidas', queda > antes - 30.0 and estado(caido) == 'DOWN', '%.0f -> %.0f s' % (antes, queda))
+    for g in guardias():
+        g.hold(3600.0)
+    d.set_editor_property('tension_t', 0.0)
+    # se remueve antes de levantarse
+    ib = gs['Ibarra']
+    s0 = P('stirs')
+    ib.knock_out(); yield 0.4
+    ib.set_sleep_left(17.0)
+    junto_a(ib, 120.0); yield 1.0
+    check('con tiempo de sobra no se remueve', ib.get_editor_property('wake_stage') == 0 and P('stirs') == s0, '%s %s' % (ib.get_editor_property('wake_stage'), P('stirs')))
+    check('el aviso junto al cuerpo no dice nada todavía', 'REMUEVE' not in str(d.interact_prompt()), d.interact_prompt())
+    yield ('hasta', lambda: ib.get_editor_property('wake_stage') == 1, 6.0)
+    check('a 14 s de levantarse se remueve y gime', ib.get_editor_property('wake_stage') == 1 and P('stirs') == s0 + 1 and str(P('last_stir')) == 'Ibarra', '%s %s %s' % (ib.get_editor_property('wake_stage'), P('stirs'), P('last_stir')))
+    yield 0.2
+    check('el aviso junto al cuerpo lo dice', 'SE REMUEVE' in str(d.interact_prompt()), d.interact_prompt())
+    check('se explica la primera vez', 'ensena_remueve' in [str(x) for x in P('taught')], str(P('message'))[:40])
+    # en pie, aturdido: se le puede tumbar otra vez; si se rehace, da el parte
+    w0, r0 = P('wakes'), P('wake_reports')
+    aparte(); yield 0.1
+    ib.set_sleep_left(0.2)
+    yield ('hasta', lambda: estado(ib) != 'DOWN', 4.0)
+    check('se levanta aturdido', estado(ib) != 'DOWN' and ib.is_groggy() and ib.get_editor_property('wake_stage') == 2, '%s %s %s' % (estado(ib), ib.is_groggy(), ib.get_editor_property('wake_stage')))
+    l = ib.get_actor_location(); f = ib.get_actor_forward_vector()
+    jugador().set_actor_location(V(l.x + f.x * 120, l.y + f.y * 120, max(jugador().get_actor_location().z, 100)), False, True); yield 0.15
+    check('aturdido se le puede tumbar hasta de frente', ib.can_be_taken_down(jugador()), 'a %.0f cm' % dist2d(jugador().get_actor_location(), ib.get_actor_location()))
+    aparte()
+    yield ('hasta', lambda: director().get_editor_property('wakes') > w0, 14.0)
+    check('al rehacerse da el parte por radio', P('wake_reports') == r0 + 1 and 'ibarra_atacado' in list(P('voice_log')), list(P('voice_log'))[-4:])
+    check('la base queda en guardia', d.base_state() >= 1 and P('tension_t') > 60.0, '%s %.0f' % (d.base_state(), P('tension_t')))
+    check('ya no está aturdido y busca alrededor', not ib.is_groggy() and estado(ib) == 'SEARCH', estado(ib))
+    # los subtítulos van en cola: el de la central sale cuando acaba de leerse el parte del guardia (que es largo)
+    yield ('hasta', lambda: any('han atacado a Ibarra' in str(x) for x in director().get_editor_property('subtitle_log')), 18.0)
+    check('la central lo repite a todas las unidades', any('han atacado a Ibarra' in str(x) for x in P('subtitle_log')), list(P('subtitle_log'))[-3:])
+    # el del somnífero: no sabe que le han dormido
+    pe = gs['Peris']
+    d.sleep_plan(pe, 2); pe.knock_out(); yield 0.3
+    check('el somnífero dura más que el dardo y no se entera', pe.get_editor_property('sleep_given') > base['Peris'] * 2.0 and not pe.get_editor_property('knows_attack'),
+          '%.0f de %.0f' % (pe.get_editor_property('sleep_given'), base['Peris']))
+    r1, w1 = P('wake_reports'), P('wakes')
+    pe.set_sleep_left(0.2)
+    yield ('hasta', lambda: director().get_editor_property('wakes') > w1, 16.0)
+    check('se despierta y no da parte', P('wakes') == w1 + 1 and P('wake_reports') == r1 and estado(pe) in ('RETURN', 'PATROL'), '%s %s %s' % (P('wakes') - w1, P('wake_reports') - r1, estado(pe)))
+    check('se lo dice a sí mismo', 'peris_desvela' in list(P('voice_log')), list(P('voice_log'))[-4:])
+    # con la regla apagada, lo de antes
+    d.set_editor_property('sleep_rule', False); yield 0.2
+    ra = gs['Ramos']
+    derribar(ra); yield 0.3
+    check('sin la regla, los 100 s de siempre', abs(ra.sleep_left() - 100.0) < 2.0, ra.sleep_left())
+    d.set_editor_property('sleep_rule', True)
+
+
+def prueba_codec_vivo():
+    """Tanda «Persona real»: el códec habla sin parar el juego. La llamada suena y se coge sola si hay calma; la
+    conversación sale por una franja, las frases pasan solas (las largas, partidas) y la R las adelanta; lo dicho queda
+    apuntado; otra llamada espera turno; si te descubren a media frase Control corta y lo retoma con la calma; la
+    llamada de la alarma entra aunque te busquen; con el cuaderno abierto la frase espera. Apagada, la pantalla de antes."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    pausa = lambda: unreal.GameplayStatics.is_game_paused(mundo())
+    for g in guardias():
+        g.hold(3600.0)
+    aparte(); yield 0.3
+    d.set_editor_property('codec_calls', False)
+    d.codec_reset(); yield 0.1
+    check('la regla está puesta', P('codec_live'))
+    t = MISION['textos']
+    # la llamada entra, suena y se coge sola
+    r0 = unreal.GameplayStatics.get_time_seconds(mundo())
+    d.codec_ring('inicio'); yield 0.3
+    check('la llamada suena sin parar el juego', str(P('codec_pending')) == 'inicio' and not pausa() and not P('codec_talk'), '%s %s' % (P('codec_pending'), P('codec_talk')))
+    check('se anuncia con su frecuencia, sin pedir tecla', '141.12' in str(d.codec_pending_text()) and 'pulsa' not in str(d.codec_pending_text()), d.codec_pending_text())
+    yield ('hasta', lambda: director().get_editor_property('codec_talk'), 5.0)
+    check('se coge sola al par de segundos', P('codec_talk') and not P('codec') and str(P('codec_pending')) == 'None', '%s %s %s' % (P('codec_talk'), P('codec'), P('codec_pending')))
+    check('el juego no se para', not pausa() and unreal.GameplayStatics.get_time_seconds(mundo()) > r0 + 1.0)
+    check('habla Control por 141.12', str(d.codec_line()).startswith('CONTROL|141.12|Cuttlas'), str(d.codec_line())[:50])
+    n = d.codec_line_count()
+    check('las frases largas se parten para leerlas jugando', n > len(t['codec_inicio'].split('\n')), '%d trozos de %d frases' % (n, len(t['codec_inicio'].split('\n'))))
+    check('queda apuntada como cogida', 'inicio' in [str(x) for x in P('codec_taken')])
+    # las frases pasan solas
+    i0 = P('codec_idx')
+    seg = d.codec_line_seconds()
+    check('cada frase dura lo que se tarda en leerla', 1.5 < seg < 9.5, '%.1f s' % seg)
+    yield ('hasta', lambda: director().get_editor_property('codec_idx') > i0, seg + 2.0)
+    check('la frase pasa sola a su tiempo', P('codec_idx') == i0 + 1 and P('codec_talk'), P('codec_idx'))
+    # la R adelanta
+    yield 0.2
+    i1 = P('codec_idx')
+    d.codec_key(); yield 0.05
+    check('la R acaba de escribir la frase', P('codec_idx') == i1)
+    d.codec_key(); yield 0.05
+    check('y otra vez, pasa a la siguiente', P('codec_idx') == i1 + 1, P('codec_idx'))
+    reg = [str(x) for x in P('codec_log')]
+    check('lo dicho queda en el registro de la radio', len(reg) >= 3 and reg[0].startswith('CONTROL: Cuttlas'), reg[:2])
+    check('ningún trozo pasa de dos renglones', all(len(x.split(': ', 1)[1]) <= 104 for x in reg), max(len(x) for x in reg))
+    # otra llamada mientras hablas: espera turno
+    d.codec_ring('archivo'); yield 0.1
+    check('otra llamada mientras hablas espera turno', 'archivo' in [str(x) for x in P('codec_waiting')] and str(P('codec_pending')) == 'None', list(P('codec_waiting')))
+    # te descubren a media frase
+    c0 = P('codec_cuts')
+    quedaban = d.codec_line_count() - P('codec_idx')
+    g = guardia('Moya')
+    l = g.get_actor_location()
+    g.alarm(V(l.x + 250, l.y, l.z)); yield 0.5
+    check('te descubren a media frase: Control corta', not P('codec_talk') and P('codec_cuts') == c0 + 1 and d.base_state() == 2, '%s %s %s' % (P('codec_talk'), P('codec_cuts') - c0, d.base_state()))
+    check('lo que quedaba por decir espera', d.codec_held_lines() == quedaban, '%d / %d' % (d.codec_held_lines(), quedaban))
+    check('el juego sigue sin pausa', not pausa())
+    d.set_editor_property('codec_resume_calm', 1.5)
+    yield 2.5
+    check('con la alarma no lo retoma', not P('codec_talk') and d.codec_held_lines() == quedaban)
+    r0 = P('codec_resumes')
+    g.knock_out(); yield 0.2
+    yield ('hasta', lambda: director().get_editor_property('codec_talk'), 6.0)
+    check('con la calma lo retoma donde lo dejó', P('codec_talk') and P('codec_resumes') == r0 + 1 and d.codec_line_count() == quedaban, '%s %s %d/%d' % (P('codec_talk'), P('codec_resumes') - r0, d.codec_line_count(), quedaban))
+    yield from _colgar()
+    check('acaba y cuelga sola', not P('codec_talk') and not pausa())
+    yield ('hasta', lambda: director().get_editor_property('codec_talk') or str(director().get_editor_property('codec_pending')) == 'archivo', 4.0)
+    check('entonces suena la que esperaba turno', P('codec_talk') or str(P('codec_pending')) == 'archivo', '%s %s' % (P('codec_talk'), P('codec_pending')))
+    yield ('hasta', lambda: director().get_editor_property('codec_talk'), 5.0)
+    f = yield from _colgar()
+    check('y se oye entera', any('Puerta abierta' in x for x in f), f[:1])
+    # la llamada de la alarma entra aunque te busquen, y no se corta
+    g2 = guardia('Vega')
+    l = g2.get_actor_location()
+    g2.alarm(V(l.x + 250, l.y, l.z)); yield 0.4
+    c1 = P('codec_cuts')
+    d.codec_ring('alarma')
+    yield ('hasta', lambda: director().get_editor_property('codec_talk'), 5.0)
+    check('la llamada de la alarma entra aunque te busquen', P('codec_talk') and 'Te han visto' in str(d.codec_line()) and d.base_state() == 2, '%s / base %s' % (str(d.codec_line())[:40], d.base_state()))
+    yield 1.0
+    check('y no se corta', P('codec_talk') and P('codec_cuts') == c1)
+    yield from _colgar()
+    # una llamada que no es urgente, con alarma, espera; la R la coge cuando quieras
+    d.codec_ring('roig_0'); yield 3.2
+    check('una llamada que no es urgente espera a que haya calma', str(P('codec_pending')) == 'roig_0' and not P('codec_talk'), '%s %s' % (P('codec_pending'), P('codec_talk')))
+    check('y lo dice', 'ESPERA' in str(d.codec_pending_text()).upper(), d.codec_pending_text())
+    d.codec_key(); yield 0.2
+    check('la R la coge cuando tú quieras', P('codec_talk') and str(d.codec_line()).startswith('ROIG|140.85|'), str(d.codec_line())[:40])
+    yield 0.8
+    check('y la que coges tú no se corta sola', P('codec_talk') and P('codec_cuts') == c1)
+    yield from _colgar()
+    g2.knock_out(); yield 0.3
+    # con el cuaderno abierto, la frase espera
+    d.codec_ring('control_extra_1')
+    yield ('hasta', lambda: director().get_editor_property('codec_talk'), 6.0)
+    check('otra llamada, ya con calma, entra sola', P('codec_talk'), P('codec_pending'))
+    d.toggle_mind_map(); yield 0.2
+    i2 = P('codec_idx')
+    yield d.codec_line_seconds() + 1.5
+    check('con el cuaderno abierto la frase espera', P('mind_map') and P('codec_idx') == i2 and P('codec_talk'), '%s %s %s' % (P('mind_map'), P('codec_idx') - i2, P('codec_talk')))
+    d.toggle_mind_map()
+    yield ('hasta', lambda: director().get_editor_property('codec_idx') > i2 or not director().get_editor_property('codec_talk'), 12.0)
+    check('al cerrarlo sigue', P('codec_idx') > i2 or not P('codec_talk'))
+    yield from _colgar()
+    # llamar tú (la R de más al acabar una llamada no abre el menú: hay que esperar un instante)
+    d.codec_key(); yield 0.1
+    check('la R de más al acabar una llamada no abre el menú', not P('codec_menu'))
+    yield 0.8
+    d.codec_key(); yield 0.1
+    check('sin llamada, la R abre el menú de frecuencias', P('codec_menu') and not pausa())
+    d.codec_call(1); yield 0.2
+    check('llamas a Control: habla por la franja, sin pausa', P('codec_talk') and not P('codec') and not pausa() and 'Ibarra' in str(d.codec_line()), str(d.codec_line())[:60])
+    yield from _colgar()
+    # apagada: la pantalla de antes
+    d.set_editor_property('codec_live', False); yield 0.1
+    d.codec_ring('inicio'); d.codec_key(); yield 0.3
+    check('con la regla apagada, la pantalla de antes y en pausa', P('codec') and pausa() and not P('codec_talk'), '%s %s' % (P('codec'), pausa()))
+    d.close_codec(); yield 0.1
+    check('y al colgar sigue el juego', not pausa() and not P('codec'))
+    d.set_editor_property('codec_live', True)
+    d.codec_reset()
+
+
+def prueba_pistas():
+    """Tanda «Persona real»: si pasa un rato sin avanzar y hay calma, Control llama y dice el siguiente paso; si sigues
+    sin avanzar vuelve, cada vez más claro. Avanzar pone el reloj a cero y retira la pista que estuviera sonando; con
+    jaleo el reloj no corre; cuando no queda nada que decir, calla."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    pausa = lambda: unreal.GameplayStatics.is_game_paused(mundo())
+    for g in guardias():
+        g.hold(3600.0)
+    aparte(); yield 0.3
+    d.codec_reset()
+    d.set_editor_property('codec_calls', True); yield 0.2
+    t = MISION['textos']
+    pistas = sorted(k for k in t if k.startswith('codec_pista_'))
+    faltan = [o['texto'][4:] for o in MISION['objetivos'] if ('codec_pista_%s_1' % o['texto'][4:]) not in t]
+    check('hay pistas para cada objetivo de la misión', not faltan, faltan)
+    check('y para fuera del muro, la celda y el equipo', all(k in t for k in ('codec_pista_llave_fuera_1', 'codec_pista_celda_1', 'codec_pista_equipo_1')))
+    check('todas con quien las dice y sin tildes', all(l[:2] in ('C|', 'T|', 'R|') for k in pistas for l in t[k].split('\n')) and all(ord(c) < 128 for k in pistas for c in t[k]), len(pistas))
+    check('la regla está puesta', P('hints_rule') and P('codec_live'))
+    # en qué punto estás
+    check('fuera del muro, la pista es cómo entrar', str(d.hint_context()) == 'llave_fuera', d.hint_context())
+    tp(2300, 600); yield 0.3
+    check('dentro, la llave de Ibarra', str(d.hint_context()) == 'llave', d.hint_context())
+    aparte(); yield 0.3
+    # el reloj
+    d.set_editor_property('hint_first', 4.0); d.set_editor_property('hint_every', 3.0)
+    d.set_editor_property('codec_live_ring', 0.5)
+    yield 0.5
+    s0 = P('stall_t')
+    yield 1.0
+    check('quieto y con calma, el reloj corre', P('stall_t') > s0 + 0.5, '%.1f -> %.1f' % (s0, P('stall_t')))
+    yield ('hasta', lambda: director().get_editor_property('hints_given') >= 1, 8.0)
+    check('a su tiempo, Control llama con la primera pista', P('hints_given') == 1 and str(P('last_hint')) == 'pista_llave_fuera_1', '%s %s' % (P('hints_given'), P('last_hint')))
+    yield ('hasta', lambda: director().get_editor_property('codec_talk'), 4.0)
+    check('la dice por la franja, sin parar el juego', P('codec_talk') and 'cizalla' in str(d.codec_line()) and not pausa(), str(d.codec_line())[:70])
+    f = yield from _colgar()
+    check('con la tecla que tengas puesta', not any('{k' in x for x in f) and any('(E)' in x for x in f), f)
+    check('queda a mano para el cuaderno', 'cizalla' in str(P('last_hint_text')) and '|' not in str(P('last_hint_text')), P('last_hint_text'))
+    check('el reloj ha vuelto a cero', P('stall_t') < 2.5, P('stall_t'))
+    traza = []
+    for _ in range(18):
+        if P('hints_given') >= 2:
+            break
+        traza.append('%.1f%s%s%s%s%s/%d' % (P('stall_t'), 'q' if d.codec_quiet() else '-', 'D' if d.codec_danger() else '-', 'T' if P('codec_talk') else '-',
+                                           'M' if P('codec_menu') else '-', 'P' if str(P('codec_pending')) != 'None' else '-', d.progress_stamp() % 1000))
+        yield 0.5
+    check('si sigues sin avanzar, la segunda', str(P('last_hint')) == 'pista_llave_fuera_2' and d.hint_level('llave_fuera') == 2, '%s %s' % (P('last_hint'), traza))
+    yield ('hasta', lambda: director().get_editor_property('codec_talk'), 4.0)
+    yield from _colgar()
+    # avanzar mientras suena la tercera: se retira
+    d.set_editor_property('codec_live_ring', 30.0)
+    yield ('hasta', lambda: str(director().get_editor_property('codec_pending')).startswith('pista_'), 9.0)
+    check('la tercera suena', str(P('codec_pending')) == 'pista_llave_fuera_3', P('codec_pending'))
+    d.set_flag('llave_jefatura'); yield 0.3
+    check('si avanzas mientras suena, la pista se retira', str(P('codec_pending')) == 'None' and P('stall_t') < 1.0, '%s %.1f' % (P('codec_pending'), P('stall_t')))
+    check('y el punto es el nuevo', str(d.hint_context()) == 'jefatura', d.hint_context())
+    d.set_editor_property('codec_live_ring', 0.5)
+    # con jaleo no corre
+    g = guardia('Moya')
+    l = g.get_actor_location()
+    g.alarm(V(l.x + 250, l.y, l.z)); yield 0.5
+    s1 = P('stall_t'); h1 = P('hints_given')
+    yield 5.0
+    check('con la base en alarma el reloj no corre ni llama', P('stall_t') <= s1 + 0.1 and P('hints_given') == h1, '%.1f -> %.1f' % (s1, P('stall_t')))
+    g.knock_out(); yield 0.3
+    yield ('hasta', lambda: director().get_editor_property('hints_given') > h1, 9.0)
+    check('vuelta la calma, llama con la del punto nuevo', str(P('last_hint')) == 'pista_jefatura_1', P('last_hint'))
+    yield ('hasta', lambda: director().get_editor_property('codec_talk'), 4.0)
+    yield from _colgar()
+    # se acaban
+    d.set_editor_property('hint_first', 600.0); d.set_editor_property('hint_every', 600.0)
+    dichas = []
+    for _ in range(6):
+        k = str(d.hint_now())
+        if not k:
+            break
+        dichas.append(k)
+        yield ('hasta', lambda: director().get_editor_property('codec_talk'), 4.0)
+        yield from _colgar()
+    check('cuando no queda nada que decir, calla', dichas == ['pista_jefatura_2', 'pista_jefatura_3'] and str(d.hint_now()) == '', dichas)
+    # apagada
+    d.set_editor_property('hints_rule', False)
+    d.set_editor_property('hint_first', 1.0)
+    d.set_flag('jefatura_abierta'); yield 0.3
+    h2 = P('hints_given')
+    yield 3.0
+    check('con la regla apagada no llama', P('hints_given') == h2 and str(P('codec_pending')) == 'None', P('codec_pending'))
+    d.set_editor_property('hints_rule', True)
+    d.set_editor_property('hint_first', 150.0); d.set_editor_property('hint_every', 120.0)
+    d.set_editor_property('codec_live_ring', 1.8)
+    d.set_editor_property('codec_calls', False)
+    d.codec_reset()
+
+
+def prueba_clamor():
+    """Tanda «Persona real»: el Clamor. Al poco de entrar, el latido (dos golpes bajo el suelo: las luces de toda la base
+    caen y vuelven, los guardias se paran). Y una vez por noche, al raso con el expediente, lo de abajo clama: las farolas
+    laten con su voz y revientan en cadena, los guardias se quedan clavados mirando al hangar sin ver otra cosa, los
+    focos de las torres van allí solos, sube su luz roja, la radio se abre sola en 000.00 y luego todo vuelve (menos las
+    farolas del hangar). No para el juego ni pone la base en alarma, y no se repite."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    pausa = lambda: unreal.GameplayStatics.is_game_paused(mundo())
+    t = MISION['textos']
+    claves = ('codec_clamor', 'codec_expediente_clamor', 'codec_control_clamor', 'codec_latido', 'radio_clamor', 'voz_latido', 'voz_clamor_1', 'voz_clamor_2', 'dt_clamor', 'uso_clamor')
+    check('los textos del Clamor están', all(k in t for k in claves), [k for k in claves if k not in t])
+    check('su voz ya no entra al coger el expediente: entra con el Clamor', 'F|' not in t['codec_expediente_clamor'] and t['codec_clamor'].startswith('F|de profundis'))
+    check('el dato del cuaderno está', any(x['id'] == 'clamor' for x in MISION['datos']))
+    check('las reglas están puestas', P('clamor_rule') and P('latido_rule') and P('codec_live'))
+    d.codec_reset()
+    d.set_editor_property('codec_calls', True)
+    d.debug_set_ghost(True)        # hasta que ella clame, que nadie te vea: lo que se mide es lo suyo
+    niebla = unreal.GameplayStatics.get_all_actors_of_class(mundo(), unreal.ExponentialHeightFog)[0].get_component_by_class(unreal.ExponentialHeightFogComponent)
+    f0 = (niebla.get_editor_property('fog_density'), niebla.get_editor_property('enable_volumetric_fog'), niebla.get_editor_property('volumetric_fog_distance'))
+    on0, off0 = luces()
+    hangar = P('clamor_loc')
+    # ---- el latido
+    tp(-33900, -34700); yield 0.3
+    d.set_editor_property('latido_after', 1.5)
+    yield 2.5
+    check('fuera del muro no hay latido', P('latido_count') == 0 and not d.clamor_on(), P('latido_count'))
+    tp(4300, 3950, 90); yield 0.2
+    faro = None
+    for a in unreal.GameplayStatics.get_all_actors_of_class(mundo(), unreal.Light):
+        c = a.get_component_by_class(unreal.LocalLightComponent)
+        if (c and c.is_visible() and not a.actor_has_tag('camion') and not a.actor_has_tag('decorado') and a.get_actor_label().startswith('farola')
+                and dist2d(a.get_actor_location(), hangar) > P('clamor_dead_radius') + 800.0):    # una de las que vuelven
+            faro = c; break
+    check('hay una farola que mirar', faro is not None)
+    i0 = faro.get_editor_property('intensity') if faro else 0.0
+    yield ('hasta', lambda: director().get_editor_property('latido_t') > 0.0, 6.0)
+    check('dentro, al raso y en calma, llega el latido', P('latido_t') > 0.0 and P('latido_count') == 1 and d.has_flag('latido_oido'), '%.2f %s' % (P('latido_t'), P('latido_count')))
+    check('recoge las farolas encendidas', P('clamor_lamps') >= 15, P('clamor_lamps'))
+    yield 1.6
+    check('con cada golpe la luz de toda la base cae', P('latido_low_k') < 0.45, P('latido_low_k'))
+    en_pie = [g for g in guardias() if estado(g) != 'DOWN']
+    clavados = [g for g in en_pie if g.is_awed()]
+    check('los guardias se paran', len(clavados) >= len(en_pie) - 1, '%d de %d' % (len(clavados), len(en_pie)))
+    check('el ambiente calla y el juego sigue', d.clamor_hush() > 0.5 and not pausa(), d.clamor_hush())
+    yield ('hasta', lambda: director().get_editor_property('latido_t') <= 0.0, 8.0)
+    yield 0.3
+    on1, off1 = luces()
+    check('pasa en cinco segundos y las luces quedan como estaban', not d.clamor_on() and on1 == on0 and (not faro or abs(faro.get_editor_property('intensity') - i0) < 0.01 * max(i0, 1.0)),
+          '%d/%d luces, %.0f / %.0f' % (len(on1), len(on0), faro.get_editor_property('intensity') if faro else 0, i0))
+    yield 1.5
+    check('los guardias siguen a lo suyo', not any(g.is_awed() for g in guardias()))
+    check('uno lo dice para sí', any(str(x).endswith('_latido') for x in P('voice_log')), list(P('voice_log'))[-3:])
+    yield ('hasta', lambda: director().get_editor_property('codec_talk') or str(director().get_editor_property('codec_pending')) == 'latido', 6.0)
+    if not P('codec_talk'):
+        d.codec_key(); yield 0.3
+    f = yield from _colgar()
+    check('Control lo ha visto en sus agujas', any('agujas' in x for x in f), f)
+    yield 2.5
+    check('el latido no se repite', P('latido_count') == 1, P('latido_count'))
+    # ---- el Clamor: hace falta el expediente
+    check('sin el expediente no toca', not d.clamor_due())
+    d.set_flag('expediente'); yield 0.2
+    check('con el expediente, al raso y en calma, toca', d.clamor_due(), P('file'))
+    yield ('hasta', lambda: director().get_editor_property('clamor_stage') == 1, 8.0)
+    check('empieza solo a los pocos segundos', P('clamor_stage') == 1 and P('clamor_count') == 1 and d.has_flag('clamor_oido'), '%s %s' % (P('clamor_stage'), P('clamor_count')))
+    check('la llamada del expediente espera (ella no deja entrar a nadie)', not P('codec_talk'), P('codec_pending'))
+    d.debug_set_ghost(False)       # desde ahora te pueden ver... si miraran
+    n_farolas = P('clamor_lamps')
+    yield ('hasta', lambda: director().get_editor_property('clamor_stage') == 2, 6.0)
+    yield 2.2
+    en_pie = [g for g in guardias() if estado(g) != 'DOWN']
+    clavados = [g for g in en_pie if g.is_awed()]
+    check('los guardias se quedan clavados', len(clavados) >= len(en_pie) - 1, '%d de %d' % (len(clavados), len(en_pie)))
+    # delante de uno de a pie: no te ve
+    g = next((x for x in clavados if not x.get_editor_property('tower_sentry')), None)
+    if g:
+        l = g.get_actor_location()
+        ux, uy = hangar.x - l.x, hangar.y - l.y
+        n = math.hypot(ux, uy) or 1.0
+        jugador().set_actor_location(V(l.x + ux / n * 260.0, l.y + uy / n * 260.0, max(jugador().get_actor_location().z, 100)), False, True)
+    yield 3.0
+    check('las farolas brillan con su voz', P('clamor_lamp_k') > 1.25, P('clamor_lamp_k'))
+    check('sube la niebla y asoma su luz', niebla.get_editor_property('enable_volumetric_fog') and P('clamor_glow_now') > 0.0 and d.clamor_hush() > 0.8,
+          '%s %.0f %.2f' % (niebla.get_editor_property('enable_volumetric_fog'), P('clamor_glow_now'), d.clamor_hush()))
+    if g:
+        l = g.get_actor_location(); fw = g.get_actor_forward_vector()
+        ux, uy = hangar.x - l.x, hangar.y - l.y
+        n = math.hypot(ux, uy) or 1.0
+        check('vuelto hacia el hangar', (fw.x * ux + fw.y * uy) / n > 0.9, (fw.x * ux + fw.y * uy) / n)
+        check('y contigo delante, a dos metros y medio, no te ve', g.get_editor_property('meter') < 0.05 and d.base_state() == 0 and estado(g) != 'ALERT',
+              '%s %.2f' % (estado(g), g.get_editor_property('meter')))
+    yield ('hasta', lambda: director().get_editor_property('clamor_stage') == 3, 8.0)
+    torres = [x for x in guardias() if x.get_editor_property('tower_sentry') and estado(x) != 'DOWN']
+    lejos = [x.get_actor_label()[8:] for x in torres if dist2d(x.get_editor_property('sweep_aim'), hangar) > 400.0]
+    check('los focos de las torres han ido solos al hangar', len(torres) >= 2 and not lejos, lejos)
+    yield ('hasta', lambda: director().get_editor_property('clamor_stage') == 4, 5.0)
+    on2, off2 = luces()
+    check('revientan todas, en cadena', P('clamor_popped') == n_farolas and len(on2) <= len(on0) - n_farolas, '%d de %d; quedan %s' % (P('clamor_popped'), n_farolas, on2))
+    check('a oscuras, con su luz roja subiendo del hangar', P('clamor_glow_now') > 500.0 and P('clamor_pillar_now') > 1000.0, '%.0f / %.0f' % (P('clamor_glow_now'), P('clamor_pillar_now')))
+    check('nadie miraba otra cosa', P('clamor_awed') >= len(en_pie) - 1, '%d de %d' % (P('clamor_awed'), len(en_pie)))
+    yield ('hasta', lambda: director().get_editor_property('codec_talk'), 5.0)
+    check('la radio se abre sola en 000.00, sin parar el juego', P('codec_talk') and P('clamor_spoke') and '000.00' in str(d.codec_line()) and 'de profundis' in str(d.codec_line()) and not pausa(), str(d.codec_line())[:60])
+    yield ('hasta', lambda: director().get_editor_property('clamor_stage') == 0, 22.0)
+    yield 0.3
+    on3, off3 = luces()
+    check('la luz vuelve, menos las farolas del hangar', P('clamor_stage') == 0 and P('clamor_dead') >= 1 and P('clamor_back_on') + P('clamor_dead') == n_farolas and len(on3) == len(on0) - P('clamor_dead'),
+          '%d vueltas + %d fundidas de %d; %d luces de %d' % (P('clamor_back_on'), P('clamor_dead'), n_farolas, len(on3), len(on0)))
+    check('la farola de antes, con su luz de siempre', not faro or (faro.is_visible() and abs(faro.get_editor_property('intensity') - i0) < 0.01 * max(i0, 1.0)), faro.get_editor_property('intensity') if faro else 0)
+    f1 = (niebla.get_editor_property('fog_density'), niebla.get_editor_property('enable_volumetric_fog'), niebla.get_editor_property('volumetric_fog_distance'))
+    check('y la niebla, como estaba', abs(f1[0] - f0[0]) < 1e-5 and f1[1] == f0[1] and abs(f1[2] - f0[2]) < 1.0, '%s -> %s' % (f0, f1))
+    check('no ha puesto la base en alarma', d.base_state() == 0 and P('tension_t') <= 0.0, '%s %.0f' % (d.base_state(), P('tension_t')))
+    if P('codec_talk'):
+        yield from _colgar()
+    yield 2.0
+    check('los guardias se rehacen', not any(x.is_awed() for x in guardias()))
+    aparte(); yield 0.2
+    yield ('hasta', lambda: any('ha sido el generador' in str(x) for x in director().get_editor_property('subtitle_log')), 12.0)
+    check('uno lo dice en voz baja y la central miente por radio', any(str(x).endswith('_clamor_1') for x in P('voice_log')) and 'central_clamor' in list(P('voice_log')),
+          list(P('voice_log'))[-4:])
+    yield ('hasta', lambda: director().fact_known('clamor'), 8.0)
+    check('queda apuntado en el cuaderno', d.fact_known('clamor'))
+    yield ('hasta', lambda: director().get_editor_property('codec_talk') or str(director().get_editor_property('codec_pending')) != 'None', 10.0)
+    oidas = []
+    for _ in range(3):
+        if not P('codec_talk') and str(P('codec_pending')) != 'None':
+            d.codec_key(); yield 0.3
+        if P('codec_talk'):
+            oidas += (yield from _colgar())
+        yield ('hasta', lambda: director().get_editor_property('codec_talk') or str(director().get_editor_property('codec_pending')) != 'None', 4.0)
+    check('luego entran las que esperaban: el expediente (sin su voz) y Control, que no quiere saber', any('cinta' in x for x in oidas) and any('No lo abras' in x for x in oidas)
+          and sum(1 for x in oidas if '- - -' in x) == 0, oidas)
+    check('su frecuencia queda abierta en la radio', any('000.00' in str(x) for x in d.codec_menu_lines()), list(d.codec_menu_lines()))
+    check('no se repite', not d.clamor_due() and not d.start_clamor(False) and P('clamor_count') == 1)
+    # ---- cortarlo a medias (cargar un punto de control): todo como estaba
+    on4, off4 = luces()
+    check('a la fuerza si empieza (el panel F1)', d.start_clamor(True) and P('clamor_stage') == 1)
+    yield 6.0
+    d.clamor_abort(); yield 0.4
+    on5, off5 = luces()
+    f2 = (niebla.get_editor_property('fog_density'), niebla.get_editor_property('enable_volumetric_fog'))
+    check('cortado a medias, todo vuelve', P('clamor_stage') == 0 and on5 == on4 and abs(f2[0] - f0[0]) < 1e-5 and f2[1] == f0[1] and not any(x.is_awed() for x in guardias()),
+          '%d/%d luces; niebla %s' % (len(on5), len(on4), f2))
+    # ---- con la regla apagada
+    d.set_editor_property('clamor_rule', False); yield 0.2
+    check('con la regla apagada no hay Clamor', not d.start_clamor(False) and not d.clamor_due())
+    d.set_editor_property('clamor_rule', True)
+    d.set_editor_property('latido_after', 22.0)
+    d.set_editor_property('codec_calls', False)
+    d.codec_reset()
+
+
 FINALES = (prueba_final_mar, prueba_final_incendio, prueba_final_seneca, prueba_final_ninive, prueba_final_rota)
 
 FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_guardias], [prueba_menu, prueba_musica, prueba_controles, prueba_opciones],
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas], [prueba_fisicas],
-            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles], [prueba_jefatura], [prueba_final_mar], [prueba_final_incendio], [prueba_final_seneca], [prueba_final_ninive], [prueba_final_rota]]
+            [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles], [prueba_jefatura], [prueba_final_mar], [prueba_final_incendio], [prueba_final_seneca], [prueba_final_ninive], [prueba_final_rota],
+            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor]]
 PRUEBAS = []
 
 
@@ -6638,6 +7130,13 @@ def _limpieza(siguiente):
         d.set_editor_property('trastos_rule', siguiente is prueba_fisicas)
         # y el ruido de alrededor que tapa el tuyo (el generador, el camion): las demas miden a que distancia te oyen
         d.set_editor_property('mask_rule', siguiente is prueba_fisicas)
+        # tanda «Persona real» (06-12-2026): el sueño de cada soldado, el códec en vivo y las pistas de Control, solo en
+        # sus pruebas (las demás derriban con los 100 s de siempre y abren el códec en pausa)
+        d.set_editor_property('sleep_rule', siguiente is prueba_sueno)
+        d.set_editor_property('codec_live', siguiente in (prueba_codec_vivo, prueba_pistas, prueba_clamor))
+        d.set_editor_property('hints_rule', siguiente is prueba_pistas)
+        # el Clamor y el latido, solo en su prueba: en las demás los guardias se quedarían clavados a media medida
+        d.set_editor_property('clamor_rule', siguiente is prueba_clamor)
         # los consejos (Teach) salen al momento, como cuando se escribieron las pruebas; en el juego esperan a que acabe
         # el cartel que acaba de salir (lo recorre tools/unreal/recorrido.py)
         d.set_editor_property('teach_waits', False)

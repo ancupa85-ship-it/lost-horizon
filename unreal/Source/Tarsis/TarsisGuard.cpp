@@ -702,6 +702,25 @@ void ATarsisGuard::KnockOut()
 	State = ETarsisGuardState::Down;
 	StateT = 0.0f;
 	DownT = KnockOutTime;
+	// tanda «Persona real»: con la regla puesta duerme lo suyo (SleepSeconds), con un margen al azar, y mas con dardo o
+	// somnifero (lo deja dicho quien lo duerme, en SleepMulNext y bDrugNext); sin ella, los KnockOutTime de siempre
+	WakeStage = 0;
+	GroggyT = 0.0f;
+	bGroggyReport = false;
+	bDrugged = false;
+	bKnowsAttack = true;
+	StirT = 0.0f;
+	if (GSleepRule)
+	{
+		const float J = FMath::Clamp(SleepJitter, 0.0f, 0.5f);
+		DownT = FMath::Max(5.0f, SleepSeconds * FMath::Max(0.1f, SleepMulNext) * (1.0f + FMath::FRandRange(-J, J)));
+		bDrugged = bDrugNext;
+		bKnowsAttack = !bUnawareNext;
+	}
+	SleepGiven = DownT;
+	SleepMulNext = 1.0f;
+	bDrugNext = false;
+	bUnawareNext = false;
 	bNoiseSearch = false;
 	StunT = 0.0f;
 	BodyTarget = nullptr;
@@ -749,6 +768,7 @@ void ATarsisGuard::Kill()
 void ATarsisGuard::WakeUp()
 {
 	if (bDead) return;   // tanda H: un muerto no se levanta (ni por las trampas ni al encontrarlo)
+	if (GSleepRule) { PersonaWake(); return; }   // tanda «Persona real»: se levanta aturdido y, si sabe que le atacaron, avisa
 	StopRagdoll(true);   // tanda C: del suelo (fisica) a la animacion, mezclando
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 	Body->SetRelativeRotation(FRotator::ZeroRotator);
@@ -778,6 +798,9 @@ void ATarsisGuard::Recover()
 	UnseenT = 0.0f;
 	BeamCallT = 0.0f;
 	StopRagdoll(false);   // tanda C
+	WakeStage = 0;
+	GroggyT = 0.0f;
+	bGroggyReport = false;
 	if (State == ETarsisGuardState::Down)
 	{
 		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
@@ -812,7 +835,7 @@ void ATarsisGuard::LookForBodies()
 		if (bTowerSentry)
 		{
 			// el de la torre no puede bajar: da la voz desde arriba
-			O->DownT = FMath::Min(O->DownT, 6.0f);
+			O->ShakeAwake(6.0f);
 			Alarm(P);
 			for (TActorIterator<ATarsisDirector> Dt(GetWorld()); Dt; ++Dt)
 			{
@@ -823,7 +846,7 @@ void ATarsisGuard::LookForBodies()
 			break;
 		}
 		// lo ha visto: va a mirarlo, se agacha sobre él y avisa por radio (BodyTick); el caído se despierta pronto
-		O->DownT = FMath::Min(O->DownT, 14.0f);
+		O->ShakeAwake(14.0f);
 		BodyTarget = O;
 		BodyCheckT = 0.0f;
 		MoveDest = FVector(1e9f);
@@ -990,7 +1013,7 @@ void ATarsisGuard::AimBeam(float DeltaSeconds, bool bSnap)
 	// la luz que llega cae con el cuadrado de la distancia: se compensa, con tope por los dos lados
 	const float Want2 = BeamLumens * FMath::Clamp(FMath::Square(D / SweepRefDist), 0.35f, 2.5f);
 	BeamPaint = bSnap ? Want2 : FMath::FInterpTo(BeamPaint, Want2, DeltaSeconds, 4.0f);
-	LC->SetIntensity(BeamPaint);
+	LC->SetIntensity(BeamPaint * GBeamMul);   // el Clamor: los focos laten con la voz
 }
 
 void ATarsisGuard::TowerTick(float DeltaSeconds, APawn* Player, float V)
@@ -1656,7 +1679,8 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 		BatonTick(DeltaSeconds);   // y el bastón se apaga
 		if (!bDead)
 		{
-			DownT -= DeltaSeconds;
+			if (!(GSleepRule && GCarried == this)) DownT -= DeltaSeconds;   // a rastras, el reloj del sueno no corre
+			if (GSleepRule) PersonaTick(DeltaSeconds);   // tanda «Persona real»: antes de levantarse se remueve y gime
 			if (DownT <= 0.0f) WakeUp();
 		}
 		return;
@@ -1677,6 +1701,7 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 	if (StunT > 0.0f)
 	{
 		StunT -= DeltaSeconds;
+		if (StunT <= 0.0f && GroggyT > 0.0f) { PersonaTick(DeltaSeconds); return; }   // tanda «Persona real»: se rehace de haber estado sin sentido
 		if (StunT <= 0.0f)
 		{
 			APawn* Pl = UGameplayStatics::GetPlayerPawn(this, 0);
@@ -1685,6 +1710,9 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 		}
 		return;
 	}
+	// el Clamor: lo de abajo clama y nadie mira otra cosa (tambien el que estaba quieto por otra cosa: su espera sigue luego)
+	if (GAweT > 0.0f) { AweTick(DeltaSeconds); return; }
+	if (bAwed) { bAwed = false; AweDelay = 0.0f; MoveDest = FVector(1e9f); }
 	if (HoldT > 0.0f)
 	{
 		HoldT -= DeltaSeconds;

@@ -18,10 +18,51 @@ namespace
 	}
 }
 
+FName ATarsisDirector::CodecConvKey(FName Conv) const
+{
+	// tanda «Persona real»: con el Clamor, la voz sin nombre ya no habla al coger el expediente (habla esa noche, cuando
+	// sales con el al aire libre): la llamada de Control se queda en lo suyo
+	const FName Key = CodecTextKey(Conv);
+	if (bClamorRule)
+	{
+		const FName Alt(*(Key.ToString() + TEXT("_clamor")));
+		if (Texts.Contains(Alt)) return Alt;
+	}
+	return Key;
+}
+
+void ATarsisDirector::CodecParse(const FString& Raw, TArray<FCodecLine>& Lines, FString& LastFreq)
+{
+	TArray<FString> Rows;
+	Raw.ParseIntoArray(Rows, TEXT("\n"));
+	for (const FString& Row : Rows)
+	{
+		FString Code, Body;
+		if (!Row.Split(TEXT("|"), &Code, &Body)) { Code = TEXT("C"); Body = Row; }
+		Body.TrimStartAndEndInline();
+		if (Body.IsEmpty()) continue;
+		FCodecLine L;
+		L.Text = Body;
+		if (Code == TEXT("T")) { L.Who = TEXT("CUTTLAS"); L.Port = TEXT("cuttlas"); L.Freq = LastFreq; L.bMe = true; }
+		else if (Code == TEXT("R")) { L.Who = TEXT("ROIG"); L.Port = TEXT("roig"); L.Freq = TEXT("140.85"); }
+		else if (Code == TEXT("F")) { L.Who = TEXT("- - -"); L.Port = TEXT("fuente"); L.Freq = TEXT("000.00"); bCodecVoiceHeard = true; }
+		else { L.Who = TEXT("CONTROL"); L.Port = TEXT("control"); L.Freq = TEXT("141.12"); }
+		LastFreq = L.Freq;
+		Lines.Add(L);
+	}
+}
+
 void ATarsisDirector::CodecRing(FName Conv)
 {
 	if (Conv.IsNone() || bDone) return;
 	if (bCodec) return;   // hablando: la que entra se pierde
+	// codec en vivo: la que entra mientras hablas (o con otra sonando) espera su turno en vez de perderse
+	if (bCodecLive && (bCodecTalk || (!CodecPending.IsNone() && CodecPending != Conv)))
+	{
+		if (CodecUrgent(Conv) && !bCodecTalk) CodecWaiting.Insert(CodecPending, 0);   // la urgente pasa delante
+		else { CodecWaiting.AddUnique(Conv); return; }
+	}
+	CodecAutoT = 0.0f;
 	CodecPending = Conv;
 	CodecRingT = CodecRingSeconds;
 	bCodecMenu = false;
@@ -31,6 +72,7 @@ void ATarsisDirector::CodecRing(FName Conv)
 void ATarsisDirector::CodecKey()
 {
 	if (bCodec) { CodecNext(); return; }
+	if (bCodecTalk) { CodecNext(); return; }   // en vivo: la R adelanta la frase
 	if (bMenu || bCine || bDone || bCapturing || bKeypad || bChoice || bRadioAsk || bCellAsk) return;
 	// en el calabozo, hasta haber hablado con Control, la radio va directa a el (lo que hubiera pendiente se pierde)
 	if (bCellPuzzle && InCell() && !CodecTaken.Contains(TEXT("control_celda")))
@@ -39,14 +81,15 @@ void ATarsisDirector::CodecKey()
 		CodecRingT = 0.0f;
 		bCodecMenu = false;
 		CellCallT = 0.0f;
-		OpenCodecList({ FName(TEXT("control_celda")) });
+		if (OpenCodecList({ FName(TEXT("control_celda")) }) && bCodecTalk) bCodecNoCut = true;
 		return;
 	}
 	if (!CodecPending.IsNone())
 	{
-		OpenCodec(CodecPending);
+		if (OpenCodec(CodecPending) && bCodecTalk) bCodecNoCut = true;   // la coges tu: no se corta sola
 		return;
 	}
+	if (!bCodecMenu && GetWorld() && GetWorld()->GetRealTimeSeconds() < CodecKeyQuietUntil) return;   // la R de mas al acabar una llamada en vivo
 	bCodecMenu = !bCodecMenu;
 	CodecMenuT = bCodecMenu ? CodecMenuSeconds : 0.0f;
 	if (USoundBase* S = Sfx(TEXT("codec_tecla"))) UGameplayStatics::PlaySound2D(this, S, 0.4f);
@@ -65,32 +108,11 @@ bool ATarsisDirector::OpenCodec(FName Conv)
 
 bool ATarsisDirector::OpenCodecList(const TArray<FName>& Convs)
 {
-	if (bCodec || bMenu || bCine || bDone || bCapturing) return false;
+	if (bCodec || bCodecTalk || bMenu || bCine || bDone || bCapturing) return false;
 	TArray<FCodecLine> Lines;
 	FString LastFreq = TEXT("141.12");
-	for (const FName& Conv : Convs)
-	{
-		const FString Raw = Tx(CodecTextKey(Conv), TEXT(""));
-		TArray<FString> Rows;
-		Raw.ParseIntoArray(Rows, TEXT("\n"));
-		for (const FString& Row : Rows)
-		{
-			FString Code, Body;
-			if (!Row.Split(TEXT("|"), &Code, &Body)) { Code = TEXT("C"); Body = Row; }
-			Body.TrimStartAndEndInline();
-			if (Body.IsEmpty()) continue;
-			FCodecLine L;
-			L.Text = Body;
-			if (Code == TEXT("T")) { L.Who = TEXT("CUTTLAS"); L.Port = TEXT("cuttlas"); L.Freq = LastFreq; L.bMe = true; }
-			else if (Code == TEXT("R")) { L.Who = TEXT("ROIG"); L.Port = TEXT("roig"); L.Freq = TEXT("140.85"); }
-			else if (Code == TEXT("F")) { L.Who = TEXT("- - -"); L.Port = TEXT("fuente"); L.Freq = TEXT("000.00"); bCodecVoiceHeard = true; }
-			else { L.Who = TEXT("CONTROL"); L.Port = TEXT("control"); L.Freq = TEXT("141.12"); }
-			LastFreq = L.Freq;
-			Lines.Add(L);
-		}
-	}
+	for (const FName& Conv : Convs) CodecParse(KeyTags(Tx(CodecConvKey(Conv), TEXT(""))), Lines, LastFreq);
 	if (Lines.Num() == 0) return false;
-	CodecLines = Lines;
 	for (const FName& Conv : Convs)
 	{
 		CodecTaken.Add(Conv.ToString());
@@ -99,6 +121,8 @@ bool ATarsisDirector::OpenCodecList(const TArray<FName>& Convs)
 	if (CodecTaken.Num() > 40) CodecTaken.RemoveAt(0, CodecTaken.Num() - 40);
 	CodecRingT = 0.0f;
 	bCodecMenu = false;
+	if (bCodecLive) return CodecOpenLines(Lines, false);   // en vivo: por la franja, sin parar el juego (TarsisPistas.cpp)
+	CodecLines = Lines;
 	bCodec = true;
 	CodecIdx = 0;
 	CodecBlips = 0;
@@ -111,7 +135,8 @@ bool ATarsisDirector::OpenCodecList(const TArray<FName>& Convs)
 
 int32 ATarsisDirector::CodecTyped() const
 {
-	if (!bCodec || !CodecLines.IsValidIndex(CodecIdx)) return 0;
+	if (!CodecOpen() || !CodecLines.IsValidIndex(CodecIdx)) return 0;
+	if (bCodecTalk) return FMath::Clamp(FMath::FloorToInt32(CodecLineAge * CodecCharsPerSecond), 0, CodecLines[CodecIdx].Text.Len());
 	const double Now = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0;
 	const int32 N = FMath::FloorToInt32(FMath::Max(0.0, Now - CodecLineStart) * CodecCharsPerSecond);
 	return FMath::Clamp(N, 0, CodecLines[CodecIdx].Text.Len());
@@ -119,18 +144,31 @@ int32 ATarsisDirector::CodecTyped() const
 
 void ATarsisDirector::CodecFrame()
 {
-	if (!bCodec || !CodecLines.IsValidIndex(CodecIdx)) return;
+	if (!CodecOpen() || !CodecLines.IsValidIndex(CodecIdx)) return;
 	const int32 Step = CodecTyped() / 4;
 	if (Step > CodecBlips && CodecTyped() < CodecLines[CodecIdx].Text.Len())
 	{
 		const bool bVoice = CodecLines[CodecIdx].Port == TEXT("fuente");
-		if (USoundBase* S = Sfx(bVoice ? TEXT("codec_tecla_grave") : TEXT("codec_tecla"))) UGameplayStatics::PlaySound2D(this, S, 0.22f);
+		if (USoundBase* S = Sfx(bVoice ? TEXT("codec_tecla_grave") : TEXT("codec_tecla"))) UGameplayStatics::PlaySound2D(this, S, bCodecTalk ? 0.15f : 0.22f);
 	}
 	CodecBlips = FMath::Max(CodecBlips, Step);
 }
 
 void ATarsisDirector::CodecNext()
 {
+	if (bCodecTalk)
+	{
+		// en vivo: la primera vez acaba de escribir la frase; la segunda pasa a la siguiente
+		if (!CodecLines.IsValidIndex(CodecIdx)) { CloseCodec(); return; }
+		const float Full = CodecLines[CodecIdx].Text.Len() / FMath::Max(1.0f, CodecCharsPerSecond);
+		if (CodecLineAge < Full) { CodecLineAge = Full; return; }
+		++CodecIdx;
+		CodecBlips = 0;
+		CodecLineAge = 0.0f;
+		if (CodecIdx >= CodecLines.Num()) CloseCodec();
+		else CodecLogLine();
+		return;
+	}
 	if (!bCodec) return;
 	if (CodecLines.IsValidIndex(CodecIdx) && CodecTyped() < CodecLines[CodecIdx].Text.Len())
 	{
@@ -145,6 +183,18 @@ void ATarsisDirector::CodecNext()
 
 void ATarsisDirector::CloseCodec()
 {
+	if (bCodecTalk)
+	{
+		bCodecTalk = false;
+		bCodecNoCut = false;
+		bCodecResumed = false;
+		CodecLines.Reset();
+		CodecIdx = 0;
+		// quien venia adelantando frases con la R da una de mas: que no le abra el menu de frecuencias
+		CodecKeyQuietUntil = GetWorld() ? GetWorld()->GetRealTimeSeconds() + 0.7 : 0.0;
+		if (USoundBase* S = Sfx(TEXT("codec_cerrar"))) UGameplayStatics::PlaySound2D(this, S, 0.3f);
+		return;
+	}
 	if (!bCodec) return;
 	bCodec = false;
 	CodecLines.Reset();
@@ -173,7 +223,7 @@ FName ATarsisDirector::CodecControlConv() const
 
 void ATarsisDirector::CodecCall(int32 Option)
 {
-	if (bCodec || Option < 1 || Option > 3) return;
+	if (bCodec || bCodecTalk || Option < 1 || Option > 3) return;
 	if (Option == 3 && !CodecVoiceOpen()) return;
 	bCodecMenu = false;
 	TArray<FName> Convs;
@@ -195,7 +245,7 @@ void ATarsisDirector::CodecCall(int32 Option)
 		Convs.Add(FName(*FString::Printf(TEXT("fuente_%d"), CodecVoiceCalls % 4)));
 		++CodecVoiceCalls;
 	}
-	OpenCodecList(Convs);
+	if (OpenCodecList(Convs) && bCodecTalk) bCodecNoCut = true;   // llamas tu: no se corta sola
 }
 
 TArray<FString> ATarsisDirector::CodecMenuLines() const
@@ -211,16 +261,22 @@ TArray<FString> ATarsisDirector::CodecMenuLines() const
 
 FString ATarsisDirector::CodecLine() const
 {
-	if (!bCodec || !CodecLines.IsValidIndex(CodecIdx)) return FString();
+	if (!CodecOpen() || !CodecLines.IsValidIndex(CodecIdx)) return FString();
 	const FCodecLine& L = CodecLines[CodecIdx];
 	return FString::Printf(TEXT("%s|%s|%s"), *L.Who, *L.Freq, *L.Text);
 }
 
 FString ATarsisDirector::CodecPendingText() const
 {
-	if (CodecPending.IsNone() || bCodec || bCine || bDone) return FString();
+	if (CodecPending.IsNone() || bCodec || bCodecTalk || bCine || bDone) return FString();
 	const TCHAR* Freq = CodecPending.ToString().StartsWith(TEXT("fuente")) ? TEXT("000.00") : (CodecPending.ToString().StartsWith(TEXT("roig")) ? TEXT("140.85") : TEXT("141.12"));
 	const FString RK = ActionKeys[7].GetDisplayName().ToString().ToUpper();
+	if (bCodecLive)
+	{
+		// en vivo se coge sola: mientras suena, solo la frecuencia; si no hay calma, espera (y la R la coge cuando quieras)
+		return CodecAutoT < CodecLiveRing + 0.6f ? Tx(TEXT("codec_llamada_viva"), TEXT("LLAMADA  {0}"), { Freq, RK })
+			: Tx(TEXT("codec_espera_viva"), TEXT("LLAMADA EN ESPERA ({0}): entra sola con calma, o pulsa {1}"), { Freq, RK });
+	}
 	return CodecRingT > 0.0f ? Tx(TEXT("codec_llamada"), TEXT("LLAMADA  {0}  -  pulsa {1}"), { Freq, RK })
 		: Tx(TEXT("codec_espera"), TEXT("{1}: llamada en espera ({0})"), { Freq, RK });
 }
@@ -241,6 +297,7 @@ UTexture* ATarsisDirector::Portrait(FName Key)
 
 void ATarsisDirector::CodecTick(float DeltaSeconds)
 {
+	CodecLiveTick(DeltaSeconds);   // tanda «Persona real»: la franja en vivo (TarsisPistas.cpp)
 	if (CodecRingT > 0.0f) CodecRingT = FMath::Max(0.0f, CodecRingT - DeltaSeconds);
 	if (bCodecMenu)
 	{
@@ -265,8 +322,8 @@ void ATarsisDirector::CodecTick(float DeltaSeconds)
 		// Espera a que no haya otra llamada sonando ni conversacion abierta; si suena y no la coges, vuelve a sonar.
 		if (CodecTaken.Contains(TEXT("expediente")) && !CodecTaken.Contains(TEXT("roig_ricino")))
 		{
-			if (!bCodec && CodecPending.IsNone() && !bCapturing && !bKeypad && !bChoice) RoigRicinoT += DeltaSeconds;
-			if (RoigRicinoT >= RoigRicinoDelay && CodecPending.IsNone() && !bCodec)
+			if (!CodecOpen() && CodecPending.IsNone() && !bCapturing && !bKeypad && !bChoice) RoigRicinoT += DeltaSeconds;
+			if (RoigRicinoT >= RoigRicinoDelay && CodecPending.IsNone() && !CodecOpen())
 			{
 				RoigRicinoT = 0.0f;
 				CodecRing(TEXT("roig_ricino"));
@@ -282,6 +339,9 @@ void ATarsisDirector::CodecReset()
 	CodecPending = NAME_None;
 	CodecRingT = 0.0f;
 	bCodecMenu = false;
+	CodecHeld.Reset();
+	CodecWaiting.Reset();
+	CodecCutT = CodecAutoT = CodecCalmT = 0.0f;
 	CodecTaken.Reset();
 	CodecControlCalls = CodecRoigCalls = CodecVoiceCalls = 0;
 	RoigRicinoT = 0.0f;

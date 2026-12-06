@@ -297,7 +297,8 @@ void ATarsisDirector::Takedown()
 	G->KnockOut();
 	++Takedowns;
 	HintStep = 3;
-	Teach(TEXT("ensena_derribo"), TEXT("{0} DERRIBADO\nDespertara en un rato. Si otro guardia lo ve en el suelo, dara la alarma."), { G->GuardName.ToUpper() }, 4.0f);
+	if (bSleepRule) Teach(TEXT("ensena_derribo2"), TEXT("{0} DERRIBADO\nCada hombre aguanta lo suyo: unos minutos, no sabes cuantos. Escondelo: si lo encuentran o se levanta, dara el parte."), { G->GuardName.ToUpper() }, 5.0f);
+	else Teach(TEXT("ensena_derribo"), TEXT("{0} DERRIBADO\nDespertara en un rato. Si otro guardia lo ve en el suelo, dara la alarma."), { G->GuardName.ToUpper() }, 4.0f);
 }
 
 // ---------------------------------------------------------------- tanda H: la via letal
@@ -411,8 +412,10 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	if (CheckT > 0.0f) CheckT -= DeltaSeconds;
 	if (SubtitleT > 0.0f) SubtitleT -= DeltaSeconds;
 	if (ReportWait > 0.0f) { ReportWait -= DeltaSeconds; if (ReportWait <= 0.0f) { bReport = true; MessageT = 0.0f; } }
+	PersonaRulesTick();           // tanda «Persona real»: las reglas que leen los guardias (el sueno de cada uno)
 	DetectTick();
 	HintTick();
+	HintsTick(DeltaSeconds);      // tanda «Persona real»: las pistas de Control si pasa un rato sin avanzar
 	HideTick();
 	RideTick();
 	RideFeelTick(DeltaSeconds);
@@ -517,6 +520,7 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	ClimbTick(DeltaSeconds);
 	DebugTick(DeltaSeconds);      // menu de pruebas (F1): tiempo x4/x8, invisible
 	MundoFisicoTick(DeltaSeconds);   // puertas que giran, trastos que suenan y lamparas que se balancean
+	ClamorTick(DeltaSeconds);        // tanda «Persona real»: el Clamor (al final: manda sobre las luces y la camara)
 }
 
 // ---------------------------------------------------------------- misión 1
@@ -640,11 +644,13 @@ FString ATarsisDirector::InteractPrompt() const
 	if (FacingAlertGuard()) return Tx(TEXT("p_te_ve"), TEXT("TE VE: huye, rodealo o distraelo ({0})"), { KeyLabel(2) });
 	if (ATarsisGuard* G = DownedNear(170.0f))
 	{
-		if (IsIbarra(G) && !bKey) return Tx(TEXT("p_llave_ibarra"), TEXT("E   QUITARLE LA LLAVE"));
-		if (G->GuardName.Equals(TEXT("Ramos"), ESearchCase::IgnoreCase) && !bVetKey && !bVetOpen) return Tx(TEXT("p_llave_ramos"), TEXT("E   QUITARLE LA LLAVE DEL BOTIQUIN"));
-		if (G->bDarted) return Tx(TEXT("p_dardo"), TEXT("E   RECUPERAR EL DARDO"));
-		if (!HasWalkie() && !G->bAlly) return Tx(TEXT("p_arrastrar_walkie"), TEXT("E   ARRASTRAR (escondelo en la sombra)      {0}   QUITARLE EL WALKIE"), { KeyLabel(10) });   // tanda I
-		return Tx(TEXT("p_arrastrar"), TEXT("E   ARRASTRAR (escondelo en la sombra)"));
+		// tanda «Persona real»: si esta volviendo en si, el aviso lo dice (no hay cuenta atras: se le ve y se le oye)
+		const FString Stir = (bSleepRule && G->WakeStage == 1) ? Tx(TEXT("p_se_remueve"), TEXT("      SE REMUEVE: le queda poco")) : FString();
+		if (IsIbarra(G) && !bKey) return Tx(TEXT("p_llave_ibarra"), TEXT("E   QUITARLE LA LLAVE")) + Stir;
+		if (G->GuardName.Equals(TEXT("Ramos"), ESearchCase::IgnoreCase) && !bVetKey && !bVetOpen) return Tx(TEXT("p_llave_ramos"), TEXT("E   QUITARLE LA LLAVE DEL BOTIQUIN")) + Stir;
+		if (G->bDarted) return Tx(TEXT("p_dardo"), TEXT("E   RECUPERAR EL DARDO")) + Stir;
+		if (!HasWalkie() && !G->bAlly) return Tx(TEXT("p_arrastrar_walkie"), TEXT("E   ARRASTRAR (escondelo en la sombra)      {0}   QUITARLE EL WALKIE"), { KeyLabel(10) }) + Stir;   // tanda I
+		return Tx(TEXT("p_arrastrar"), TEXT("E   ARRASTRAR (escondelo en la sombra)")) + Stir;
 	}
 	{ const FString GP = GearPrompt(); if (!GP.IsEmpty()) return GP; }
 	if (CanBoardTruck()) return Tx(TEXT("p_camion_subir"), TEXT("E   SUBIR A LA CAJA DEL CAMION"));
@@ -1148,6 +1154,7 @@ void ATarsisDirector::ShootDart()
 	if (ShootLamp(Loc, Fwd, Best ? BestT : 3500.0f)) return;
 	if (!Best) return;   // fallado: el contador de dardos del HUD ya lo dice
 	Best->DartHit(Fwd);   // tanda C: la reaccion al dardo y, enseguida, cae con fisica
+	SleepPlan(Best, 1);   // tanda «Persona real»: el dardo duerme mas que un golpe y no lo despiertan a sacudidas
 	Best->KnockOut();
 	Best->bDarted = true;
 	++Takedowns;
@@ -1961,7 +1968,9 @@ void ATarsisDirector::GuardSay(ATarsisGuard* G, const FString& Key, bool bRadio)
 	// el «¡alto!» y el aviso por radio del cuerpo no pueden quedarse callados por un «¿quién anda ahí?» de antes
 	const bool bUrgent = Key == TEXT("eh") || Key == TEXT("alto") || Key == TEXT("suelo") || Key == TEXT("puerta") || Key == TEXT("luz") || Key == TEXT("donde")
 		|| Key == TEXT("tengo") || Key == TEXT("cuerpo") || Key == TEXT("farol") || Key == TEXT("farola") || Key == TEXT("apoyo") || Key == TEXT("voy") || Key == TEXT("perdido") || Key == TEXT("despierta")
-		|| Key == TEXT("sinradio") || Key == TEXT("emisora") || Key == TEXT("antena") || Key == TEXT("antena_ve") || Key == TEXT("gasoil") || Key == TEXT("falta") || Key == TEXT("nirastro") || Key == TEXT("nirastro_solo") || Key == TEXT("lata") || Key == TEXT("tropiezo") || Key == TEXT("trampa") || Key == TEXT("tabaco") || Key == TEXT("sueno") || Key == TEXT("valla") || Key == TEXT("desarmado") || Key == TEXT("mifusil") || Key == TEXT("fusil") || Key == TEXT("papeles") || Key == TEXT("pase") || Key == TEXT("registro");
+		|| Key == TEXT("sinradio") || Key == TEXT("emisora") || Key == TEXT("antena") || Key == TEXT("antena_ve") || Key == TEXT("gasoil") || Key == TEXT("falta") || Key == TEXT("nirastro") || Key == TEXT("nirastro_solo") || Key == TEXT("lata") || Key == TEXT("tropiezo") || Key == TEXT("trampa") || Key == TEXT("tabaco") || Key == TEXT("sueno") || Key == TEXT("valla") || Key == TEXT("desarmado") || Key == TEXT("mifusil") || Key == TEXT("fusil") || Key == TEXT("papeles") || Key == TEXT("pase") || Key == TEXT("registro")
+		|| Key == TEXT("atacado") || Key == TEXT("desvela")   // tanda «Persona real»
+		|| Key == TEXT("latido") || Key == TEXT("clamor_1") || Key == TEXT("clamor_2");
 	if (!bUrgent && FPlatformTime::Seconds() < VoicesQuietUntil) return;   // tanda Q: callados justo tras la contra o el remate
 	FString& Prev = VoicePrev.FindOrAdd(K);
 	// tras avisar por radio del cuerpo, la alarma que sigue no lo pisa con un «¡alto!»
@@ -2026,6 +2035,11 @@ void ATarsisDirector::GuardSay(ATarsisGuard* G, const FString& Key, bool bRadio)
 	else if (Key == TEXT("relevo_alto")) T = TEXT("Alto. Santo y sena.");
 	else if (Key == TEXT("relevo_vacio")) T = TEXT("Y el de la torre? ... Eh! Donde te has metido?");
 	else if (Key == TEXT("relevo_control")) T = TEXT("Control, aqui el relevo. El puesto esta vacio. Busco por la zona.");
+	else if (Key == TEXT("atacado")) T = TEXT("Central... me han dejado sin sentido. No se cuanto llevo en el suelo. Hay alguien dentro.");
+	else if (Key == TEXT("desvela")) T = TEXT("Mmm... Me he quedado traspuesto? Que no se entere el sargento.");
+	else if (Key == TEXT("latido")) T = TEXT("Ya esta otra vez... Yo no he oido nada.");
+	else if (Key == TEXT("clamor_1")) T = TEXT("Madre de Dios... Nunca habia sido asi.");
+	else if (Key == TEXT("clamor_2")) T = TEXT("Calla. Aqui no ha pasado nada. Ha sido el generador.");
 	else T = Key;
 	T = Tx(FName(*(TEXT("voz_") + Key)), *T);
 	const FString Name = G->bTowerSentry ? Tx(TEXT("nombre_centinela"), TEXT("CENTINELA")) : G->GuardName.ToUpper();
@@ -2074,10 +2088,12 @@ void ATarsisDirector::SoundTick(ACharacter* C, float DeltaSeconds)
 	// viento y lluvia: más bajos bajo techo. Grillos con buen tiempo (con lluvia callan, con niebla pocos); el rumor
 	// lejano sube con la lluvia (tormenta a lo lejos)
 	// bajo la lona del camión (tanda 23) todo lo de fuera llega a la mitad; la lluvia, menos: repica en la lona
-	const float Box = 1.0f - 0.5f * RideMuffleK;
-	if (WindComp) WindComp->SetVolumeMultiplier((bIndoor ? 0.12f : (Weather == 1 ? 0.2f : (Weather == 2 ? 0.16f : 0.3f))) * Box);
-	if (RainComp) RainComp->SetVolumeMultiplier((bIndoor ? 0.15f : 0.45f) * (1.0f - 0.2f * RideMuffleK));
-	const float In = (bIndoor ? 0.3f : 1.0f) * Box;
+	// con el Clamor todo calla: los grillos del todo, el viento y la lluvia casi
+	const float Hush = 1.0f - ClamorHush();
+	const float Box = (1.0f - 0.5f * RideMuffleK) * (0.15f + 0.85f * Hush);
+	if (WindComp) WindComp->SetVolumeMultiplier(FMath::Max(0.001f, (bIndoor ? 0.12f : (Weather == 1 ? 0.2f : (Weather == 2 ? 0.16f : 0.3f))) * Box));
+	if (RainComp) RainComp->SetVolumeMultiplier(FMath::Max(0.001f, (bIndoor ? 0.15f : 0.45f) * (1.0f - 0.2f * RideMuffleK) * (0.3f + 0.7f * Hush)));
+	const float In = (bIndoor ? 0.3f : 1.0f) * Box * Hush;
 	if (CricketComp) CricketComp->SetVolumeMultiplier(FMath::Max(0.001f, In * (Weather == 1 ? 0.0f : (Weather == 2 ? 0.07f : 0.2f))));
 	if (RumbleComp) RumbleComp->SetVolumeMultiplier(FMath::Max(0.001f, In * (Weather == 1 ? 0.3f : 0.14f)));
 }
@@ -3678,6 +3694,7 @@ bool ATarsisDirector::LoadCheckpoint()
 	UTarsisSave* S = (bDebugTainted && CheckSave) ? CheckSave.Get() : Cast<UTarsisSave>(UGameplayStatics::LoadGameFromSlot(TEXT("TarsisPartida"), 0));
 	APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!S || !P) return false;
+	ClamorAbort();   // el Clamor a medias: las farolas, la niebla y los guardias, como estaban, antes de cargar nada
 	if (bRiding) LeaveTruck(true);
 	SetTorch(false);
 	ExitHide();
@@ -3771,6 +3788,10 @@ bool ATarsisDirector::LoadCheckpoint()
 	}
 	// tanda 32: las llamadas ya cogidas son las del punto de control (antes, al cargar, Control repetia las suyas)
 	CloseCodec();
+	CodecHeld.Reset();
+	CodecWaiting.Reset();
+	StallT = 0.0f;
+	HintStamp = -1;
 	CodecPending = NAME_None;
 	CodecRingT = 0.0f;
 	bCodecMenu = false;
@@ -4260,7 +4281,7 @@ void ATarsisDirector::MusicTick(float DeltaSeconds)
 	MusicTension = FMath::FInterpTo(MusicTension, bQuiet ? 0.0f : TenT, DeltaSeconds, TenT > MusicTension ? 2.0f : 0.4f);
 	MusicAlert = FMath::FInterpTo(MusicAlert, bQuiet ? 0.0f : AlrT, DeltaSeconds, AlrT > MusicAlert ? 4.0f : 0.3f);
 	const float Base = 0.35f * (1.0f - 0.4f * MusicAlert);
-	const float Duck = bCodec ? 0.3f : 1.0f;   // con el códec abierto la música se aparta
+	const float Duck = (bCodec ? 0.3f : (bCodecTalk ? 0.6f : 1.0f)) * (1.0f - ClamorHush());   // con el códec abierto la música se aparta (en vivo, menos); con el Clamor, calla
 	if (MusicBase) MusicBase->SetVolumeMultiplier(FMath::Max(0.001f, Base * OptMusic * Duck));
 	if (MusicTen) MusicTen->SetVolumeMultiplier(FMath::Max(0.001f, 0.5f * MusicTension * (1.0f - 0.5f * MusicAlert) * OptMusic * Duck));
 	if (MusicAlr) MusicAlr->SetVolumeMultiplier(FMath::Max(0.001f, 0.55f * MusicAlert * OptMusic * Duck));

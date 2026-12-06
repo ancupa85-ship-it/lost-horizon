@@ -327,23 +327,52 @@ def coger(idp, titulo, quiero_en_aviso, bandera=None):
     return ok
 
 
-def codec_coger(titulo, tmax=14.0, quiero=None):
-    """Si suena una llamada, la coge (R) y la lee entera. Apunta lo que dice. Devuelve las frases."""
+def _codec_vivo():
+    try:
+        return bool(P('codec_talk'))
+    except Exception:
+        return False
+
+
+def _codec_leer():
+    """Lee la conversación abierta adelantándola con la R: vale para el códec en vivo (no pausa) y para el de antes."""
     d = director()
-    ok = yield from hasta(lambda: str(P('codec_pending')) not in ('None', ''), tmax)
+    frases = []
+    for _ in range(240):
+        vivo = _codec_vivo()
+        if not (vivo or P('codec')):
+            break
+        l = limpio(d.codec_line())
+        if l and (not frases or frases[-1] != l):
+            frases.append(l)
+        if vivo:
+            d.codec_key()        # la primera R acaba de escribir la frase; la segunda pasa a la siguiente
+            yield from espera(0.06)
+            if not _codec_vivo():
+                break
+            d.codec_key()
+            yield from espera(0.1)
+        else:
+            d.codec_next()
+            yield from espera(0.25)
+    return frases
+
+
+def codec_coger(titulo, tmax=14.0, quiero=None):
+    """Si suena una llamada, la coge (R) y la lee entera; en vivo puede haber entrado ya sola. Apunta lo que dice."""
+    d = director()
+    ok = yield from hasta(lambda: str(P('codec_pending')) not in ('None', '') or _codec_vivo(), tmax)
     if not ok:
         paso(titulo, quiero is None, 'no ha sonado ninguna llamada en %.0f s' % tmax)
         return []
     conv = str(P('codec_pending'))
-    d.codec_key()
-    yield from espera(0.4)
-    frases = []
-    for _ in range(40):
-        if not P('codec'):
-            break
-        frases.append(limpio(d.codec_line()))
-        d.codec_next()
-        yield from espera(0.25)
+    if not _codec_vivo():
+        d.codec_key()
+        yield from espera(0.4)
+    if conv in ('None', ''):
+        tomadas = [str(x) for x in P('codec_taken')]
+        conv = tomadas[-1] if tomadas else ''
+    frases = yield from _codec_leer()
     paso(titulo, (quiero is None or quiero == conv) and len(frases) > 0, 'llamada «%s»: %s' % (conv, ' | '.join(frases)))
     return frases
 
@@ -351,20 +380,17 @@ def codec_coger(titulo, tmax=14.0, quiero=None):
 def codec_llamar(opcion, titulo):
     """Abre la radio (R), elige frecuencia (1 Control, 2 Roig, 3 la voz) y lee lo que dicen."""
     d = director()
-    if str(P('codec_pending')) not in ('None', ''):
+    for _ in range(4):           # lo que este sonando o hablando se atiende antes: con una llamada abierta no hay menu
+        if str(P('codec_pending')) in ('None', '') and not _codec_vivo():
+            break
         yield from codec_coger('(llamada en espera antes de llamar)')
+        yield from espera(0.3)
     d.codec_key()
     yield from espera(0.3)
     menu = [limpio(x) for x in d.codec_menu_lines()]
     d.codec_call(opcion)
     yield from espera(0.4)
-    frases = []
-    for _ in range(40):
-        if not P('codec'):
-            break
-        frases.append(limpio(d.codec_line()))
-        d.codec_next()
-        yield from espera(0.25)
+    frases = yield from _codec_leer()
     if P('codec_menu'):
         d.codec_key()
         yield from espera(0.2)

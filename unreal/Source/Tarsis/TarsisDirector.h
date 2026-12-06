@@ -4968,4 +4968,319 @@ private:
 	TArray<TObjectPtr<class UStaticMeshComponent>> LampShade;
 	UPROPERTY()
 	TArray<TObjectPtr<class UStaticMeshComponent>> LampBulb;
+
+public:
+	// ================================================================ tanda «Persona real» (06-12-2026)
+	// Lo que pidio Andres tras jugar la mision entera. Cada parte, detras de su regla (las pruebas de antes las apagan).
+
+	// ---- 1: la inconsciencia es de cada soldado (TarsisPersona.cpp; el tiempo de cada uno, en ATarsisGuard::SleepSeconds)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Persona")
+	bool bSleepRule = true;
+	/** Un dardo duerme DartSleepMul veces lo que un golpe; el somnifero (olla, cantimplora, termo), DrugSleepMul. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Persona")
+	float DartSleepMul = 1.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Persona")
+	float DrugSleepMul = 2.4f;
+	/** Segundos antes de levantarse en que empieza a removerse y gemir. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Persona")
+	float StirLead = 14.0f;
+	/** Segundos que pasa en pie aturdido antes de rehacerse (con un margen al azar). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Persona")
+	float GroggySeconds = 7.0f;
+	/** Segundos de base en guardia cuando un derribado se levanta y da el parte. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Persona")
+	float WakeTension = 100.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	int32 Stirs = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	int32 Wakes = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	int32 WakeReports = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	FString LastStir;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	FString LastWake;
+	/** Deja dicho como va a dormir G en su proxima caida: 1 dardo, 2 somnifero (no se entera). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Persona")
+	void SleepPlan(class ATarsisGuard* G, int32 How);
+	/** Quien esta en el suelo y cuanto le queda («Ibarra 120/212 s; ...»). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Persona")
+	FString SleepReport() const;
+	void GuardStirs(class ATarsisGuard* G);
+	void GuardWoke(class ATarsisGuard* G, bool bTells);
+	void PersonaRulesTick();
+	/** Un sonido en un sitio, con su tono (PlaySfx no lo deja cambiar). */
+	void PlayAt(const FString& Name, const FVector& Where, float Volume = 1.0f, float Pitch = 1.0f);
+
+	// ---- 2: el codec habla sin parar el juego y da pistas si te atascas (TarsisCodec.cpp, TarsisPistas.cpp).
+	// «El codec deberia poder hablarte sin pausar y darte pistas del siguiente movimiento si pasa un tiempo sin
+	// avanzar». Con bCodecLive la conversacion sale en una franja (retrato, quien y la frase que se escribe) mientras
+	// sigues jugando: las frases pasan solas, la R las adelanta, las llamadas que entran se cogen solas si hay calma y
+	// si te descubren a media frase Control corta y lo retoma luego. bCodec (la pantalla de antes, con el juego en
+	// pausa) solo queda para las pruebas de antes.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Codec")
+	bool bCodecLive = true;
+	/** Hablando por la franja, con el juego en marcha. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Codec")
+	bool bCodecTalk = false;
+	/** Lo que esta en pantalla cada frase: un fijo y un tanto por letra (17 letras por segundo, la lectura comoda de un
+	 *  subtitulo), nunca menos que lo que tarda en escribirse mas el fijo, ni mas de CodecHoldMax tras escribirse. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Codec")
+	float CodecHoldBase = 1.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Codec")
+	float CodecHoldPerChar = 0.059f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Codec")
+	float CodecHoldMax = 6.0f;
+	/** En vivo, las frases largas se parten por sus puntos en trozos de como mucho estas letras (dos renglones). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Codec")
+	int32 CodecLiveChars = 104;
+	/** Lo que dura en pantalla la frase que se esta diciendo (segundos de juego). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Codec")
+	float CodecLineSeconds() const;
+	/** Lo que suena una llamada antes de cogerse sola (si hay calma). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Codec")
+	float CodecLiveRing = 1.8f;
+	/** Segundos de calma seguidos antes de retomar una conversacion cortada. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Codec")
+	float CodecResumeCalm = 5.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Codec")
+	int32 CodecLiveOpened = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Codec")
+	int32 CodecCuts = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Codec")
+	int32 CodecResumes = 0;
+	/** Todo lo dicho por la radio esta noche («CONTROL: ...»), para el cuaderno y las pruebas. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Codec")
+	TArray<FString> CodecLog;
+	/** Hay conversacion abierta, de una manera o de otra. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Codec")
+	bool CodecOpen() const { return bCodec || bCodecTalk; }
+	/** Hay calma para hablar: nadie te busca ni sospecha cerca, y no hay otra caja abierta. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Codec")
+	bool CodecQuiet() const;
+	/** La conversacion cortada que espera a que haya calma (vacio si no hay). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Codec")
+	int32 CodecHeldLines() const { return CodecHeld.Num(); }
+	/** Cuanto lleva la frase en pantalla (segundos de juego). */
+	float CodecLineAge = 0.0f;
+	float CodecAutoT = 0.0f;
+	float CodecCalmT = 0.0f;
+	bool bCodecNoCut = false;
+	TArray<FCodecLine> CodecHeld;
+	void CodecCut();
+	void CodecLiveTick(float DeltaSeconds);
+	bool CodecSay(const TArray<FString>& Rows, bool bNoCut = false);
+	/** Peligro: te han visto, te dan el alto, peleas o te llevan. Corta la conversacion (salvo las urgentes). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Codec")
+	bool CodecDanger() const;
+	/** Las llamadas que esperan turno: suenan cuando acaba la que hay (antes, la que entraba hablando se perdia). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Codec")
+	TArray<FName> CodecWaiting;
+	/** Para las pruebas: lo mismo que la R (coge la llamada, adelanta la frase o abre el menu). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Codec")
+	void TestCodecKey() { CodecKey(); }
+	float CodecCutT = 0.0f;       // la franja dice «corta» un momento
+	bool bCodecResumed = false;   // la conversacion que suena es una retomada
+	bool CodecUrgent(FName Conv) const;
+	bool CodecFrozen() const;
+	void CodecLogLine();
+	bool CodecOpenLines(const TArray<FCodecLine>& Lines, bool bNoCut);
+	void CodecParse(const FString& Raw, TArray<FCodecLine>& Lines, FString& LastFreq);
+	/** Cambia {k0}..{k15} por la tecla de cada accion (las pistas de Control dicen la tecla que tengas puesta). */
+	FString KeyTags(const FString& In) const;
+
+	// las pistas: si pasa un rato sin que avances, Control te dice el siguiente paso, cada vez mas claro
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Pistas")
+	bool bHintsRule = true;
+	/** Segundos sin avanzar antes de la primera pista, y entre una y la siguiente. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Pistas")
+	float HintFirst = 150.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Pistas")
+	float HintEvery = 120.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pistas")
+	float StallT = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pistas")
+	int32 HintsGiven = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pistas")
+	FString LastHint;
+	/** En que punto estas, para elegir la pista («llave_fuera», «archivo»...). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Pistas")
+	FString HintContext() const;
+	/** Lo que has avanzado, en un numero: si cambia, el reloj de las pistas vuelve a cero. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Pistas")
+	int32 ProgressStamp() const;
+	/** Para las pruebas y el menu de pruebas: la pista que toca, ya (devuelve su clave, o vacio si no queda ninguna). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Pistas")
+	FString HintNow();
+	void HintsTick(float DeltaSeconds);
+	int32 HintStamp = -1;
+	TMap<FString, int32> HintLevels;
+	/** Cuantas pistas se han dado ya en un punto («archivo» -> 2). Para las pruebas y el cuaderno. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Pistas")
+	int32 HintLevel(const FString& Context) const { const int32* L = HintLevels.Find(Context); return L ? *L : 0; }
+	/** La ultima pista de Control, entera, para el cuaderno. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Pistas")
+	FString LastHintText;
+	/** Al norte de esta Y sigues fuera del muro: la pista es como se entra. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Pistas")
+	float HintOutsideY = -1400.0f;
+	/** La clave del texto de una conversacion («codec_<nombre>», o su variante «..._clamor» con el Clamor puesto). */
+	FName CodecConvKey(FName Conv) const;
+
+	// ---- 3: el Clamor (TarsisClamor.cpp). El momento unico de la noche: lo de abajo clama y toda la base lo oye.
+	// La Fuente es la que da la luz a Tarsis («me la quitaron para dar luz a otros»; «cuando apagan el generador no me
+	// callo. descanso»). Cuando clama, las farolas de toda la base laten con su voz, se pasan de vueltas y revientan en
+	// cadena desde el hangar hacia fuera. Queda todo a oscuras, con la luz roja de abajo subiendo por la niebla y los
+	// focos de las torres vueltos hacia ella. Nadie mira otra cosa: los guardias se quedan clavados (medio minuto en el
+	// que se cruza por donde no se puede). Luego la radio se abre sola en 000.00, y la luz vuelve a trompicones.
+	// Pasa una vez por noche: la primera vez que estas al raso con el expediente (o con el archivo ardiendo). Antes, al
+	// poco de entrar en la base, el aviso (el latido): dos golpes sordos bajo el suelo y todas las luces que tiemblan.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	bool bClamorRule = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	bool bLatidoRule = true;
+	/** Segundos dentro de la base, al raso y en calma, antes del latido. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float LatidoAfter = 22.0f;
+	/** Segundos al raso y en calma con el expediente antes del Clamor; con la base en alarma tarda ClamorAfterAlarm. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorAfter = 2.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorAfterAlarm = 12.0f;
+	/** El centro de la nave del hangar: debajo esta ella. Z = la altura del tejado, de donde sale la columna de luz. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	FVector ClamorLoc = FVector(4900.0f, 6830.0f, 620.0f);
+	/** Los tiempos del momento (s), seguidos: presagio, la voz, revientan las farolas, a oscuras con su luz, vuelve la
+	 *  luz. La pista de sonido (tools/sonido/generar_clamor.py) esta hecha con estos mismos: si se tocan, se rehace. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorOmen = 3.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorCry = 8.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorBurst = 1.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorDark = 10.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorBack = 4.5f;
+	/** Cuanto llegan a brillar las farolas con su voz (veces) y cuanto en el momento de reventar. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorSurge = 2.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorOver = 4.0f;
+	/** Las farolas a menos de esto (cm) del centro del hangar se quedan fundidas el resto de la noche. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorDeadRadius = 1700.0f;
+	/** La luz roja de abajo: candelas de la que llena la nave y de la columna que sube del tejado. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorGlowCd = 2600.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorPillarCd = 900000.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	FLinearColor ClamorColor = FLinearColor(1.0f, 0.07f, 0.03f);
+	/** La columna: semiangulo del cono (grados), lo hondo que nace bajo el suelo (cm) y cuanto la enciende la niebla. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorPillarCone = 3.2f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorPillarDepth = 6000.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorPillarScatter = 8.0f;
+	/** Cuanto sube la densidad de la niebla mientras dura (veces). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorFogDensity = 1.8f;
+	/** Cuanto espesa la niebla mientras dura (veces) y hasta donde se dibuja en volumen (cm), para ver los haces de lejos. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorFogScale = 2.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorFogDistance = 16000.0f;
+	/** Lo que tiembla la camara en lo mas alto (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorShake = 1.5f;
+	/** Lo que baja la moral de todos (puntos): lo han oido otras noches, pero nunca asi. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorMorale = 14.0f;
+	/** 0 nada; 1 presagio; 2 la voz (las farolas laten); 3 revientan; 4 a oscuras, con su luz; 5 vuelve la luz. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	int32 ClamorStage = 0;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	float ClamorT = 0.0f;
+	/** El latido en marcha: segundos desde que empezo (0 = no). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	float LatidoT = 0.0f;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	int32 ClamorCount = 0;      // veces que ha pasado en esta partida (una)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	int32 LatidoCount = 0;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	int32 ClamorLamps = 0;      // farolas que laten con ella
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	int32 ClamorPopped = 0;     // las que han reventado
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	int32 ClamorBackOn = 0;     // las que han vuelto
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	int32 ClamorDead = 0;       // las que se quedan fundidas
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	int32 ClamorAwed = 0;       // guardias clavados mirando al hangar (el maximo que hubo)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	float ClamorLampK = 1.0f;   // cuanto brilla ahora la primera farola respecto a lo suyo (para las pruebas)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	float ClamorGlowNow = 0.0f; // candelas de la luz roja ahora
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	float ClamorPillarNow = 0.0f;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	float LatidoLowK = 1.0f;    // lo mas que cayeron las luces en el latido
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	int32 ClamorHowls = 0;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	bool bClamorSpoke = false;  // la radio se abrio sola
+	/** Empieza el Clamor (bForce: sin mirar si toca). false si ya esta en marcha o ya paso y no se fuerza. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Clamor")
+	bool StartClamor(bool bForce = false);
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Clamor")
+	bool StartLatido(bool bForce = false);
+	/** El Clamor o el latido estan pasando ahora. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Clamor")
+	bool ClamorOn() const { return ClamorStage != 0 || LatidoT > 0.0f; }
+	/** Cuanto calla el ambiente (grillos, viento, musica): 0 nada, 1 del todo. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Clamor")
+	float ClamorHush() const { return ClamorHushNow; }
+	/** Se dan las condiciones para que empiece (para las pruebas y el panel F1). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Clamor")
+	bool ClamorDue() const;
+	/** Lo corta y lo deja todo como estaba (al cargar un punto de control o reiniciar). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Clamor")
+	void ClamorAbort();
+	void ClamorTick(float DeltaSeconds);
+
+private:
+	float ClamorHushNow = 0.0f;
+	double CodecKeyQuietUntil = 0.0;         // hasta cuando la R no abre el menu (acaba de cerrarse una llamada en vivo)
+	float ClamorWait = 0.0f, ClamorAlarmWait = 0.0f, LatidoWait = 0.0f;
+	float ClamorAweT = 0.0f;                 // lo que les queda clavados
+	bool bClamorLatido = false;              // las farolas recogidas son para el latido (no revientan)
+	UPROPERTY() TArray<TObjectPtr<class ULightComponent>> ClamorLights;
+	TArray<float> ClamorBase;                // la intensidad de cada una antes de empezar
+	TArray<float> ClamorPhase;               // el desfase de cada una al latir
+	TArray<float> ClamorPopAt;               // cuando revienta (s del Clamor)
+	TArray<float> ClamorBackAt;              // cuando vuelve (s); < 0 = se queda fundida
+	TArray<uint8> ClamorLampState;           // 0 encendida, 1 reventada, 2-3 volviendo (parpadeo), 4 vuelta
+	UPROPERTY() TObjectPtr<class UPointLightComponent> ClamorGlow;
+	UPROPERTY() TObjectPtr<class USpotLightComponent> ClamorPillar;
+	UPROPERTY() TObjectPtr<class UAudioComponent> ClamorSound;
+	UPROPERTY() TWeakObjectPtr<class UCameraComponent> ClamorCam;
+	FVector ClamorCamDelta = FVector::ZeroVector;
+	float ClamorFogDist0 = -1.0f;
+	bool bClamorFog = false, bClamorWindows = false, bClamorHowl = false, bClamorAfter = false, bClamorTold = false;
+	float ClamorAfterT = 0.0f;               // lo de despues: las voces, la central, el dato, la llamada de Control
+	int32 ClamorAfterStep = 0;
+	float LatidoSayT = 0.0f;
+	void ClamorCollect();                    // recoge las farolas encendidas
+	void ClamorRelease(bool bShowAll);       // las deja como estaban
+	void ClamorLampsTick(float DeltaSeconds);
+	void ClamorFog(float K);                 // 0 = como estaba
+	void ClamorLightsOfHers(float Glow, float Pillar);
+	void ClamorCamTick(float Amp);
+	void ClamorWatch(float DeltaSeconds);    // mira si toca
+	void ClamorAfterTick(float DeltaSeconds);
+	void LatidoTick(float DeltaSeconds);
+	bool ClamorFree() const;                 // nada que lo impida ahora (ni cine, ni captura, ni duelo, ni un papel delante)
 };

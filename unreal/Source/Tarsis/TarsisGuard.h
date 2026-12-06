@@ -413,6 +413,60 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis")
 	float KnockOutTime = 100.0f;
 
+	// ---- tanda «Persona real» (06-12-2026) 1: la inconsciencia es de cada soldado (TarsisPersona.cpp).
+	// Antes todos dormian KnockOutTime (100 s) clavados y se levantaban de golpe, buscando. Con la regla puesta
+	// (ATarsisDirector::bSleepRule; GSleepRule aqui) cada uno tiene su tiempo (SleepSeconds, de mision1.json: el
+	// sargento curtido vuelve en si antes que el recluta), con un margen al azar en cada caida para que no se pueda
+	// contar con el reloj; el dardo y el somnifero duran mas (SleepMulNext) y a un drogado no lo despierta nadie a
+	// sacudidas. Y despertar va por pasos: antes de levantarse se remueve y gime (WakeStage 1: se le oye), se pone en
+	// pie aturdido unos segundos (2: se le puede volver a tumbar por cualquier lado) y, si sabe que le atacaron, lo
+	// dice por radio: la base se pone en guardia. Al que durmio el somnifero nadie le ha atacado: se lo calla.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Persona")
+	float SleepSeconds = 300.0f;
+	/** Margen al azar de cada caida, en tanto por uno (0.12 = entre un 12 % menos y un 12 % mas). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Persona")
+	float SleepJitter = 0.12f;
+	/** Lo que le ha tocado dormir esta vez (segundos), para las pruebas y el menu de pruebas. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	float SleepGiven = 0.0f;
+	/** 0 dormido del todo (o en pie y entero), 1 se remueve, 2 en pie pero aturdido. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	int32 WakeStage = 0;
+	/** Dormido con dardo o somnifero: un companero que lo encuentre no lo despierta a sacudidas. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	bool bDrugged = false;
+	/** Sabe que le han atacado (un golpe, un dardo): al levantarse lo dira. Con el somnifero en la comida, no. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Persona")
+	bool bKnowsAttack = false;
+	/** Para la proxima caida (lo pone quien lo duerme y KnockOut lo gasta): cuanto mas dura, si es droga y si no se entera. */
+	float SleepMulNext = 1.0f;
+	bool bDrugNext = false;
+	bool bUnawareNext = false;
+	/** Segundos que le quedan en el suelo (0 si esta en pie). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Persona")
+	float SleepLeft() const { return State == ETarsisGuardState::Down ? DownT : 0.0f; }
+	/** Para las pruebas: deja en S segundos lo que le queda de sueno. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Persona")
+	void SetSleepLeft(float S) { if (State == ETarsisGuardState::Down && !bDead) DownT = FMath::Max(0.01f, S); }
+	/** Aturdido en pie tras despertar. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Persona")
+	bool IsGroggy() const { return GroggyT > 0.0f; }
+	/** Un companero lo encuentra y lo sacude: se despierta en Seconds como mucho. Con la regla puesta, a un drogado no. */
+	void ShakeAwake(float Seconds) { if (GSleepRule && bDrugged) return; DownT = FMath::Min(DownT, Seconds); }
+	static bool GSleepRule;
+	static float GStirLead;
+	static float GGroggy;
+	/** El cuerpo que el jugador lleva a rastras (lo pone el director): mientras lo mueves, su reloj no corre. Solo se compara. */
+	static const ATarsisGuard* GCarried;
+	// El Clamor (TarsisClamor.cpp): mientras GAweT > 0 nadie mira otra cosa. Los de a pie se paran donde estan y se
+	// vuelven, despacio, hacia GAweAt (el hangar); los de las torres llevan alli el foco. No ven ni oyen: durante
+	// medio minuto es lo unico que hay en el mundo. GBeamMul: lo que brillan de mas los focos de las torres con la voz.
+	static float GAweT;
+	static FVector GAweAt;
+	static float GBeamMul;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Clamor")
+	bool IsAwed() const { return bAwed && AweDelay <= 0.0f; }
+
 	/** Nombre para los avisos («Ibarra»...). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis")
 	FString GuardName;
@@ -1128,6 +1182,16 @@ private:
 	FVector MoveDest = FVector(1e9f);
 	bool bNoPath = false;
 	float DownT = 0.0f;
+	// tanda «Persona real»: en pie tras despertar, aturdido (TarsisPersona.cpp)
+	float GroggyT = 0.0f;
+	bool bGroggyReport = false;
+	float StirT = 0.0f;
+	void PersonaWake();
+	void PersonaTick(float DeltaSeconds);
+	void StirTwitch();
+	bool bAwed = false;
+	float AweDelay = 0.0f;
+	void AweTick(float DeltaSeconds);
 	bool bInvestigate = false;
 	bool bShadow = false;
 	FVector ShadowFrom = FVector::ZeroVector;
