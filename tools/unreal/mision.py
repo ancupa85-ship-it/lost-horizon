@@ -72,8 +72,11 @@ def ajustar(actor, props):
         # si es una lista de verdad (TArray), entra tal cual
         if isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v):
             try:
-                if isinstance(actor.get_editor_property(k), unreal.Vector):
+                cur = actor.get_editor_property(k)
+                if isinstance(cur, unreal.Vector):
                     v = unreal.Vector(*[float(x) for x in v])
+                elif isinstance(cur, unreal.LinearColor):    # [r, g, b]: un color (clamor_color)
+                    v = unreal.LinearColor(float(v[0]), float(v[1]), float(v[2]), 1.0)
             except Exception:
                 pass
         # lista de puntos [[x, y, z], ...] (el recorrido del foco de una torre): TArray<FVector>

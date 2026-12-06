@@ -4,6 +4,8 @@ Guarda y repone las partidas de Saved/SaveGames (las pruebas escriben puntos de 
 import sys, time, json, os, glob, shutil
 sys.path.insert(0, r'C:\Users\ancup\Epic Games\UE_5.8\Engine\Plugins\Experimental\PythonScriptPlugin\Content\Python')
 import remote_execution as R
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ventana   # minimizado, el editor va a 3 fps y las pruebas miden mal
 
 SAVES = r'C:\PruebaLumen\PruebaLumen\Saved\SaveGames'
 BACK = os.path.join('C:' + os.sep, 'LostHorizon', 'savegames_backup', 'run')
@@ -49,6 +51,9 @@ solo = sys.argv[2:]
 pie = una("str(unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world())", R.MODE_EVAL_STATEMENT)
 if 'None' not in str(pie.get('result')):
     print('HAY UN PIE EN MARCHA: no lanzo pruebas (%s)' % pie.get('result')); sys.exit(3)
+vent = ventana.asegurar()
+if vent != 'a la vista':
+    print('ventana del editor: %s (minimizada va a 3 fps; queda detras de las demas, sin el foco)' % vent, flush=True)
 os.makedirs(BACK, exist_ok=True)
 for f in glob.glob(os.path.join(BACK, '*.sav')):
     os.remove(f)
@@ -69,6 +74,8 @@ EST = "__import__('json').dumps((lambda d: {'estado': str(d.get('estado')), 'pru
 fin = False
 while time.time() - t0 < tmax:
     time.sleep(8)
+    if ventana.asegurar() == 'restaurada':
+        print('%5.0fs la ventana del editor estaba minimizada (3 fps): restaurada, sin traerla al frente' % (time.time() - t0), flush=True)
     v = ev(EST, intentos=2)
     if not v:
         continue

@@ -307,6 +307,21 @@
    ]
   },
   {
+   "nombre": "Nave",
+   "tex": "nave",
+   "clase": "placa",
+   "pos": [
+    4900,
+    6294.0,
+    435
+   ],
+   "mira": -90,
+   "tam": [
+    160,
+    50
+   ]
+  },
+  {
    "nombre": "AltoSuelo",
    "tex": "alto_suelo",
    "clase": "suelo",

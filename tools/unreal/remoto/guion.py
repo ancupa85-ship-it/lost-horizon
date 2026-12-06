@@ -11,6 +11,8 @@ Cada orden abre su propia conexión: el PIE corta las conexiones largas.
 import sys, time, json, os, glob, shutil
 sys.path.insert(0, os.path.join('C:' + os.sep, 'Users', 'ancup', 'Epic Games', 'UE_5.8', 'Engine', 'Plugins', 'Experimental', 'PythonScriptPlugin', 'Content', 'Python'))
 import remote_execution as R
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ventana   # minimizado, el editor va a 3 fps: las capturas tardan diez veces mas y los recorridos miden mal
 
 SAVES = os.path.join('C:' + os.sep, 'PruebaLumen', 'PruebaLumen', 'Saved', 'SaveGames')
 BACK = os.path.join('C:' + os.sep, 'LostHorizon', 'savegames_backup', 'run_guion')
@@ -78,6 +80,9 @@ def main():
             print('no puedo preguntar al editor:', pie.get('result')); return 2
         if 'None' not in str(pie.get('result')):
             print('HAY UN PIE EN MARCHA: no lanzo nada (%s)' % pie.get('result')); return 3
+    vent = ventana.asegurar()
+    if vent != 'a la vista':
+        print('ventana del editor: %s (minimizada va a 3 fps; queda detras de las demas, sin el foco)' % vent, flush=True)
     if not sin_partidas:
         os.makedirs(BACK, exist_ok=True)
         for f in glob.glob(os.path.join(BACK, '*.sav')):
@@ -99,6 +104,8 @@ def main():
                "(getattr(__import__('builtins'), %r, {})))" % var)
         while time.time() - t0 < tmax:
             time.sleep(5)
+            if ventana.asegurar() == 'restaurada':
+                print('%5.0fs la ventana del editor estaba minimizada (3 fps): restaurada, sin traerla al frente' % (time.time() - t0), flush=True)
             v = ev(EST, intentos=2)
             if not v:
                 continue

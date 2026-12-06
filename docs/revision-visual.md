@@ -20,6 +20,7 @@ esperaba ver, y el antes y el después quedan guardados.
 | 5. Veredicto | `py tools/unreal/revision_visual.py veredicto <N>` | pasa o no pasa, y `clamor_v(N+1)_ajustes.json` |
 | 6. Otra vuelta | `captura <N+1>` (lee esos ajustes) | … |
 | Al acabar | `hoja 1 <N>` y `fijar <N>` | `clamor_antes_despues_<toma>.png`, mosaicos, y los valores en `mision1.json` |
+| Si no pasa a la cuarta | `fijar 4 --propuestos`, `ciclo.py --mision`, `cierre` y `hoja 1 5` | lo último propuesto, fijado sin revisar, y la foto de cierre con los valores del nivel |
 
 `estado` dice en qué va cada vuelta. `lista` imprime la lista. Todas las órdenes admiten `--escena <nombre>`.
 
@@ -43,6 +44,12 @@ lanza así (texto literal para la herramienta de agentes; cambia la ruta):
 > Lee `C:\LostHorizon\capturas-pcnuevo\clamor_vN_encargo.md` y cúmplelo al pie de la letra. Abre todas las capturas
 > que cita antes de juzgar. Escribe el veredicto en el fichero que dice el encargo y nada más: no toques ningún otro
 > fichero. Contesta con cinco líneas como mucho.
+
+**Ocho capturas, reducidas.** Una vuelta saca más de treinta tomas, pero el revisor abre como mucho ocho (`revisor`, en la
+escena; `encargo <N> --tomas a,b,c` para elegir otras), en copias JPEG de 960 px de ancho (`clamor_vN_rev`): leer treinta
+imágenes enteras en cada vuelta costaba más que todo lo demás junto. De las que no abre tiene las medidas y las guías.
+En «clamor»: el plano «hilera» en calma, golpe, voz y rotura (el mismo sitio, para comparar) y «oscuro» desde plaza,
+lejos, puerta y patio con interfaz. Lo que no cabe en esas ocho (la vuelta de la luz, el después) se mira a mano.
 
 **Las cuentas del bucle** las hace el guion, no el revisor:
 
@@ -88,10 +95,14 @@ razón o explicar por qué la imagen está bien pese al número.
 | G2 | calma, después | negros sin velo: el 5 % más oscuro ≤ 14 |
 | G3 | voz | la luz sube: media ≥ 1,2 veces la de calma en el mismo plano, quemado ≤ 6 % |
 | G4 | oscuro (patio, camino, lejos) | la columna se ve y no lo tapa todo: rojo entre el 1 % y el 45 % de la imagen, quemado ≤ 2 % |
-| G5 | golpe, rebote | el latido: media ≤ 0,6 veces la de calma en el golpe y ≥ 1,05 veces en el rebote |
+| G5 | golpe, rebote | el latido: el 1 % más claro ≤ 0,7 veces el de calma en el golpe y ≥ 1,08 veces en el rebote |
 
 Los umbrales están puestos a ojo antes de la primera pasada; si la primera vuelta enseña que alguno no distingue lo
 bueno de lo malo se corrige una vez, se apunta aquí y ya no se toca.
+
+Corregida una vez, tras la primera pasada (06-12-2026): G5 medía la media de la imagen, y en una noche oscura la media
+casi no se mueve aunque las farolas caigan al 15 % (10,7 → 10,2 en una toma en la que el charco de luz de la farola se
+apagaba a la vista). Ahora mide el 1 % más claro, que es lo que alumbran las farolas.
 
 ## Primera escena: «clamor» (el latido y el Clamor)
 
@@ -102,11 +113,19 @@ la pena. Un evento único que te ponga la piel de gallina». El suceso está en 
 
 | Plano | Desde dónde | Sitio previsto (cm) | Mira a |
 |---|---|---|---|
-| patio | el patio, a la salida del archivo, a unos 42 m del hangar: donde suele pillarte | (2600, 3300) | encima del hangar (4900, 6830, 900) |
+| patio | el eje del portón, a unos 13 m de la fachada del hangar, de frente | (4900, 4950) | encima del hangar (4900, 6830, 900) |
 | camino | junto al camino de los portones, a unos 25 m de la fachada, con una farola delante | (2700, 5300) | la fachada (4900, 6500, 420) |
 | lejos | la brecha del muro norte, por dentro, a unos 88 m: toda la base por delante | (2100, -1500) | la columna, alta (4900, 6830, 1600) |
-| guardia | a 4,5 m de la espalda de un centinela posado junto al camino, a unos 17 m del hangar | centinela en (4250, 5250) | encima del hangar (4900, 6830, 700) |
+| guardia | a 4,5 m de la espalda de un centinela posado junto al camino, a unos 17 m del hangar | centinela en (4500, 5250) | encima del hangar (4900, 6830, 700) |
 | puerta | delante del portón del hangar, mirando dentro, hacia la trampilla | (4750, 5750) | la trampilla (4560, 6900, 120) |
+
+El primer sitio del plano «patio» fue la salida del archivo, (2600, 3300): la traza decía que la columna se vería, pero
+una fila de contenedores tapa el hangar entero y la toma era casi negra. El segundo, el centro del patio, (4300, 3950):
+se veían el portón y la columna por un hueco, pero dos contenedores a un palmo llenaban media imagen. Barrido el patio
+entero con trazas, al norte de y = 4700 no hay sitio desde el que se vea el hangar sin nada delante; el plano quedó en el
+eje del portón. Desde entonces cada sitio pasa además la prueba del **despeje**: quince rayos repartidos por el encuadre
+(36° a cada lado, de 2° a 20° sobre el horizonte) y al menos doce tienen que llegar a 11 m sin topar con nada. El plano
+«puerta» no la pasa a propósito (el marco del portón es el encuadre).
 
 El centinela posado es tropa sin papel propio en la misión (Carmona; si no está, Vega, Peris o Moya). Se le deja de
 guardia, vuelto 35° respecto al hangar; cuando empieza el Clamor se vuelve él solo, como todos.
@@ -141,7 +160,8 @@ guardia, vuelto 35° respecto al hangar; cuando empieza el Clamor se vuelve él 
 ### Lo que el revisor puede mover
 
 Propiedades del director (`ATarsisDirector`, categoría «Tarsis|Clamor»), con el mínimo, el máximo y lo más que se mueven
-en una vuelta. El encargo solo ofrece las que tiene el binario que está corriendo.
+en una vuelta. Si el binario que ha hecho las capturas es anterior a una propiedad, el encargo la ofrece con su valor de
+serie (el ajuste llega con el binario de la vuelta siguiente); si no tiene valor de serie apuntado, no la ofrece.
 
 | Parámetro | De serie | Mínimo | Máximo | Paso por vuelta | Qué hace |
 |---|---|---|---|---|---|
@@ -156,6 +176,8 @@ en una vuelta. El encargo solo ofrece las que tiene el binario que está corrien
 | `clamor_fog_density` | 1,8 | 1 | 5 | ×2 | por cuánto se multiplica la niebla mientras dura |
 | `clamor_fog_scale` | 2,4 | 1 | 6 | ×2 | extinción de la niebla con luz mientras dura |
 | `clamor_fog_distance` | 16000 | 6000 | 30000 | ×2 | hasta dónde llega la niebla con luz (cm) |
+| `clamor_beam_scatter` | 1 | 0,02 | 2 | ×4 | cuánto se ven en la niebla los haces de los focos de las torres (veces lo suyo) |
+| `clamor_beam_boost` | 1 | 0 | 2 | ±1 | cuánto de más brillan los focos de las torres con la voz (1 = lo previsto) |
 | `clamor_surge` | 2,4 | 1,2 | 5 | ×2 | cuánto suben las farolas con la voz (veces) |
 | `clamor_over` | 4 | 1,5 | 8 | ×2 | cuánto se pasan justo antes de reventar (veces) |
 | `clamor_color` | (1, 0,07, 0,03) | 0 | 1 | ±0,25 | color de su luz |
@@ -188,5 +210,34 @@ su reloj y cómo saber que sigue. La lista general y las guías G1 y G2 valen ta
 
 ## Primer uso: el Clamor (06-12-2026)
 
-Pendiente de pasar: al escribir esto Andres estaba probando el juego y la tarjeta gráfica era suya. Aquí irán las
-vueltas, lo que falló en cada una, lo que se cambió y las hojas de antes y después.
+Cuatro vueltas, como manda la regla, y **no pasa entera**: se queda en 11 de los 15 criterios que obligan. Lo que sí
+sale del bucle es la imagen que se pedía (la toma «oscuro» desde «plaza» fue la mejor en las vueltas 2, 3 y 4, y pasa
+«piel de gallina») y una lista corta y concreta de lo que falta.
+
+| Vuelta | Pasan (de 15) | Fallan | Qué se cambió después |
+|---|---|---|---|
+| 1 | 5 | N1, N2, M1, F1, T1, E1, E2, E3, E4, E8 | El rojo se retiene hasta que revienta la última farola (`clamor_hold`); bombilla y halo de cada farola van con su luz; la luz roja de la nave da sombra en la niebla; rejilla de niebla más fina mientras dura; el perro huye; resplandor que queda en la trampilla; luz en la chapa del tejado; chapa «TALLER Y SUMINISTROS»; testeros de la nave cerrados; planos «hilera» y «plaza». Haces de las torres a 0,25 de dispersión, luz de la nave a 650 cd, columna a 450 000 cd |
+| 2 | 10 | F1, T1, E3, E5, E7 | La columna deja de ser una banda: cuerpo en campana, núcleo que muere con la altura y tres hebras que se mecen; los focos de las torres entran en el latido y a oscuras aguantan a 0,8; las farolas vuelven de fuera hacia dentro; los focos sueltan la nave al acabar; el rótulo de pruebas no sale en la captura y la captura espera 30 fotogramas (las costuras de niebla eran suyas). Punto de mira a 12,2 m, luz de la nave a 300 cd, color (1, 0,035, 0,015) |
+| 3 | 11 | T1, E3, E5, E7 | Los focos de las torres llegan hasta la nave mientras dura (su alcance se quedaba corto y los haces morían en el aire sin cruzarse); la columna asoma menos en la rotura. Columna a 300 000 cd y 4,5° de cono, latido a 0,95 de caída y 0,7 de rebote |
+| 4 | 11 | F1, T1, E3, E7 (y E6 sin juzgar) | Fijado sin revisar lo último que propuso: columna a 220 000 cd, haces a 0,1, caída del latido a 0,97 |
+
+Desde la vuelta 3 el revisor abre ocho capturas reducidas en vez de las treinta y tantas (ver «Ocho capturas»), y es
+un modelo más barato que el de las dos primeras: sus veredictos son más cortos y varían más de una vuelta a otra (F1
+pasó en la 3 y falló en la 4 con la misma niebla). E6 quedó sin juzgar en la 4 porque el plano «guardia» no está entre
+las ocho; en la 3, con las mismas ocho, lo dio por bueno con los centinelas de «plaza».
+
+**Lo que queda sin pasar** (para una segunda tanda, no para más vueltas de números):
+
+- **Los haces de las torres con la voz y en la rotura** (F1, T1): al alargarlos para que se crucen sobre la nave pasaron
+  a ser barras blancas de borde limpio. Fijado a 0,1 de dispersión sin ver el resultado con el revisor.
+- **El charco del foco de la torre junto a una farola** (T1, en calma, no es del Clamor): una elipse blanca de borde
+  duro bajo una farola de sodio; parece suya y no lo es. Pide penumbra más ancha en el foco de las torres.
+- **El núcleo de la columna de cerca** (E3): desde «patio», a 13 m, vira a salmón y quema un 2 %. De lejos y desde
+  «plaza» pasa.
+- **El latido** (E7): en «hilera» ya cae a la mitad (225 → 116) y el rebote pasa (164 → 204); en «patio» la medida
+  subió en vez de bajar (164 → 188) con todo lo demás más oscuro. Falta saber qué luz se escapa del golpe en ese plano.
+- **El cielo con la voz** (F1): un gris casi parejo; pediría niebla con gradiente de altura.
+
+Los valores fijados están en `assets/unreal/mision1.json` (`ajustes.director`). Las hojas de antes y después
+(`clamor_antes_despues_<toma>.png`) comparan la vuelta 1 con la foto de cierre (`cierre`: las mismas tomas con los
+valores del nivel, sin revisor).

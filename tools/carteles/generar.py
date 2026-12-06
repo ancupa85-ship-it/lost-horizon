@@ -122,10 +122,12 @@ def tornillo(d, x, y, r):
     d.line((x - r * 0.5, y + r * 0.2, x + r * 0.5, y - r * 0.2), fill=(40, 38, 36), width=max(1, int(r * 0.28)))
 
 
-def placa(nombre, w, h, fondo, lineas, color=NEGRO, filete=None, redonda=False, dibujo=None, oxido=0.5, mugre=0.5, banda=None):
-    """lineas: [(texto, alto relativo[, color])]. filete: color del marco. banda: (color, fracción de alto arriba)."""
+def placa(nombre, w, h, fondo, lineas, color=NEGRO, filete=None, redonda=False, dibujo=None, oxido=0.5, mugre=0.5, banda=None, real=None):
+    """lineas: [(texto, alto relativo[, color])]. filete: color del marco. banda: (color, fracción de alto arriba).
+    real: (ancho, alto) con la proporción de verdad de la chapa cuando no es la de la textura (w x h son potencias de
+    dos): se dibuja con esa proporción y se encoge a w x h al final; el plano del nivel la devuelve a su sitio."""
     rng = np.random.default_rng(semilla(nombre))
-    W, H = w * SS, h * SS
+    W, H = (real[0] if real else w) * SS, (real[1] if real else h) * SS
     im = Image.new('RGB', (W, H), fondo); d = ImageDraw.Draw(im)
     m = int(min(W, H) * 0.055)
     msk = None
@@ -159,7 +161,7 @@ def placa(nombre, w, h, fondo, lineas, color=NEGRO, filete=None, redonda=False, 
     alfa = np.ones((h, w), np.float32)
     if redonda:
         alfa = np.asarray(mk.resize((w, h), Image.LANCZOS), np.float32) / 255.0
-    a = desgaste(a, rng, [(x / SS, y / SS) for x, y in ts], oxido, mugre, alfa if redonda else None)
+    a = desgaste(a, rng, [(x * w / W, y * h / H) for x, y in ts], oxido, mugre, alfa if redonda else None)
     out = np.dstack([a, alfa])
     guardar(nombre, out)
 
@@ -276,6 +278,11 @@ def todo():
     placa('alta_tension', 512, 1024, AMARILLO, [('PELIGRO', 1.0), ('ALTA TENSIÓN', 0.75), ('GRUPO ELECTRÓGENO', 0.5)], filete=NEGRO, dibujo=d_triangulo_rayo, oxido=0.55, mugre=0.5)
     placa('gasoleo', 1024, 512, BLANCO, [('PROHIBIDO FUMAR', 1.1, ROJO), ('GASÓLEO · INFLAMABLE', 0.7)], filete=ROJO, oxido=0.65, mugre=0.6)
     placa('botiquin', 1024, 512, BLANCO, [('BOTIQUÍN', 1.0)], filete=NEGRO, dibujo=d_cruz, oxido=0.3, mugre=0.35)
+    # la chapa de encima del portón de la nave (160 x 50 cm): tapa el cajón amarillo liso que trae la base. La que está
+    # en git la hizo tools/carteles/nave_pil.py (solo Pillow: en aquel PC no había numpy); esta la rehace con el
+    # desgaste de las demás
+    placa('nave', 1024, 256, AMARILLO, [('TALLER Y SUMINISTROS', 1.2), ('PROHIBIDO FUMAR  ·  APAGUE EL MOTOR', 0.6)], filete=NEGRO, oxido=0.55, mugre=0.5,
+          real=(1024, 320))
     # pintado con plantilla
     pintado('lema', 2048, 256, [('TODO POR LA PATRIA', 1.0)], gasto=0.3)      # tanda 25: menos comido (0,5): se leía a trozos
     pintado('alto_suelo', 1024, 512, [('ALTO', 1.0)], gasto=0.6)

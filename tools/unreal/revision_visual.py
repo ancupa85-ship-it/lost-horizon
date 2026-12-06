@@ -43,6 +43,8 @@ MISION = os.path.join(REPO, 'assets', 'unreal', 'mision1.json')
 MAX_VUELTAS = 4      # capturar y revisar, como mucho cuatro veces
 MAX_AJUSTES = 4      # parámetros que se pueden mover en una vuelta
 RES = (1280, 720)
+MAX_REVISOR = 8      # capturas que abre el revisor en una vuelta (las demás van solo con sus medidas)
+ANCHO_REVISOR = 960  # y a qué ancho se le dan (copias reducidas en JPEG: cuestan la mitad de leer)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # La lista fija. Vale para cualquier escena de noche del juego: (id, obligatorio, título, qué se pide).
@@ -82,13 +84,18 @@ LISTA = [
 # el mismo sitio que la primera (así el antes y el después se comparan), salvo con --recolocar.
 #
 # El plano «guardia» lleva un centinela posado: se le pone en «posado», quieto, y la cámara va «detras» cm a su espalda
-# (respecto al hangar) y «lado» cm a un lado.
+# (respecto al hangar) y «lado» cm a un lado. Un plano puede llevar además «figurantes»: sitios [x, y] donde se pone a
+# otros centinelas, quietos, entre la cámara y lo que se mira (se quedan ahí para todas las tomas de la vuelta).
 #
 # Parámetros: (propiedad del director, clase, mínimo, máximo, paso máximo por vuelta, qué hace, cuándo tocarlo). Clase
 # «mul»: se mueve por factor (el paso es el factor máximo); «sum»: por suma; «vec» y «color»: por componente.
 ESCENAS = {
     'clamor': {
         'prefijo': 'clamor',
+        # las que abre el revisor (MAX_REVISOR): un mismo plano en calma, golpe, voz y rotura (se comparan entre sí) y
+        # la toma grande desde cuatro sitios, una con la interfaz
+        'revisor': ['hilera_calma', 'hilera_golpe', 'hilera_voz', 'hilera_rotura', 'plaza_oscuro', 'lejos_oscuro',
+                    'puerta_oscuro', 'patio_oscuro_hud'],
         'titulo': 'El latido y el Clamor',
         'intencion': (
             'Base militar española, 1983, de noche. Bajo el hangar hay algo vivo que sufre; de ella sale la corriente '
@@ -105,45 +112,73 @@ ESCENAS = {
             'golpe': 'El latido, en lo más hondo del primer golpe: todas las luces han caído a la vez (hasta un 15 %).',
             'rebote': 'El latido, una décima después: las luces vuelven algo pasadas (un 40 % más que en calma).',
             'voz': 'El Clamor a los 9 s: la voz sube; las farolas brillan bastante más que en calma, la niebla ha '
-                   'subido y se ven los haces; la columna roja empieza a asomar; los guardias ya miran al hangar.',
-            'rotura': 'El Clamor a los 12,3 s: las farolas van pasadas de vueltas y revientan en cadena desde el '
-                      'hangar; las de cerca del hangar ya están muertas y las de lejos aún arden.',
+                   'subido y se ven sus haces; de ella todavía no se ve casi nada (un rojo muy bajo en la nave: se '
+                   'guarda para cuando todo quede a oscuras); los guardias ya miran al hangar.',
+            'rotura': 'El Clamor a los 12,15 s: las farolas van pasadas de vueltas y revientan en cadena desde el '
+                      'hangar; las de cerca del hangar ya están muertas (con la bombilla apagada) y las de lejos aún '
+                      'arden. El rojo sigue contenido.',
             'oscuro': 'El Clamor a los 16,5 s: toda la base a oscuras; del hangar sube la columna de luz roja por la '
                       'niebla, la luz roja sale de la nave, los focos de las torres se cruzan sobre ella y los '
-                      'guardias están clavados mirándola. ES LA IMAGEN DEL JUEGO.',
+                      'guardias están clavados mirándola. ES LA IMAGEN DEL JUEGO. (Sin corriente en la base, los '
+                      'edificios y contenedores a los que no llega ninguna luz son siluetas negras: es la regla de '
+                      'imagen, noche oscura sin relleno, no una caja sin material.)',
             'vuelta': 'El Clamor a los 25,3 s: la luz vuelve a trompicones, farola a farola; la niebla se va.',
-            'despues': 'Acabado: la noche como antes, salvo las farolas de junto al hangar, que se quedan fundidas.',
+            'despues': 'Acabado: la noche como antes, salvo las farolas de junto al hangar, que se quedan fundidas '
+                       '(bombilla apagada), y un resplandor rojo, bajo, que sigue subiendo de la trampilla de la nave.',
         },
         'planos': {
-            'patio': {'pos': (2600.0, 3300.0), 'mira': (4900.0, 6830.0, 900.0), 'ver': [(4900.0, 6830.0, 1100.0)],
-                      'desde': 'el patio, a la salida del archivo, a unos 42 m del hangar: donde suele pillarte'},
+            # (desde la salida del archivo, (2600, 3300), y desde el centro del patio, (4300, 3950), los contenedores
+            # tapan el hangar o llenan media imagen: se probó el 06-12. Al norte de y = 4700 no hay sitio despejado)
+            # «despeje»: lo que tiene que haber libre por delante, en cm, para que nada a un palmo llene el encuadre
+            # (1100 si no se dice; 0 no lo comprueba).
+            'patio': {'pos': (4900.0, 4950.0), 'mira': (4900.0, 6830.0, 900.0),
+                      'ver': [(4900.0, 6250.0, 200.0), (4900.0, 6830.0, 1100.0)],
+                      'desde': 'el eje del portón, a unos 13 m de la fachada del hangar, de frente'},
             'camino': {'pos': (2700.0, 5300.0), 'mira': (4900.0, 6500.0, 420.0),
                        'ver': [(4900.0, 6250.0, 200.0), (4900.0, 6830.0, 1100.0)],
                        'desde': 'junto al camino de los portones, a unos 25 m de la fachada del hangar, con una farola delante'},
             'lejos': {'pos': (2100.0, -1500.0), 'mira': (4900.0, 6830.0, 1600.0), 'ver': [(4900.0, 6830.0, 2200.0)],
                       'desde': 'la brecha del muro norte, por dentro, a unos 88 m: toda la base por delante'},
-            'guardia': {'posado': (4250.0, 5250.0), 'detras': 450.0, 'lado': 90.0, 'mira': (4900.0, 6830.0, 700.0),
+            'guardia': {'posado': (4500.0, 5250.0), 'detras': 450.0, 'lado': 90.0, 'mira': (4900.0, 6830.0, 700.0),
                         'ver': [(4900.0, 6830.0, 1100.0)],
                         'desde': 'a 4,5 m de la espalda de un centinela parado junto al camino, a unos 17 m del hangar'},
             'puerta': {'pos': (4750.0, 5750.0), 'mira': (4560.0, 6900.0, 120.0), 'ver': [(4650.0, 6450.0, 150.0)],
+                       'despeje': 0.0,
                        'desde': 'delante del portón del hangar, mirando dentro, hacia la trampilla'},
+            # vuelta 2 (lo pidió el revisor de la 1): la cadena no se entendía sin farolas en imagen, y faltaba una toma
+            # abierta con gente. Desde el camino de los portones, cerca del control de salida, se ve la hilera de las
+            # cuatro farolas del camino alejándose, la nave a la izquierda y una farola del patio a la derecha. Y desde
+            # el borde del patio (lo más lejos del portón desde donde los contenedores dejan verlo: sondeado el 06-12)
+            # la nave cabe entera con el cielo encima, con tres centinelas por delante
+            'hilera': {'pos': (7400.0, 5500.0), 'mira': (1100.0, 5800.0, 420.0),
+                       'ver': [(3625.0, 5770.0, 380.0), (1095.0, 5770.0, 380.0), (4900.0, 6830.0, 1100.0)],
+                       'desde': 'el camino de los portones, cerca del control de salida, mirando a lo largo de la '
+                                'hilera de farolas: la nave queda a la izquierda, a unos 25 m'},
+            'plaza': {'pos': (3300.0, 4500.0), 'mira': (4900.0, 6600.0, 800.0),
+                      'ver': [(4900.0, 6250.0, 200.0), (4900.0, 6830.0, 1100.0)],
+                      'figurantes': [(3900.0, 4925.0), (3760.0, 5530.0), (4255.0, 5655.0)],
+                      'desde': 'el borde del patio, a unos 23 m del portón y en diagonal, con tres centinelas por '
+                               'delante (a 7, 11 y 15 m)'},
         },
         # (fase, suceso que se dispara o None, [(segundo del suceso, momento, [planos])]). «plano+hud»: con la interfaz.
         'programa': [
-            ('calma', None, [(None, 'calma', ['patio', 'camino', 'lejos', 'guardia', 'puerta'])]),
-            ('latido', 'latido', [(0.29, 'golpe', ['patio', 'camino']), (0.43, 'rebote', ['patio'])]),
-            ('clamor', 'clamor', [(9.0, 'voz', ['patio', 'camino', 'guardia']),
-                                  (12.3, 'rotura', ['patio', 'camino']),
-                                  (16.5, 'oscuro', ['patio', 'camino', 'lejos', 'guardia', 'puerta', 'patio+hud']),
-                                  (25.3, 'vuelta', ['patio'])]),
-            ('despues', None, [(None, 'despues', ['patio', 'camino'])]),
+            # («rotura» iba a los 12,3 s, justo cuando revienta la farola del camino que queda a 40 m de la nave: a
+            # los 12,15 las dos de junto a la nave llevan dos décimas muertas y a la siguiente le queda década y media)
+            ('calma', None, [(None, 'calma', ['patio', 'camino', 'lejos', 'guardia', 'puerta', 'hilera', 'plaza'])]),
+            ('latido', 'latido', [(0.275, 'golpe', ['patio', 'camino', 'hilera']), (0.43, 'rebote', ['patio'])]),
+            ('clamor', 'clamor', [(9.0, 'voz', ['patio', 'camino', 'guardia', 'lejos', 'hilera']),
+                                  (12.15, 'rotura', ['patio', 'camino', 'lejos', 'hilera']),
+                                  (16.5, 'oscuro', ['patio', 'camino', 'lejos', 'guardia', 'puerta', 'plaza', 'hilera', 'patio+hud']),
+                                  (25.3, 'vuelta', ['patio', 'hilera'])]),
+            ('despues', None, [(None, 'despues', ['patio', 'camino', 'puerta', 'hilera'])]),
         ],
         'criterios': [
             ('E1', True, 'La voz: las farolas suben',
              'En «voz» las farolas y sus haces se ven claramente más fuertes que en «calma», sin quemar a blanco la '
              'imagen entera.'),
             ('E2', True, 'La rotura: la oscuridad avanza',
-             'En «rotura» se entiende la cadena: del lado del hangar ya está oscuro y lo demás arde pasado de vueltas.'),
+             'En «rotura» se entiende la cadena: del lado del hangar ya está oscuro y lo demás arde pasado de vueltas. '
+             'Una farola apagada no conserva la bombilla encendida.'),
             ('E3', True, 'La columna roja',
              'En «oscuro» del hangar sube una columna de luz roja que se lee como luz en la niebla: con cuerpo, de '
              'bordes suaves, más intensa abajo, y visible desde «lejos» por encima de los edificios. No parece un '
@@ -160,7 +195,7 @@ ESCENAS = {
              'En «golpe» la imagen cae claramente respecto a «calma» (todas las luces a la vez) y en «rebote» vuelve '
              'algo pasada. Se nota, y no parece un fallo de la imagen.'),
             ('E8', True, 'Piel de gallina',
-             'La toma «oscuro» desde «patio» o desde «camino» es una imagen que alguien guardaría: un centro claro, '
+             'La toma «oscuro» desde «patio», «camino» o «plaza» es una imagen que alguien guardaría: un centro claro, '
              'escala (la columna empequeñece la base) e inquietud. Si es correcta pero sosa, no pasa.'),
             ('I1', False, 'Con la interfaz puesta',
              'En la toma con interfaz, la radio abierta y los subtítulos no tapan la columna ni llenan la pantalla de texto.'),
@@ -176,18 +211,32 @@ ESCENAS = {
              'se abre demasiado hacia arriba: subir (y subir algo el cono para que no adelgace abajo)'),
             ('clamor_glow_cd', 'mul', 200.0, 40000.0, 4.0, 'candelas de la luz roja de dentro de la nave',
              'no sale luz por el portón: subir; el portón quema: bajar'),
+            # (el octavo dato, donde lo hay: su valor de serie, para ofrecerlo aunque el binario que ha hecho las
+            # capturas sea anterior a la propiedad; el ajuste llega con el binario de la vuelta siguiente)
             ('clamor_glow_radius', 'mul', 1200.0, 9000.0, 2.0, 'hasta dónde llega la luz roja de la nave (cm)',
-             'la luz roja se corta en seco a pocos metros del portón: subir'),
+             'la luz roja se corta en seco a pocos metros del portón: subir', 3600.0),
             ('clamor_glow_height', 'sum', 5.0, 250.0, 80.0, 'a qué altura sobre la trampilla está la luz roja (cm)',
-             'alumbra el suelo como una lámpara de pie en vez de subir desde abajo: bajar'),
+             'alumbra el suelo como una lámpara de pie o se ve una bola de luz flotando en vez de subir desde abajo: bajar', 70.0),
             ('clamor_glow_scatter', 'mul', 0.0, 12.0, 3.0, 'cuánto se ve la luz roja de la nave en la niebla',
-             'la nave se llena de una bola de niebla roja: bajar; no hay aire rojo en el portón: subir'),
+             'la nave se llena de una bola de niebla roja: bajar; no hay aire rojo en el portón: subir', 3.0),
             ('clamor_fog_density', 'mul', 1.0, 5.0, 2.0, 'por cuánto se multiplica la niebla mientras dura',
              'un velo lo tapa todo: bajar; no se ven los haces: subir'),
             ('clamor_fog_scale', 'mul', 1.0, 6.0, 2.0, 'extinción de la niebla con luz mientras dura',
              'como el anterior, pero pesa más en lo cercano'),
             ('clamor_fog_distance', 'mul', 6000.0, 30000.0, 2.0, 'hasta dónde llega la niebla con luz (cm)',
              'la columna no se ve o se corta vista desde lejos: subir'),
+            ('clamor_beam_scatter', 'mul', 0.02, 2.0, 4.0, 'cuánto se ven en la niebla los haces de los focos de las torres (veces lo suyo)',
+             'los haces son barras o manchas blancas que tapan lo rojo: bajar; no se ven: subir', 1.0),
+            ('clamor_beam_boost', 'sum', 0.0, 2.0, 1.0, 'cuánto de más brillan los focos de las torres con la voz (1 = lo previsto, 0 = nada)',
+             'el foco quema a blanco el tejado o la fachada donde da: bajar', 1.0),
+            ('clamor_hold', 'sum', 0.0, 0.6, 0.15, 'cuánto de su luz roja se deja ver antes de que reviente la última farola (0 a 1 de lo que da a oscuras)',
+             'en «voz» o «rotura» el rojo ya manda y le quita la sorpresa a «oscuro»: bajar; no se intuye nada en la nave: subir', 0.12),
+            ('clamor_lamp_scatter', 'mul', 1.0, 12.0, 2.5, 'cuánto se ven en la niebla los haces de las farolas mientras dura (veces lo suyo)',
+             'en «voz» no se ven los conos de las farolas: subir; son bolas de niebla naranja que lo tapan todo: bajar', 4.0),
+            ('clamor_roof_cd', 'mul', 10.0, 4000.0, 3.0, 'candelas de la luz roja pegada al tejado por donde sale la columna',
+             'la columna atraviesa el tejado sin que la chapa se entere: subir; el tejado quema: bajar', 140.0),
+            ('clamor_ember_cd', 'mul', 20.0, 8000.0, 3.0, 'candelas del resplandor rojo que queda en la nave después (sube de la trampilla)',
+             'en «después» la nave es un agujero negro sin nada dentro: subir; sigue pareciendo que el Clamor no ha acabado: bajar', 400.0),
             ('clamor_surge', 'mul', 1.2, 5.0, 2.0, 'cuánto suben las farolas con la voz (veces)',
              'no se nota la subida en «voz»: subir; queman: bajar'),
             ('clamor_over', 'mul', 1.5, 8.0, 2.0, 'cuánto se pasan las farolas justo antes de reventar (veces)',
@@ -198,9 +247,9 @@ ESCENAS = {
              'punto al que miran guardias y focos; la columna sale de su x, y',
              'los focos no se cruzan encima de la nave sino dentro o muy arriba: mover la z'),
             ('latido_dip', 'sum', 0.3, 0.97, 0.25, 'cuánto caen las luces en cada golpe del latido (0 a 1)',
-             'el golpe no se nota: subir'),
+             'el golpe no se nota: subir', 0.85),
             ('latido_over', 'sum', 0.0, 1.0, 0.3, 'cuánto se pasan al volver',
-             'el rebote parece un fallo: bajar; no se nota: subir'),
+             'el rebote parece un fallo: bajar; no se nota: subir', 0.4),
         ],
     },
 }
@@ -245,6 +294,7 @@ if EN_EDITOR:
     SHOTS = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), 'Screenshots')
     LENTO, CONGELA = 0.05, 0.003                # el tiempo de juego al acercarse a un momento y mientras se captura
     OJOS = 155.0                                # para comprobar lo que se ve desde un sitio antes de ir
+    DESPEJE = 1100.0                            # lo que tiene que haber libre por delante de la cámara (cm)
     PREFERIDOS = ('Guardia_Carmona', 'Guardia_Vega', 'Guardia_Peris', 'Guardia_Moya')   # el centinela posado: tropa sin papel propio
     S = {'estado': 'arrancando', 'paso': '', 'h': None, 'gen': None, 'espera': 0.0, 'avisos': [], 'L': []}
     builtins._revision_visual = S
@@ -296,8 +346,9 @@ if EN_EDITOR:
         h = traza(w, V(x, y, z0), V(x, y, -300.0), ign)
         return h.to_tuple()[4].z if h else None
 
-    def sitio_valido(w, x, y, ver, ign):
-        """La altura del suelo si ahí se puede estar de pie, al raso, y se ven los puntos de «ver»; None si no."""
+    def sitio_valido(w, x, y, ver, ign, mira=None, despeje=0.0):
+        """La altura del suelo si ahí se puede estar de pie, al raso, se ven los puntos de «ver» y, mirando a «mira»,
+        nada llena el encuadre a menos de «despeje» cm; None si no."""
         z = suelo(w, x, y, ign)
         if z is None or z > 90.0 or z < -80.0:          # sin suelo, o encima de una caja o de un tejado
             return None
@@ -311,9 +362,23 @@ if EN_EDITOR:
         for p in ver:
             if traza(w, ojo, V(p[0], p[1], p[2]), ign) is not None:
                 return None
+        if mira is not None and despeje > 0.0:
+            # el encuadre: quince rayos repartidos por la imagen (36° a cada lado, de 2° a 20° sobre el horizonte);
+            # si más de uno de cada cinco topa con algo antes del despeje, hay un contenedor comiéndose la toma
+            rumbo = math.atan2(mira[1] - y, mira[0] - x)
+            libres = total = 0
+            for da in (-36.0, -18.0, 0.0, 18.0, 36.0):
+                for de in (2.0, 10.0, 20.0):
+                    a, e = rumbo + math.radians(da), math.radians(de)
+                    fin = V(x + despeje * math.cos(e) * math.cos(a), y + despeje * math.cos(e) * math.sin(a), ojo.z + despeje * math.sin(e))
+                    total += 1
+                    if traza(w, ojo, fin, ign) is None:
+                        libres += 1
+            if libres < 0.8 * total:
+                return None
         return z
 
-    def buscar_sitio(w, pos, ver, ign, paso=150.0, anillos=10):
+    def buscar_sitio(w, pos, ver, ign, paso=150.0, anillos=10, mira=None, despeje=0.0):
         """El sitio válido más cercano a pos, en anillos cada vez más anchos (hasta 15 m). (x, y, z) y cuánto se movió."""
         cands = [(0.0, 0.0)]
         for r in range(1, anillos + 1):
@@ -322,7 +387,7 @@ if EN_EDITOR:
                 a = 2.0 * math.pi * k / n + (0.26 if r % 2 else 0.0)
                 cands.append((r * paso * math.cos(a), r * paso * math.sin(a)))
         for dx, dy in cands:
-            z = sitio_valido(w, pos[0] + dx, pos[1] + dy, ver, ign)
+            z = sitio_valido(w, pos[0] + dx, pos[1] + dy, ver, ign, mira, despeje)
             if z is not None:
                 return [round(pos[0] + dx, 1), round(pos[1] + dy, 1), round(z, 1)], math.hypot(dx, dy)
         return None, None
@@ -368,7 +433,7 @@ if EN_EDITOR:
     def estado_suceso(w, d):
         out = {}
         for k in ('clamor_stage', 'clamor_t', 'latido_t', 'clamor_lamps', 'clamor_popped', 'clamor_back_on', 'clamor_dead',
-                  'clamor_awed', 'clamor_lamp_k', 'clamor_glow_now', 'clamor_pillar_now'):
+                  'clamor_awed', 'clamor_lamp_k', 'clamor_glow_now', 'clamor_pillar_now', 'clamor_roof_now', 'clamor_ember_now'):
             try:
                 out[k] = round(float(d.get_editor_property(k)), 3)
             except Exception:
@@ -399,8 +464,10 @@ if EN_EDITOR:
         md['niebla'] = niebla(w)
         md['guardias'] = len(gs)
 
-    def elegir_guardia(gs, nombre=None):
+    def elegir_guardia(gs, nombre=None, usados=()):
         def vale(g):
+            if g.get_actor_label() in usados:
+                return False
             for k in ('tower_sentry', 'ally'):
                 try:
                     if g.get_editor_property(k):
@@ -418,12 +485,42 @@ if EN_EDITOR:
     def preparar_planos(w, d, pj, gs):
         """Fija el sitio de cada plano (el de la vuelta de referencia, o el válido más cercano al previsto)."""
         ign = [pj] + gs
+        usados = set()
+        # los centinelas que ya tenían sitio en la vuelta de referencia no se le dan a otro plano
+        for f in FIJOS.values():
+            for x in [f.get('guardia') or {}] + list(f.get('figurantes') or []):
+                if x.get('nombre'):
+                    usados.add(x['nombre'])
+
+        def posar(g, gpos, mira):
+            hx, hy = mira[0] - gpos[0], mira[1] - gpos[1]
+            yaw = math.degrees(math.atan2(hy, hx))
+            g.set_actor_location(V(gpos[0], gpos[1], gpos[2] + 92.0), False, True)
+            g.set_actor_rotation(unreal.Rotator(0.0, 0.0, yaw + 35.0), False)      # de guardia, sin mirar aún al hangar
+
         for nombre, P in ESC['planos'].items():
             ver = [tuple(p) for p in P.get('ver', [])]
             fijo = FIJOS.get(nombre)
             info = {'mira': list(P['mira']), 'desde': P['desde']}
+            if 'figurantes' in P:
+                info['figurantes'] = []
+                ref = list((fijo or {}).get('figurantes') or [])
+                for i, sitio in enumerate(P['figurantes']):
+                    quien = ref[i].get('nombre') if i < len(ref) else None
+                    g = elegir_guardia(gs, quien, usados - ({quien} if quien else set()))
+                    if g is None:
+                        aviso('plano %s: no quedan centinelas para el figurante %d' % (nombre, i + 1))
+                        continue
+                    gpos = list(ref[i]['pos']) if i < len(ref) else buscar_sitio(w, sitio, [], ign)[0]
+                    if not gpos:
+                        aviso('plano %s: no hay sitio para el figurante %d' % (nombre, i + 1))
+                        continue
+                    usados.add(g.get_actor_label())
+                    posar(g, gpos, P['mira'])
+                    info['figurantes'].append({'nombre': g.get_actor_label(), 'pos': gpos})
             if 'posado' in P:
-                g = elegir_guardia(gs, (fijo or {}).get('guardia', {}).get('nombre'))
+                quien = (fijo or {}).get('guardia', {}).get('nombre')
+                g = elegir_guardia(gs, quien, usados - ({quien} if quien else set()))
                 if g is None:
                     aviso('plano %s: no hay centinela que posar; descartado' % nombre)
                     continue
@@ -438,18 +535,19 @@ if EN_EDITOR:
                 n = math.hypot(hx, hy) or 1.0
                 hx, hy = hx / n, hy / n
                 yaw = math.degrees(math.atan2(hy, hx))
-                g.set_actor_location(V(gpos[0], gpos[1], gpos[2] + 92.0), False, True)
-                g.set_actor_rotation(unreal.Rotator(0.0, 0.0, yaw + 35.0), False)      # de guardia, sin mirar aún al hangar
+                posar(g, gpos, P['mira'])
+                usados.add(g.get_actor_label())
                 info['guardia'] = {'nombre': g.get_actor_label(), 'pos': gpos}
                 previsto = (gpos[0] - hx * P['detras'] - hy * P['lado'], gpos[1] - hy * P['detras'] + hx * P['lado'])
             else:
                 previsto = P['pos']
+            despeje = float(P.get('despeje', DESPEJE))
             if fijo:
                 pos, movido = list(fijo['pos']), 0.0
-                if sitio_valido(w, pos[0], pos[1], ver, ign) is None:
+                if sitio_valido(w, pos[0], pos[1], ver, ign, P['mira'], despeje) is None:
                     aviso('plano %s: desde el sitio de referencia ya no se ve lo previsto (se usa igual)' % nombre)
             else:
-                pos, movido = buscar_sitio(w, previsto, ver, ign)
+                pos, movido = buscar_sitio(w, previsto, ver, ign, mira=P['mira'], despeje=despeje)
             if not pos:
                 aviso('plano %s: sin sitio desde el que se vea lo previsto a menos de 15 m de (%d, %d); descartado' % (nombre, previsto[0], previsto[1]))
                 continue
@@ -604,7 +702,13 @@ if EN_EDITOR:
                 M['parametros'][p[0]] = None       # este binario no lo tiene: no se le ofrece al revisor
         yield 3.0
         consola(w, 'showhud')
-        consola(w, 'r.HighResScreenshotDelay 8')
+        # (8 fotogramas no bastaban: la captura cambia el tamaño de la imagen y la niebla volumétrica tardaba más en
+        # rehacer su historial; en la vuelta 2 dejó bandas rectas a los lados en dos tomas)
+        consola(w, 'r.HighResScreenshotDelay 30')
+        try:
+            d.set_editor_property('debug_tags', False)   # el rótulo «PRUEBAS: INVISIBLE» no es del juego
+        except Exception as e:
+            aviso('rotulo de pruebas: %s' % str(e)[:120])
         S['mb'] = unreal.SystemLibrary.get_console_variable_int_value('r.MotionBlurQuality')
         consola(w, 'r.MotionBlurQuality 0')
         pj.set_actor_hidden_in_game(True)             # sin brazos ni arma en la imagen
@@ -710,6 +814,17 @@ def _spec(esc):
     return {p[0]: p for p in esc['parametros']}
 
 
+def _valores(esc, man):
+    """Lo que vale cada parámetro en la vuelta: lo leído del juego; si ese binario no lo tenía, su valor de serie."""
+    out = {}
+    for p in esc['parametros']:
+        v = (man.get('parametros') or {}).get(p[0])
+        if v is None and len(p) > 7:
+            v = (man.get('ajustes') or {}).get(p[0], p[7])
+        out[p[0]] = v
+    return out
+
+
 def medir_imagen(f):
     """Brillo (0-255) y tantos por ciento de negro, quemado y rojo de una captura."""
     from PIL import Image
@@ -756,13 +871,14 @@ def guias(tomas):
         if mom == 'voz' and base:
             g('G3', c, m['media'] >= 1.2 * base['media'] and m['quemado'] <= 6.0,
               'la voz sube la luz: media %.1f frente a %.1f en calma (al menos 1,2 veces), quemado %.1f %% (como mucho 6)' % (m['media'], base['media'], m['quemado']))
-        if mom == 'oscuro' and t['plano'] in ('patio', 'camino', 'lejos'):
+        if mom == 'oscuro' and t['plano'] in ('patio', 'camino', 'lejos', 'plaza'):
             g('G4', c, 1.0 <= m['rojo'] <= 45.0 and m['quemado'] <= 2.0,
               'la columna se ve y no lo tapa todo: rojo en el %.1f %% de la imagen (entre 1 y 45), quemado %.1f %% (como mucho 2)' % (m['rojo'], m['quemado']))
+        # (se mide en lo más claro, que es lo que alumbran las farolas: la media de una noche oscura casi no se mueve)
         if mom == 'golpe' and base:
-            g('G5', c, m['media'] <= 0.6 * base['media'], 'el golpe apaga: media %.1f frente a %.1f en calma (como mucho 0,6 veces)' % (m['media'], base['media']))
+            g('G5', c, m['p99'] <= 0.7 * base['p99'], 'el golpe apaga: el 1 %% más claro en %d frente a %d en calma (como mucho 0,7 veces)' % (m['p99'], base['p99']))
         if mom == 'rebote' and base:
-            g('G5', c, m['media'] >= 1.05 * base['media'], 'el rebote se pasa: media %.1f frente a %.1f en calma (al menos 1,05 veces)' % (m['media'], base['media']))
+            g('G5', c, m['p99'] >= 1.08 * base['p99'], 'el rebote se pasa: el 1 %% más claro en %d frente a %d en calma (al menos 1,08 veces)' % (m['p99'], base['p99']))
     return out
 
 
@@ -772,9 +888,15 @@ def cmd_lista(esc, args):
         print('| %s%s | %s | %s |' % (i, '' if ob else ' (no obliga)', t, q))
 
 
-def cmd_captura(esc, args):
+def cmd_cierre(esc, args):
+    """La foto de cierre: las mismas tomas con los valores que hay en el nivel (los fijados), sin ajustes y sin revisor.
+    No es una vuelta: se guarda como la MAX_VUELTAS + 1 para la hoja de antes y después («hoja 1 %d»)."""
+    cmd_captura(esc, [str(MAX_VUELTAS + 1)] + list(args), cierre=True)
+
+
+def cmd_captura(esc, args, cierre=False):
     n = int(args[0])
-    if not 1 <= n <= MAX_VUELTAS:
+    if not (1 <= n <= MAX_VUELTAS or cierre):
         sys.exit('las vueltas van de 1 a %d' % MAX_VUELTAS)
     cfg = {'escena': esc['nombre'], 'vuelta': n}
     if '--solo' in args:
@@ -782,20 +904,26 @@ def cmd_captura(esc, args):
     if '--res' in args:
         cfg['res'] = [int(x) for x in args[args.index('--res') + 1].lower().split('x')]
     fa = ruta(esc, n, 'ajustes.json')
-    if os.path.exists(fa):
+    if cierre:
+        print('cierre: con los valores del nivel, sin ajustes')
+    elif os.path.exists(fa):
         cfg['ajustes'] = _leer(fa)
         print('ajustes de la vuelta %d: %s' % (n, json.dumps(cfg['ajustes'], ensure_ascii=False)))
     elif n > 1:
         print('AVISO: no hay %s: la vuelta %d sale con los valores de serie' % (fa, n))
     if '--recolocar' not in args:
-        for k in range(1, MAX_VUELTAS + 1):       # los sitios, los de la primera vuelta que haya
+        # los sitios: cada plano, donde estuvo la primera vuelta que lo tomó (los planos pueden haberse añadido después)
+        ref, de = {}, {}
+        for k in range(1, MAX_VUELTAS + 1):
             f = ruta(esc, k, 'manifiesto.json')
             if k != n and os.path.exists(f):
-                ref = _leer(f).get('planos') or {}
-                if ref:
-                    cfg['planos'] = ref
-                    print('planos: los de la vuelta %d' % k)
-                    break
+                for nombre, info in (_leer(f).get('planos') or {}).items():
+                    if nombre not in ref:
+                        ref[nombre] = info
+                        de[nombre] = k
+        if ref:
+            cfg['planos'] = ref
+            print('planos: %s' % ', '.join('%s (vuelta %d)' % (p, de[p]) for p in ref))
     for f in glob.glob(ruta(esc, n, '*.png')):   # nada de la vez anterior que pase por nuevo
         os.remove(f)
     guion = os.path.join(REPO, 'tools', 'unreal', 'remoto', 'guion.py')
@@ -838,6 +966,28 @@ def cmd_encargo(esc, args):
     if any('medida' not in t for t in man['tomas']):
         sys.exit('falta «medir %d»' % n)
     fv = ruta(esc, n, 'veredicto.json')
+    # las que abre el revisor: como mucho MAX_REVISOR, en copias reducidas
+    claves = [t['clave'] for t in man['tomas']]
+    if '--tomas' in args:
+        pedidas = args[args.index('--tomas') + 1].split(',')
+    else:
+        pedidas = list(esc.get('revisor') or claves)
+    elegidas = [c for c in pedidas if c in claves][:MAX_REVISOR]
+    if not elegidas:
+        sys.exit('ninguna de las tomas pedidas está en la vuelta %d' % n)
+    ancho = int(args[args.index('--ancho') + 1]) if '--ancho' in args else ANCHO_REVISOR
+    from PIL import Image
+    dir_rev = ruta(esc, n, 'rev')
+    os.makedirs(dir_rev, exist_ok=True)
+    for viejo in glob.glob(os.path.join(dir_rev, '*.jpg')):
+        os.remove(viejo)
+    alto = int(round(ancho * man['res'][1] / float(man['res'][0])))
+    for t in man['tomas']:
+        if t['clave'] in elegidas:
+            im = Image.open(os.path.join(SALIDA, t['fichero'])).convert('RGB')
+            if im.size[0] > ancho:
+                im = im.resize((ancho, alto), Image.LANCZOS)
+            im.save(os.path.join(dir_rev, t['clave'] + '.jpg'), quality=90)
     L = []
     w = L.append
     w('# Encargo: revisión visual de «%s», vuelta %d' % (esc['titulo'], n))
@@ -854,9 +1004,11 @@ def cmd_encargo(esc, args):
     w('')
     w('## Las capturas')
     w('')
-    w('Están en `%s`, a %dx%d, sin interfaz salvo la que lo dice. La cámara es la del jugador (primera persona, sin '
-      'brazos en imagen) puesta en sitios fijos; el tiempo de juego se frena casi del todo para cada captura. '
-      '**Ábrelas todas con la herramienta de leer ficheros antes de juzgar**, y vuelve a las que haga falta.' % (SALIDA, man['res'][0], man['res'][1]))
+    w('Están en `%s` (`<clave>.jpg`), a %dx%d (reducidas desde %dx%d: las posiciones en píxeles que des, en esta '
+      'escala), sin interfaz salvo la que lo dice. La cámara es la del jugador (primera persona, sin brazos en imagen) '
+      'puesta en sitios fijos; el tiempo de juego se frena casi del todo para cada captura. Son %d de las %d de la '
+      'vuelta: **abre esas %d con la herramienta de leer ficheros antes de juzgar, y ninguna más**. De las demás '
+      'tienes solo las medidas (segunda tabla) y las guías.' % (dir_rev, ancho, alto, man['res'][0], man['res'][1], len(elegidas), len(man['tomas']), len(elegidas)))
     w('')
     w('Planos (desde dónde):')
     for p, info in man['planos'].items():
@@ -867,18 +1019,26 @@ def cmd_encargo(esc, args):
     w('')
     w('| Fichero | Plano | Momento | Qué tendría que verse | Medido |')
     w('|---|---|---|---|---|')
-    for t in man['tomas']:
+    for t in sorted((t for t in man['tomas'] if t['clave'] in elegidas), key=lambda t: elegidas.index(t['clave'])):
         m = t['medida']
         med = 'media %.0f, mediana %d, negro %.0f %%, quemado %.1f %%, rojo %.1f %%' % (m['media'], m['mediana'], m['negro'], m['quemado'], m['rojo'])
-        w('| `%s` | %s%s | %s | %s | %s |' % (t['fichero'], t['plano'], ' (con interfaz)' if t.get('hud') else '', t['momento'], esc['momentos'].get(t['momento'], ''), med))
+        w('| `%s.jpg` | %s%s | %s | %s | %s |' % (t['clave'], t['plano'], ' (con interfaz)' if t.get('hud') else '', t['momento'], esc['momentos'].get(t['momento'], ''), med))
     w('')
+    resto = [t for t in man['tomas'] if t['clave'] not in elegidas]
+    if resto:
+        w('Las demás (no se abren): clave, media, mediana, 1 % más claro, quemado y rojo.')
+        w('')
+        for t in resto:
+            m = t['medida']
+            w('- `%s`: %.0f, %d, %d, %.1f %%, %.1f %%' % (t['clave'], m['media'], m['mediana'], m['p99'], m['quemado'], m['rojo']))
+        w('')
     w('«Medido»: brillo de 0 a 255 (media y mediana), y tanto por ciento de la imagen en negro (menos de 6), quemado '
       '(algún canal a más de 250) y rojo (el rojo manda con claridad).')
     w('')
     w('## La lista (fija)')
     w('')
-    w('Cada criterio se contesta con `true` (pasa), `false` (falla) o `null` (con estas capturas no se puede juzgar; di '
-      'por qué). Los que obligan tienen que pasar todos para que la vuelta pase. **Sé estricto**: si dudas entre pasa y '
+    w('Cada criterio se contesta con `true` (pasa), `false` (falla) o `null` (ni con estas capturas ni con las medidas '
+      'de las demás se puede juzgar; di por qué). Los que obligan tienen que pasar todos para que la vuelta pase. **Sé estricto**: si dudas entre pasa y '
       'falla en uno que obliga, es falla, y dices qué tendrías que ver para aprobarlo. No apruebes por cortesía.')
     w('')
     w('| | Criterio | Qué se pide |')
@@ -902,8 +1062,9 @@ def cmd_encargo(esc, args):
     w('')
     w('| Parámetro | Ahora | Mínimo | Máximo | Qué hace | Cuándo tocarlo |')
     w('|---|---|---|---|---|---|')
+    vals = _valores(esc, man)
     for p in esc['parametros']:
-        v = man['parametros'].get(p[0])
+        v = vals.get(p[0])
         if v is None:
             continue
         w('| `%s` | %s | %s | %s | %s | %s |' % (p[0], json.dumps(v), json.dumps(p[2]), json.dumps(p[3]), p[5], p[6]))
@@ -980,8 +1141,8 @@ def cmd_veredicto(esc, args):
             continue
         e = {True: 'pasa ', False: 'FALLA', None: 'no se ve'}.get(c.get('pasa'), '?')
         print('   %-3s %s %s%s: %s' % (i, e, t, '' if ob else ' (no obliga)', str(c.get('nota', ''))[:300]))
-    spec, actuales, nuevos, notas = _spec(esc), man['parametros'], {}, []
-    anterior = _leer(ruta(esc, n - 1, 'manifiesto.json')).get('parametros', {}) if n > 1 and os.path.exists(ruta(esc, n - 1, 'manifiesto.json')) else {}
+    spec, actuales, nuevos, notas = _spec(esc), _valores(esc, man), {}, []
+    anterior = _valores(esc, _leer(ruta(esc, n - 1, 'manifiesto.json'))) if n > 1 and os.path.exists(ruta(esc, n - 1, 'manifiesto.json')) else {}
     for a in (ver.get('ajustes') or [])[:MAX_AJUSTES]:
         k = a.get('parametro')
         if k not in spec or actuales.get(k) is None:
@@ -1012,6 +1173,10 @@ def cmd_veredicto(esc, args):
         print('hecho: «fijar %d» lleva sus ajustes a la misión' % n)
     elif n >= MAX_VUELTAS:
         print('se acabaron las %d vueltas: queda sin pasar %s' % (MAX_VUELTAS, ', '.join(fallan + faltan)))
+        # lo último que propuso queda apuntado, por si se quiere fijar sin revisar («fijar %d --propuestos»)
+        sig = dict(man.get('ajustes') or {})
+        sig.update(nuevos)
+        _escribir(ruta(esc, n + 1, 'ajustes.json'), sig)
     else:
         sig = dict(man.get('ajustes') or {})
         sig.update(nuevos)
@@ -1071,6 +1236,12 @@ def cmd_hoja(esc, args):
 def cmd_fijar(esc, args):
     n = int(args[0])
     aj = _manifiesto(esc, n).get('ajustes') or {}
+    if '--propuestos' in args:
+        # además, lo último que propuso el revisor de esa vuelta (ya limitado por «veredicto»): va sin revisar
+        fp = ruta(esc, n + 1, 'ajustes.json')
+        if not os.path.exists(fp):
+            sys.exit('no hay %s: pasa antes «veredicto %d»' % (fp, n))
+        aj = _leer(fp)
     if not aj:
         print('la vuelta %d va con los valores de serie: nada que fijar' % n)
         return
@@ -1115,7 +1286,7 @@ def main():
 
 
 ORDENES = {'lista': cmd_lista, 'captura': cmd_captura, 'medir': cmd_medir, 'encargo': cmd_encargo, 'veredicto': cmd_veredicto,
-           'hoja': cmd_hoja, 'fijar': cmd_fijar, 'estado': cmd_estado}
+           'hoja': cmd_hoja, 'fijar': cmd_fijar, 'estado': cmd_estado, 'cierre': cmd_cierre}
 
 if __name__ == '__main__' and not EN_EDITOR:
     sys.exit(main())
