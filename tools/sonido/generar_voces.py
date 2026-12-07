@@ -77,6 +77,104 @@ GUARDIAS = {
     'lobato': ('-9%', '0.9'), 'sanz': ('+4%', '1.03'), 'carmona': ('-3%', '0.94'),
 }
 
+# tanda «La noche antes»: cada uno a su manera. Las siete frases del guardia que reacciona como una persona
+# («Persona real» 4) las dice cada soldado con sus palabras, y tiene dos de cada: no repite la misma dos veces seguidas
+# (ATarsisDirector::GuardSay las alterna). La primera va en voz_<guardia>_<frase>.wav; la segunda, en ..._2.wav.
+# El texto en pantalla (sin tildes) lo escribe en mision1.json «py tools/sonido/generar_voces.py --textos».
+CLAVES_PERSONALES = ('susto', 'alguien', 'quienva', 'altodisparo', 'intruso', 'seque', 'nadie_visto')
+PERSONALES = {
+    # el sargento: seco, de ordenanza, no levanta la voz
+    'ibarra': {'susto': ('¿Qué...?', '¡Quieto!'),
+               'alguien': ('Ahí había alguien. No lo he soñado.', 'Movimiento. Voy a mirar.'),
+               'quienva': ('¡Alto! ¿Quién vive?', '¡Alto ahí! Santo y seña.'),
+               'altodisparo': ('¡Alto o disparo! No lo repito.', 'Último aviso. ¡Al suelo!'),
+               'intruso': ('Central, Ibarra. Intruso a la vista. Mandad apoyo.', 'Central, aquí Ibarra: lo tengo delante. Todos aquí, ya.'),
+               'seque': ('Sé que estás ahí. Sal despacio, con las manos a la vista.', 'Te he visto. No me hagas ir a buscarte.'),
+               'nadie_visto': ('Nada. Pero aquí había alguien.', 'Se ha ido. Esto va al parte.')},
+    # Moya: frío, sin prisa, con ganas
+    'moya': {'susto': ('¿Eh?', 'Vaya...'),
+             'alguien': ('Ahí hay alguien. Mejor para mí.', 'Te he oído. ¿Quién anda ahí?'),
+             'quienva': ('Alto. ¿Quién vive?', 'Quieto. Di quién eres, despacio.'),
+             'altodisparo': ('Alto o disparo. Y tengo ganas.', 'Un paso más y no lo cuentas.'),
+             'intruso': ('Central, Moya. Tengo a uno. Mandad a alguien, sin prisa.', 'Central, intruso a la vista. Es mío.'),
+             'seque': ('Sé que estás ahí. Sal, que es peor si te saco yo.', 'No te escondas. Te huelo.'),
+             'nadie_visto': ('Nada... Ya volverás.', 'Se ha escondido bien. No importa.')},
+    # Peris: joven, educado, de usted, nervioso
+    'peris': {'susto': ('¡Ay!', '¡Eh, eh!'),
+              'alguien': ('Ahí... ahí había alguien. ¿Hola?', 'He visto algo. ¿Quién anda ahí?'),
+              'quienva': ('¡Alto! ¿Quién vive?', '¡Alto, por favor! ¡Identifíquese!'),
+              'altodisparo': ('¡Alto o disparo! ¡De verdad!', '¡No se mueva o disparo!'),
+              'intruso': ('¡Central, aquí Peris! ¡Hay un intruso, lo estoy viendo!', '¡Central, Central! ¡Intruso a la vista, manden a alguien!'),
+              'seque': ('Sé que está ahí. Salga despacio, haga el favor.', 'Le he visto. No me obligue.'),
+              'nadie_visto': ('Nada... Pero yo he visto a alguien, lo juro.', 'No está. Madre mía, no está.')},
+    # Vega: cansado, con retranca
+    'vega': {'susto': ('¡Leche!', '¿Pero qué...?'),
+             'alguien': ('Ahí había alguien. Lo que me faltaba.', 'Algo se ha movido. A ver quién es el gracioso.'),
+             'quienva': ('¡Alto! ¿Quién vive?', 'Alto ahí. ¿Quién va a estas horas?'),
+             'altodisparo': ('¡Alto o disparo! No me hagas rellenar el parte.', 'Quieto de una vez, o tiro.'),
+             'intruso': ('Central, Vega. Intruso a la vista. Y no es broma.', 'Central, tengo a uno delante. Mandad apoyo, venga.'),
+             'seque': ('Sé que estás ahí. Sal, que tengo sueño.', 'Venga, sal. Ya te he visto.'),
+             'nadie_visto': ('Nada. Pero aquí había alguien, y yo no bebo.', 'Se ha largado. Estupendo.')},
+    # Lobato: bruto, de mal humor
+    'lobato': {'susto': ('¡La madre que...!', '¡Eh, tú!'),
+               'alguien': ('¡Ahí hay alguien! ¿Quién anda ahí?', 'He visto a uno. Como te coja...'),
+               'quienva': ('¡Alto! ¿Quién vive?', '¡Alto ahí, desgraciado! ¿Quién eres?'),
+               'altodisparo': ('¡Alto o disparo, maldita sea!', '¡Que te pares o te abro!'),
+               'intruso': ('¡Central, Lobato! ¡Un intruso, lo tengo aquí mismo!', '¡Central, hay uno dentro! ¡Venid ya!'),
+               'seque': ('Sé que estás ahí. Sal, o entro a por ti.', '¡Sal de ahí, rata!'),
+               'nadie_visto': ('Nada. Maldita sea... aquí había alguien.', 'Se me ha escapado. Me van a oír.')},
+    # Sanz: ordenancista, de usted, lo apunta todo
+    'sanz': {'susto': ('¿Cómo?', '¡Eh!'),
+             'alguien': ('Ahí había alguien. Fuera de hora y sin pase.', 'Movimiento no autorizado. ¿Quién anda ahí?'),
+             'quienva': ('¡Alto! ¿Quién vive?', '¡Alto! Nombre y unidad.'),
+             'altodisparo': ('¡Alto o disparo! Está avisado.', 'Segundo aviso. No habrá tercero.'),
+             'intruso': ('Central, Sanz. Intruso a la vista. Solicito apoyo.', 'Central, aquí Sanz: individuo sin identificar. Apoyo, ya.'),
+             'seque': ('Sé que está ahí. Salga despacio.', 'Le tengo localizado. Salga y enseñe el pase.'),
+             'nadie_visto': ('Nada. Pero aquí había alguien. Lo apunto.', 'Sin novedad... aparente. Lo apunto.')},
+    # Carmona: perezoso, no quiere líos
+    'carmona': {'susto': ('¡Uy!', '¡Eh!'),
+                'alguien': ('Ahí había alguien... Que no sea nada, anda.', '¿Quién anda ahí? No me fastidies la noche.'),
+                'quienva': ('¡Alto! ¿Quién vive?', 'Alto, alto. ¿Quién es?'),
+                'altodisparo': ('¡Alto o disparo! No me obligues, hombre.', '¡Quieto, que disparo! Y luego hay papeleo.'),
+                'intruso': ('Central, Carmona. Hay un intruso. Venid vosotros.', 'Central, tengo a uno delante. Mandad a alguien, rápido.'),
+                'seque': ('Sé que estás ahí. Sal y acabamos antes.', 'Venga, sal. No lo hagas difícil.'),
+                'nadie_visto': ('Nada. Mejor. Pero aquí había alguien.', 'No hay nadie. Pues yo no he visto nada.')},
+    # Ramos: el cuartelero, el más joven; se asusta y pide perdón
+    'ramos': {'susto': ('¡Ay, Dios!', '¡Eh!'),
+              'alguien': ('Ahí... ¿hay alguien? ¿Quién anda ahí?', 'He visto algo. Seguro. Creo.'),
+              'quienva': ('¡Alto! ¿Quién vive?', '¡A... alto! ¿Quién es?'),
+              'altodisparo': ('¡Alto o disparo! ¡No me haga hacerlo!', '¡Quieto! ¡Que disparo!'),
+              'intruso': ('¡Central, soy Ramos! ¡Hay alguien, lo estoy viendo!', '¡Central! ¡Un intruso! ¡Manden a alguien, por favor!'),
+              'seque': ('Sé que está ahí. Salga, por favor.', 'Le he visto. Salga despacio.'),
+              'nadie_visto': ('Nada... Pero había alguien. ¿No?', 'No está. A lo mejor me lo he imaginado.')},
+    # el centinela de torre: de reglamento, desde arriba
+    'centinela': {'susto': ('¡Eh!', '¿Qué es eso?'),
+                  'alguien': ('Ahí abajo había alguien. ¿Quién anda ahí?', 'Movimiento en el patio. ¿Quién va?'),
+                  'quienva': ('¡Alto! ¿Quién vive?', '¡Alto el de abajo! ¡Santo y seña!'),
+                  'altodisparo': ('¡Alto o disparo!', '¡Quieto o abro fuego!'),
+                  'intruso': ('Central, torre. Intruso a la vista. Mandad apoyo.', 'Central, aquí torre: lo tengo en el foco. Apoyo al patio.'),
+                  'seque': ('Sé que estás ahí. Sal a la luz, despacio.', 'Te tengo en el foco. Sal despacio.'),
+                  'nadie_visto': ('Nada... Pero ahí había alguien.', 'Lo he perdido. Sigo mirando.')},
+}
+
+
+def ascii_hud(s):
+    """El texto como va en pantalla: sin tildes ni signos de apertura (la letra del HUD no los lleva)."""
+    import unicodedata
+    s = s.replace('¿', '').replace('¡', '').replace('ñ', 'n').replace('Ñ', 'N')
+    return ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn')
+
+
+def textos_personales():
+    """voz_<frase>_<guardia> y voz_<frase>_<guardia>_2, en ASCII: lo que se lee mientras lo dice."""
+    out = {}
+    for g, frases in PERSONALES.items():
+        for k, (a, b) in frases.items():
+            out['voz_%s_%s' % (k, g)] = ascii_hud(a)
+            out['voz_%s_%s_2' % (k, g)] = ascii_hud(b)
+    return out
+
+
 PS = r'''
 param([string]$Lista)
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -139,6 +237,18 @@ def radio(x, sr):
     return np.concatenate([clic, np.zeros(int(0.04 * sr)), y, np.zeros(int(0.04 * sr)), clic * 0.6])
 
 if __name__ == '__main__':
+    if '--textos' in sys.argv:
+        # solo los textos de pantalla de las frases personales, a mision1.json (luego: tools/unreal/mision.py)
+        ruta = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'assets', 'unreal', 'mision1.json')
+        with open(ruta, encoding='utf-8', newline='') as fh:
+            m = json.loads(fh.read())
+        nuevos = textos_personales()
+        cambian = sum(1 for k, v in nuevos.items() if m['textos'].get(k) != v)
+        m['textos'].update(nuevos)
+        with open(ruta, 'w', encoding='utf-8', newline='') as fh:
+            fh.write(json.dumps(m, ensure_ascii=False, indent=1) + '\n')
+        print('%d textos personales (%d nuevos o cambiados) en %s' % (len(nuevos), cambian, ruta))
+        sys.exit(0)
     # TARSIS_FRASES=toma,alto: solo esas frases (las demas ya estan generadas e importadas)
     if os.environ.get('TARSIS_FRASES'):
         _solo = set(os.environ['TARSIS_FRASES'].split(','))
@@ -149,8 +259,17 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix='voces_')
     lista = []
+    # cada frase de cada guardia: (nombre del wav, texto, por radio). Las personales, con sus palabras y dos de cada
+    dichas = {}
+    for g in GUARDIAS:
+        dichas[g] = []
+        for k, (texto, por_radio) in FRASES.items():
+            suyas = PERSONALES.get(g, {}).get(k)
+            dichas[g].append((k, suyas[0] if suyas else texto, por_radio))
+            if suyas:
+                dichas[g].append((k + '_2', suyas[1], por_radio))
     for g, (tono, vel) in GUARDIAS.items():
-        for k, (texto, _) in FRASES.items():
+        for k, texto, _ in dichas[g]:
             lista.append({'ruta': os.path.join(tmp, '%s_%s.wav' % (g, k)), 'texto': texto, 'tono': tono, 'vel': vel})
     for k, texto in FRASES_CENTRAL.items():
         lista.append({'ruta': os.path.join(tmp, 'central_%s.wav' % k), 'texto': texto, 'tono': CENTRAL[0], 'vel': CENTRAL[1]})
@@ -164,7 +283,7 @@ if __name__ == '__main__':
     if r.returncode != 0:
         sys.exit(r.stderr)
     for g in GUARDIAS:
-        for k, (texto, por_radio) in FRASES.items():
+        for k, texto, por_radio in dichas[g]:
             x, sr = leer(os.path.join(tmp, '%s_%s.wav' % (g, k)))
             x = recortar(x, sr)
             if por_radio:

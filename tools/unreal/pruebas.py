@@ -7628,6 +7628,66 @@ def prueba_interfaz():
     check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
 
 
+def prueba_variedad():
+    """Tanda «La noche antes»: los guardias de «Persona real» 4 hablan cada uno a su manera. Las siete frases (susto,
+    alguien, quienva, altodisparo, intruso, seque, nadie_visto) las dice cada soldado con sus palabras y tiene dos de cada:
+    no repite la suya dos veces seguidas ni lo que acaba de decir otro. Cada una con su voz grabada."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    t = MISION['textos']
+    claves = ('susto', 'alguien', 'quienva', 'altodisparo', 'intruso', 'seque', 'nadie_visto')
+    quien = ('ibarra', 'moya', 'peris', 'vega', 'ramos', 'centinela', 'lobato', 'sanz', 'carmona')
+    faltan = [k for k in ('voz_%s_%s%s' % (c, g, s) for g in quien for c in claves for s in ('', '_2')) if k not in t]
+    check('cada soldado tiene dos maneras de decir cada frase (126 textos)', not faltan, faltan[:4])
+    check('y en cada uno las dos son distintas', all(t['voz_%s_%s' % (c, g)] != t['voz_%s_%s_2' % (c, g)] for g in quien for c in claves if 'voz_%s_%s' % (c, g) in t and 'voz_%s_%s_2' % (c, g) in t))
+    distintas = {c: len({t.get('voz_%s_%s' % (c, g), '') for g in quien} | {t.get('voz_%s_%s_2' % (c, g), '') for g in quien}) for c in claves}
+    check('entre todos, cada frase se dice de muchas maneras (al menos diez de dieciocho)', all(n >= 10 for n in distintas.values()), distintas)
+    # (con la partida abierta EditorAssetLibrary no contesta: se mira el fichero)
+    carpeta = os.path.join(unreal.Paths.project_content_dir(), 'Tarsis', 'Sonidos')
+    sin_voz = [n for n in ('voz_%s_%s%s' % (g, c, s) for g in quien for c in claves for s in ('', '_2')) if not os.path.exists(os.path.join(carpeta, n + '.uasset'))]
+    check('cada manera tiene su voz grabada (126)', not sin_voz, sin_voz[:4])
+    check('la regla está puesta', P('voice_variety'))
+    for g in guardias():
+        g.hold(3600.0)
+    aparte(); yield 0.3
+    nombres = ('Ibarra', 'Moya', 'Peris', 'Vega', 'Lobato', 'Sanz', 'Carmona')
+    dichas, mal = {}, []
+    for n in nombres:
+        g = guardia(n)
+        tres = []
+        for _ in range(3):
+            d.guard_say(g, 'seque', False); yield 0.1
+            tres.append((str(P('last_voice_text')), P('last_voice_var')))
+        dichas[n] = tres
+        if not (tres[0][0] != tres[1][0] and tres[0][0] == tres[2][0] and {tres[0][0], tres[1][0]} == {t.get('voz_seque_%s' % n.lower()), t.get('voz_seque_%s_2' % n.lower())}):
+            mal.append((n, tres))
+    check('el mismo guardia no dice lo mismo dos veces seguidas: alterna sus dos maneras', not mal, mal[:2])
+    todas = {x[0] for v in dichas.values() for x in v}
+    check('y cada uno lo dice con sus palabras: catorce maneras entre siete', len(todas) == 14, len(todas))
+    check('el registro de voces sigue con la clave de siempre', str(P('last_voice')).endswith('_seque') and any(str(x) == 'ibarra_seque' for x in P('voice_log')), P('last_voice'))
+    yield 0.2
+    # dos guardias con la misma primera manera: el segundo no la repite
+    a, b = guardia('Ibarra'), guardia('Peris')
+    d.guard_say(a, 'quienva', False); yield 0.1
+    ta = str(P('last_voice_text'))
+    d.guard_say(b, 'quienva', False); yield 0.1
+    tb = str(P('last_voice_text'))
+    check('ni lo que acaba de decir otro: tras el «quién vive» de Ibarra, Peris lo pide a su manera', ta == t['voz_quienva_ibarra'] == t['voz_quienva_peris'] and tb == t['voz_quienva_peris_2'] and P('last_voice_var') == 2, '%s | %s' % (ta, tb))
+    cent = next((g for g in guardias() if g.get_editor_property('tower_sentry')), None)
+    if cent:
+        d.guard_say(cent, 'altodisparo', False); yield 0.1
+        check('el centinela de torre también tiene las suyas', str(P('last_voice_text')) in (t['voz_altodisparo_centinela'], t['voz_altodisparo_centinela_2']) and str(P('last_voice')) == 'centinela_altodisparo', P('last_voice_text'))
+    # las frases de antes, como estaban (no es urgente: espera a que pase lo ultimo que dijo)
+    yield 3.8
+    d.guard_say(a, 'nadie', False); yield 0.1
+    check('las demás frases no cambian', str(P('last_voice_text')) == t.get('voz_nadie', 'Aqui no hay nadie.') and P('last_voice_var') == 0, P('last_voice_text'))
+    d.set_editor_property('voice_variety', False)
+    d.guard_say(a, 'seque', False); yield 0.1
+    check('con la regla apagada, la frase común de siempre', str(P('last_voice_text')) == t['voz_seque'] and P('last_voice_var') == 0, P('last_voice_text'))
+    d.set_editor_property('voice_variety', True)
+    check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
+
+
 def prueba_prologo():
     """Tanda «La noche antes»: el prólogo «El cuartelero» (docs/prologo-cuartelero.md). Juegas como Julián Ramos la
     noche del 7 al 8 de noviembre de 1983: el correo, el mus (en corto), el télex, el café de las torres con santo y
@@ -7879,7 +7939,7 @@ FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_g
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas], [prueba_fisicas],
             [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles], [prueba_jefatura], [prueba_final_mar], [prueba_final_incendio], [prueba_final_seneca], [prueba_final_ninive], [prueba_final_rota],
-            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor], [prueba_humano], [prueba_interfaz], [prueba_prologo], [prueba_prologo_mision]]
+            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor], [prueba_humano], [prueba_interfaz], [prueba_prologo], [prueba_prologo_mision], [prueba_variedad]]
 PRUEBAS = []
 
 

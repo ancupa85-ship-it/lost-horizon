@@ -2011,7 +2011,32 @@ void ATarsisDirector::GuardSay(ATarsisGuard* G, const FString& Key, bool bRadio)
 	Prev = Key;
 	Next = Now + 3.5f;
 	FString Who = G->bTowerSentry ? TEXT("centinela") : G->GuardName.ToLower();
-	USoundBase* S = Sfx(FString::Printf(TEXT("voz_%s_%s"), *Who, *Key));
+	// tanda «La noche antes»: las frases del guardia que reacciona como una persona las dice cada uno con sus palabras
+	// y tiene dos de cada. No repite la suya dos veces seguidas, ni dice lo mismo que acaba de decir otro. La voz va en
+	// voz_<quien>_<frase> y voz_<quien>_<frase>_2 (tools/sonido/generar_voces.py); lo que se lee, en los textos
+	// voz_<frase>_<quien> y voz_<frase>_<quien>_2
+	const FString Own = Who;
+	int32 Var = 0;
+	FString Mine;
+	if (bVoiceVariety && (Key == TEXT("susto") || Key == TEXT("alguien") || Key == TEXT("quienva") || Key == TEXT("altodisparo") || Key == TEXT("intruso") || Key == TEXT("seque") || Key == TEXT("nadie_visto")))
+	{
+		auto TextOf = [this, &Key, &Own](int32 V)
+		{
+			const FString* F = Texts.Find(FName(*(V == 2 ? FString::Printf(TEXT("voz_%s_%s_2"), *Key, *Own) : FString::Printf(TEXT("voz_%s_%s"), *Key, *Own))));
+			return F ? *F : FString();
+		};
+		int32& Last = VoiceVarLast.FindOrAdd(Own + TEXT("_") + Key, 0);
+		Var = Last == 1 ? 2 : 1;
+		Mine = TextOf(Var);
+		if (!Mine.IsEmpty() && Mine == LastVoiceText)
+		{
+			const FString Other = TextOf(3 - Var);
+			if (!Other.IsEmpty() && Other != Mine) { Var = 3 - Var; Mine = Other; }
+		}
+		Last = Var;
+	}
+	USoundBase* S = Var == 2 ? Sfx(FString::Printf(TEXT("voz_%s_%s_2"), *Who, *Key)) : nullptr;
+	if (!S) S = Sfx(FString::Printf(TEXT("voz_%s_%s"), *Who, *Key));
 	if (!S) { Who = TEXT("moya"); S = Sfx(FString::Printf(TEXT("voz_moya_%s"), *Key)); }
 	if (S) UGameplayStatics::PlaySoundAtLocation(this, S, G->GetActorLocation() + FVector(0.0f, 0.0f, 150.0f), bRadio ? 1.0f : 1.2f, 1.0f, 0.0f, Atten);
 	if (bRadio && RadioSnd) UGameplayStatics::PlaySound2D(this, RadioSnd, 0.35f);   // la radio la oyes tú también, lejos o no
@@ -2082,6 +2107,9 @@ void ATarsisDirector::GuardSay(ATarsisGuard* G, const FString& Key, bool bRadio)
 	else if (Key == TEXT("nadie_visto")) T = TEXT("Nada... Pero aqui habia alguien.");
 	else T = Key;
 	T = Tx(FName(*(TEXT("voz_") + Key)), *T);
+	if (!Mine.IsEmpty()) T = Mine;   // la suya
+	LastVoiceText = T;
+	LastVoiceVar = Var;
 	const FString Name = G->bTowerSentry ? Tx(TEXT("nombre_centinela"), TEXT("CENTINELA")) : G->GuardName.ToUpper();
 	SaySubtitle(bRadio ? FString::Printf(TEXT("%s (RADIO)"), *Name) : FString::Printf(TEXT("%s (%s)"), *Name, *Direction(G->GetActorLocation())), T);
 }

@@ -3805,6 +3805,18 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Sonido")
 	int32 VoicesPlayed = 0;
 
+	/** Tanda «La noche antes»: las frases del guardia que reacciona como una persona (susto, alguien, quienva,
+	 *  altodisparo, intruso, seque, nadie_visto) las dice cada uno con sus palabras y tiene dos de cada: no repite la suya
+	 *  dos veces seguidas ni lo que acaba de decir otro. Apagado, la frase comun de siempre. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Sonido")
+	bool bVoiceVariety = true;
+	/** Lo ultimo que se ha dicho, tal como se lee, y con cual de sus dos maneras (0: frase comun). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Sonido")
+	FString LastVoiceText;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Sonido")
+	int32 LastVoiceVar = 0;
+	TMap<FString, int32> VoiceVarLast;   // por «quien_frase», la manera que dijo la ultima vez
+
 	/** Últimas 30 frases dichas («moya_ruido»...), para las pruebas. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Sonido")
 	TArray<FString> VoiceLog;
