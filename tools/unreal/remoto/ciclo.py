@@ -55,6 +55,10 @@ def esperar_listo(tmax=480.0):
 
 
 args = sys.argv[1:]
+# las sombras (sombra.py) tienen cogidos los binarios y el contenido: fuera antes de compilar o de abrir el editor
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sombra
+sombra.cerrar()
 if vivo():
     res = una("str(unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world())", R.MODE_EVAL_STATEMENT)
     if not res.get('success'):

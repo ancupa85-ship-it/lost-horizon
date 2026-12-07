@@ -13,7 +13,8 @@ param(
     [string]$Proyecto = $(if ($env:LH_PROYECTO) { Join-Path $env:LH_PROYECTO 'PruebaLumen.uproject' } else { 'C:\PruebaLumen\PruebaLumen\PruebaLumen.uproject' }),
     [string]$Editor = $(if ($env:LH_UE) { Join-Path $env:LH_UE 'Engine\Binaries\Win64\UnrealEditor.exe' } else { 'C:\Users\ancup\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe' }),
     [int]$Puerto = 8558,
-    [int]$EsperaMax = 180
+    [int]$EsperaMax = 180,
+    [switch]$SoloZen      # solo deja ZenServer listo y no abre el editor (lo usa remoto/sombra.py)
 )
 
 $zenDir = Join-Path $env:LOCALAPPDATA 'UnrealEngine\Common\Zen'
@@ -25,9 +26,16 @@ function Test-ZenListo {
     try { return (Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 $listo).Content -match 'OK' } catch { return $false }
 }
 
-if (Get-Process UnrealEditor -ErrorAction SilentlyContinue) {
-    Write-Output 'Ya hay un editor abierto: no abro otro.'
-    exit 1
+if (-not $SoloZen) {
+    if (Get-Process UnrealEditor -ErrorAction SilentlyContinue) {
+        Write-Output 'Ya hay un editor abierto: no abro otro.'
+        exit 1
+    }
+    # las «sombras» (remoto/sombra.py) dejan cogidos los archivos del contenido: con una abierta, este editor no podria guardar
+    if (Get-CimInstance Win32_Process -Filter "Name='UnrealEditor-Cmd.exe'" | Where-Object { $_.CommandLine -match 'saveddirsuffix=sombra' }) {
+        Write-Output 'Hay un editor sombra abierto: cierralo antes (py tools/unreal/remoto/sombra.py cerrar).'
+        exit 1
+    }
 }
 
 if (-not (Test-ZenListo)) {
@@ -50,5 +58,6 @@ if (-not (Test-ZenListo)) {
     Write-Output 'ZenServer ya estaba listo.'
 }
 
+if ($SoloZen) { exit 0 }
 Start-Process -FilePath $Editor -ArgumentList @("`"$Proyecto`"", $Mapa)
 Write-Output 'Editor lanzado.'

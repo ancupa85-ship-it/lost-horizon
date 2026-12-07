@@ -46,6 +46,13 @@ def sin_freno():
 def mundo():
     return unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
 
+def reloj():
+    """Segundos del mundo (los mismos con que espera el ejecutor). En el editor de siempre corren como los del reloj
+    de pared; en la sombra (reloj a paso fijo) el juego va más deprisa que la pared, y lo que se mide en segundos de
+    juego (cuánto anda, cuánto tarda en verte) tiene que medirse con este."""
+    w = mundo()
+    return unreal.GameplayStatics.get_real_time_seconds(w) if w else time.time()
+
 def director():
     w = mundo()
     if not w:
@@ -140,10 +147,38 @@ def reparador_cercano():
 
 # ---------------------------------------------------------------- resultados
 
-R = {'estado': 'preparando', 'prueba': '', 'resultados': [], 't0': time.time(), 'h': None, 'gen': None, 'espera': None}
+R = {'estado': 'preparando', 'prueba': '', 'resultados': [], 't0': time.time(), 'h': None, 'gen': None, 'espera': None, 'tiempos': [], 'sin_mirar': []}
 builtins._tarsis_pruebas = R
 
+# La «sombra» (remoto/sombra.py) es el editor sin ventana, sin gráfica y sin sonido, con el reloj a paso fijo: pasa la
+# lógica deprisa, pero no puede dar por buenas las comprobaciones que miran si algo se pinta o suena, ni unas pocas que
+# dependen del tiempo real. Esas, cuando allí no salen, no cuentan ni como PASA ni como FALLA: quedan «sin mirar» y se
+# pasan en el editor con ventana (repaso.py --ventana, o la batería entera del cierre). Van por el principio del nombre.
+SOMBRA = '-nullrhi' in str(unreal.SystemLibrary.get_command_line()).lower()
+_FINAL = ['la tarjeta se dibuja en pantalla', 'el parte se dibuja']
+SOLO_VENTANA = {
+    'zona': ['la gotera suena'],
+    'musica': ['suenan las tres capas', 'la tensión sube', 'la alerta entra'],
+    'final': ['el parte se dibuja', 'la música sigue en bucle'],
+    'calabozo': ['tanda 36: la pregunta sale en su caja'],
+    'mira': ['sin apuntar, el dardo va al centro', 'apuntando, el dardo sigue al centro'],     # el centro de la pantalla
+    'jefatura': ['la caja de conversación se dibuja', 'la hoja se dibuja'],
+    'final_mar': _FINAL, 'final_incendio': _FINAL, 'final_seneca': _FINAL, 'final_ninive': _FINAL, 'final_rota': _FINAL,
+    'interfaz': ['la rosa de rumbos se pinta', 'a nueve metros la marca', 'al cambiar el objetivo, el panel lo anuncia', 'la página se pinta',
+                 'la pestaña siguiente es', 'cuando su voz sube, la interfaz se aparta', 'y lo que ella dice sale sin caja', 'cuando pasa, la interfaz vuelve'],
+    'prologo': ['la escena PROLOGO del F1 lo empieza', 'el mus: la mesa se pinta', 'y todas las voces pedidas están en el contenido'],
+    # estas no son de imagen: con el reloj a paso fijo (combate2) o sin gráfica (papeles, clamor) salen distintas, sin
+    # causa averiguada todavía (07-12-2026). Hasta entonces se miran con ventana
+    'combate2': ['dos en alerta: uno fija y otro flanquea', 'el punto de flanqueo no esta a oscuras'],
+    'papeles': ['y enseñándolos, pasa'],
+    'clamor': ['no ha puesto la base en alarma', 'y ninguno ha dado la alarma al volver en sí'],
+}
+
 def check(nombre, ok, detalle=''):
+    if SOMBRA and not ok and any(nombre.startswith(x) for x in SOLO_VENTANA.get(R['prueba'], ())):
+        R['sin_mirar'].append([R['prueba'], nombre])
+        unreal.log('[Pruebas] SOMBRA %s / %s  (queda para el editor con ventana)' % (R['prueba'], nombre))
+        return
     R['resultados'].append((R['prueba'], nombre, bool(ok), str(detalle)))
     unreal.log('[Pruebas] %s  %s / %s  %s' % ('PASA ' if ok else 'FALLA', R['prueba'], nombre, detalle))
 
@@ -431,8 +466,8 @@ def prueba_cuerpo():
     check('lo dice él: "¿ese de ahí está en el suelo?"', obs.get_actor_label()[8:].lower() + '_cuerpo' in list(d.get_editor_property('voice_log')), list(d.get_editor_property('voice_log'))[-4:])
     check('sin cartel "HA VISTO A..."', 'EN EL SUELO' not in str(d.get_editor_property('message')), str(d.get_editor_property('message'))[:40])
     agach = 0.0
-    t0 = time.time()
-    while time.time() - t0 < 8.0 and estado(obs) != 'ALERT':
+    t0 = reloj()
+    while reloj() - t0 < 8.0 and estado(obs) != 'ALERT':
         agach = max(agach, obs.get_editor_property('body_check_t'))
         yield 0.1
     check('se agacha sobre el cuerpo', agach > 1.0, '%.1f s' % agach)
@@ -600,8 +635,8 @@ def prueba_guardias():
     unreal.GameplayStatics.get_player_controller(mundo(), 0).reset_ignore_move_input()
     yield 0.2
     n0 = d.get_editor_property('player_steps')
-    t0 = time.time()
-    while time.time() - t0 < 2.0 and p.get_actor_location().x < 2000:
+    t0 = reloj()
+    while reloj() - t0 < 2.0 and p.get_actor_location().x < 2000:
         # por el pasillo central del barracón, en un solo sentido. La entrada se da en CADA fotograma: si se da
         # cada 0,03 s y el juego va a más de 60 fps, entre medias frena y el jugador apenas avanza (17 cm/s)
         p.add_movement_input(V(1, 0, 0), 1.0); yield 0.0
@@ -1993,8 +2028,8 @@ def prueba_anillo():
     check('cada uno tiene su voz', not faltan, faltan)
     c0 = gs['Carmona'].get_actor_location()
     pisan = set()
-    t1 = time.time() + 14.0
-    while time.time() < t1:
+    t1 = reloj() + 14.0
+    while reloj() < t1:
         for n, g in gs.items():
             l = g.get_actor_location()
             if abs(l.y - 5700) < 330 and -1800 < l.x < 9000:
@@ -2381,17 +2416,17 @@ def _barrido_de_pie(a, b):
 def _anda(destino, tmax=8.0):
     """Anda de verdad (entrada de movimiento en cada fotograma) hasta destino; False si se atasca o se acaba el tiempo."""
     p = jugador()
-    t0 = time.time(); ult, tu = p.get_actor_location(), t0
-    while time.time() - t0 < tmax:
+    t0 = reloj(); ult, tu = p.get_actor_location(), t0
+    while reloj() - t0 < tmax:
         l = p.get_actor_location()
         dv = V(destino.x - l.x, destino.y - l.y, 0)
         if dv.length() < 60:      # 60 cm: con el editor en segundo plano (3-8 fps) cada fotograma avanza mucho y se pasa
             return True
         p.add_movement_input(dv.normal(), 1.0, True)
-        if time.time() - tu > 2.5:
+        if reloj() - tu > 2.5:
             if (l - ult).length() < 15:
                 return False
-            ult, tu = l, time.time()
+            ult, tu = l, reloj()
         yield 0.0
     return False
 
@@ -3303,9 +3338,9 @@ def prueba_tercera():
     cuerpo = ([c for c in jugador().get_components_by_class(unreal.SkeletalMeshComponent) if c.get_name().startswith('CuerpoCuttlas')] or [None])[0]
     def saltos(accion):
         prev, cam_max, pel_max = None, 0.0, 0.0
-        t0 = time.time()
+        t0 = reloj()
         accion()
-        while time.time() - t0 < 0.7:
+        while reloj() - t0 < 0.7:
             yield 0.0
             z = (cm.get_camera_location().z, cuerpo.get_socket_location('pelvis').z if cuerpo else 0.0)
             if prev:
@@ -5841,13 +5876,13 @@ def _velocidad(segundos=1.2, correr=False):
     if correr:
         d.simulate_key('LeftShift', True, False)
     yield 0.05
-    t0 = time.time(); a = None; ta = 0.0
-    while time.time() - t0 < segundos:
+    t0 = reloj(); a = None; ta = 0.0
+    while reloj() - t0 < segundos:
         p.add_movement_input(V(1, 0, 0), 1.0)
-        if a is None and time.time() - t0 > segundos - 0.6:
-            a, ta = p.get_actor_location(), time.time()
+        if a is None and reloj() - t0 > segundos - 0.6:
+            a, ta = p.get_actor_location(), reloj()
         yield 0.0
-    b, tb = p.get_actor_location(), time.time()
+    b, tb = p.get_actor_location(), reloj()
     if correr:
         d.simulate_key('LeftShift', False, True)
     yield 0.2
@@ -8098,6 +8133,7 @@ def _siguiente():
     if PRUEBAS:
         fn = PRUEBAS.pop(0)
         R['prueba'] = fn.__name__.replace('prueba_', '')
+        R['tiempos'].append([R['prueba'], time.time()])     # cuándo empieza cada una: repaso.py saca de aquí lo que tarda
         R['gen'] = fn() if fn in (_arranque, _textos) else _limpieza(fn)
         R['espera'] = None
         return True
