@@ -128,3 +128,30 @@ prueba: no sustituye ninguna voz del juego.**
   (`audio_prompt_path` en `tools/sonido/prueba_voz_chatterbox.py`). Con eso, generar las 126 frases de los guardias
   serían unos 40 minutos de CPU.
 - **Kokoro-82M** no se ha probado: Chatterbox ha funcionado a la primera en español y Kokoro no clona voces.
+
+## El doblaje: una voz de base y un reparto (preparado, a la espera de la voz de Andres)
+
+Andres presta su voz como base. `tools/sonido/doblaje.py` saca de ella una voz distinta para cada guardia, como haría
+un doblador, y no la misma voz con un filtro:
+
+1. De la grabación de base hace una **muestra por personaje**, cambiándole por separado el tamaño de la voz
+   (formantes), la altura y el ritmo con Rubber Band (ffmpeg). El sargento Ibarra, más grande y grave; Ramos, que
+   tiene diecinueve años, más pequeño y agudo.
+2. **Chatterbox clona esa muestra** y dice la frase con ella: la voz la rehace entera el modelo, así que suena a otra
+   persona y no a la base estirada.
+3. Cada uno lleva su manera de decir (emoción, paso, variación de Chatterbox) y un retoque final de color y ritmo.
+4. Recorte de silencios y filtro de radio en las frases por radio, los mismos de `generar_voces.py`.
+
+El reparto (`REPARTO` en el guion) tiene los diez: Ibarra, Moya, Peris, Vega, Ramos, el centinela, Lobato, Sanz,
+Carmona y la central. Probado con la voz que trae el modelo: una frase de cada uno, todas se entienden (Whisper las
+transcribe bien) y las muestras van de 130 Hz (el centinela) a 168 Hz (Ramos) sobre una base de 147 Hz.
+
+    PY=C:\LostHorizon\audio-libre\chatterbox-venv\Scripts\python.exe
+    $PY tools/sonido/doblaje.py prueba sanz ibarra ramos    (tres frases de cada uno)
+    $PY tools/sonido/doblaje.py todo --al-juego             (todas, y a assets/unreal/sonidos)
+    $PY tools/sonido/doblaje.py hoja                        (C:\LostHorizon\audio-libre\doblaje.html)
+
+Las grabaciones de Andres se buscan en `C:\LostHorizon\voz-andres` (también en `C:\LostHorizon\audio-libre\voz`); se
+elige la más limpia y de ella los once segundos con más voz. **Son suyas y solo para esto: no van a git ni a Drive.**
+Nada entra en el juego hasta que él oiga a Sanz y a dos más y dé el visto bueno. Lo que el sistema no cambia es el
+acento: es el que le salga al modelo con la muestra.
