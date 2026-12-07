@@ -9,6 +9,10 @@ import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CARPETA = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'assets', 'unreal', 'sonidos')
+# Solo en el PC de Andres: los sonidos montados con el lote de Sonniss (tools/sonido/audio_libre.py montar-sonniss). Su
+# licencia no deja repartirlos, así que no están en el repositorio; si la carpeta existe, el wav de ahí con el mismo
+# nombre se importa en lugar del de assets/unreal/sonidos.
+SONNISS = 'C:/LostHorizon/sonniss/montados'
 DEST = '/Game/Tarsis/Sonidos'
 # Los tres últimos son los que ambiente.py coloca en el nivel: si al reimportar perdieran el bucle, la gotera, la radio
 # y el fluorescente sonarían una vez y callarían hasta volver a ejecutar ambiente.py.
@@ -24,7 +28,8 @@ def importar(solo=None):
         if solo and f[:-4] not in solo:
             continue
         t = unreal.AssetImportTask()
-        t.set_editor_property('filename', os.path.join(CARPETA, f))
+        propio = os.path.join(SONNISS, f)
+        t.set_editor_property('filename', propio if os.path.exists(propio) else os.path.join(CARPETA, f))
         t.set_editor_property('destination_path', DEST)
         t.set_editor_property('automated', True)
         t.set_editor_property('replace_existing', True)

@@ -1,0 +1,12 @@
+{
+ "nota": "Qué pista del lote GDC 2026 de Sonniss va en cada sonido del juego, SOLO EN ESTE PC. Aquí van nombres y cortes, nunca el audio: la licencia de Sonniss deja usarlo en el juego sin citar, pero no repartir los ficheros, y este repositorio es público. Lo lee tools/sonido/audio_libre.py (montar-sonniss) y lo montado queda en C:/LostHorizon/sonniss/montados, de donde lo coge tools/unreal/sonidos.py por encima de la grabación CC0 del repositorio. Mismos campos que audio_libre.json; «sonniss» es un trozo del nombre de la pista.",
+ "sonidos": [
+  {"nombre": "mar", "sonniss": "Soft Waves Cliffs", "desde": 100, "hasta": 160, "bucle": true, "cruce": 3.0, "pasaaltos": 50, "rms": 0.07},
+  {"nombre": "fuego", "sonniss": "24 Campfire", "desde": 14, "hasta": 50, "bucle": true, "cruce": 1.5, "pasaaltos": 60, "tope": -9},
+  {"nombre": "generador", "sonniss": "Diesel Engine Boat", "desde": 11, "hasta": 25, "bucle": true, "cruce": 1.0},
+  {"nombre": "puerta_blindada", "sonniss": "StairWellDoor01", "desde": 0.0, "hasta": 1.3, "sale_ms": 300},
+  {"nombre": "ladrido", "sonniss": "Dog Barks", "desde": 0.2, "hasta": 0.55, "sale_ms": 60},
+  {"nombre": "papel", "sonniss": "Slow Page Turns", "desde": 6.62, "hasta": 7.9, "entra_ms": 20, "sale_ms": 120},
+  {"nombre": "candado", "sonniss": "Tinkering Antique Lock", "desde": 3.25, "hasta": 3.75, "sale_ms": 40}
+ ]
+}

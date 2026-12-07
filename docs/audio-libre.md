@@ -13,16 +13,33 @@ Lo que se baja es la **escucha previa de alta calidad** de Freesound (ogg a 44,1
 original pide iniciar sesión con una cuenta. Para ambiente y efectos de un prototipo sobra; si un día se quiere el
 original, es el mismo número de Freesound y basta volver a montar.
 
-**Sonniss GDC 2026** se ha mirado y **no se ha usado todavía**:
+**Sonniss GDC 2026: siete sonidos, solo en el PC de Andres** (07-12-2026).
 
-- Son 7,47 GB en cinco zip (`Sonniss.com-GDC2026-GameAudioBundle1of5.zip` … `5of5.zip`, en gdc.sonniss.com). La
-  descarga está detrás de una comprobación de «no soy un robot» que un guion no debe saltarse: hay que bajarlos a mano
-  desde el navegador.
-- Su licencia deja usarlos en juegos sin citar, pero **no deja repartir los ficheros**: con el repositorio público, lo
-  que venga de Sonniss se queda solo en el PC (como las voces), no va a git.
-- De sus 346 pistas, a Tarsis le sirven unas ocho (el índice está en `C:\LostHorizon\audio-libre\gdc2026_tracklist.csv`):
-  olas suaves en acantilado y en playa de guijarros, grillos de bosque, zumbido de bombilla, hoguera, ladridos, puerta
-  metálica de escalera y dos vientos.
+- Son 7,47 GB en cinco zip (`Sonniss.com-GDC2026-GameAudioBundle1of5.zip` … `5of5.zip`, de gdc.sonniss.com), bajados
+  desde el navegador con la página abierta por Andres. Están en `C:\LostHorizon\sonniss`.
+- Su licencia deja usarlos en juegos sin citar, pero **no deja repartir los ficheros**. El repositorio es público, así
+  que de Sonniss aquí solo hay nombres de pista y cortes (`tools/sonido/audio_sonniss.json`), nunca audio. En el
+  repositorio sigue la grabación CC0 de Freesound; quien lo clone tiene el juego completo con ella.
+- `audio_libre.py montar-sonniss` saca cada pista del zip, la trata con las mismas reglas (corte, bucle, nivel del
+  sintetizado) y la deja en `C:\LostHorizon\sonniss\montados` con el nombre del sonido del juego.
+  `tools/unreal/sonidos.py` importa el wav de esa carpeta por encima del de `assets/unreal/sonidos` cuando existe.
+- `audio_libre.py escucha-sonniss` hace `C:\LostHorizon\audio-libre\escucha_sonniss.html`: sintetizado, Freesound y
+  Sonniss, uno al lado del otro.
+
+| Sonido del juego | Pista de Sonniss | De quién | Tramo |
+|---|---|---|---|
+| `mar` | WATRWave_Soft Waves Cliffs (Rocky Coast of Norway) | Just Sound Effects | 100–160 s, bucle |
+| `fuego` | 24 Campfire, Dropping Fresh Pine Branches in Fire (Campfire - Bonfire FX) | Ivo Vicic | 14–50 s, bucle, chasquidos redondeados a −9 dB |
+| `generador` | BOATMotr_Diesel Engine Boat Idle Steady Rpm (Public Spaces) | Epic Stock Media | 11–25 s, bucle |
+| `puerta_blindada` | DOORMetl_StairWellDoor01 (USA Hotel) | InMotionAudio | 0–1,3 s (la apertura) |
+| `ladrido` | ANMLDog_Dog Barks, Multiple, Indoors (Dog Vocalisations Vol. 1) | 344 Audio | el primer ladrido |
+| `papel` | PAPRMisc_Antique Books Slow Page Turns 6 (Antique Books) | 344 Audio | una hoja, 6,6–7,9 s |
+| `candado` | METLMvmt_Tinkering Antique Lock (Antique Small Metals) | 344 Audio | el chasquido final, 3,25–3,75 s |
+
+Miradas y **descartadas**: los grillos de bosque (el espectrograma enseña cantos de pájaro todo el rato, y en Tarsis es
+noche cerrada), el zumbido de bombilla (es un soplido ancho, no el zumbido de un fluorescente), y los vientos (uno es de
+chimenea, otro sintetizado y los otros dos traen chapas o tráfico). Esos siguen con la grabación de Freesound.
+Como todo lo demás, están elegidas **sin oírlas**, por nombre, medidas y espectrograma: Andres las juzga en la hoja.
 
 ## Cómo se hace
 

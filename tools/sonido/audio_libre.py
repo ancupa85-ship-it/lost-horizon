@@ -17,6 +17,15 @@ Con la sesión abierta en Freesound se puede bajar el original del mismo número
     python audio_libre.py tabla                   (la tabla de licencias, en markdown)
     python audio_libre.py escucha                 (una página para oír cada sonido antes y después)
 
+Segunda fuente, solo en este PC: el lote GDC 2026 de Sonniss (gratis para juegos, sin cita, pero NO se puede repartir, y
+el repositorio es público). Los zip, lo que se saca de ellos y los wav montados viven en C:/LostHorizon/sonniss y no
+entran nunca en git: en el repositorio queda la grabación CC0 de Freesound con el mismo nombre, y tools/unreal/sonidos.py
+importa la de Sonniss por encima cuando la encuentra en esa carpeta. Qué pista va en cada sonido: audio_sonniss.json.
+
+    python audio_libre.py sacar                   (saca de los zip las pistas de audio_sonniss.json)
+    python audio_libre.py mirar sonniss:Soft Waves [desde hasta]
+    python audio_libre.py montar-sonniss [nombre ...]
+
 Hace falta numpy (en este PC: C:\\Users\\ancup\\ia-local\\whisper-venv\\Scripts\\python.exe) y ffmpeg.
 """
 import html, json, os, re, subprocess, sys, urllib.parse, urllib.request, wave
@@ -25,6 +34,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(AQUI))
 SONIDOS = os.path.join(REPO, 'assets', 'unreal', 'sonidos')
 MANIFIESTO = os.path.join(AQUI, 'audio_libre.json')
+MANIFIESTO_SONNISS = os.path.join(AQUI, 'audio_sonniss.json')
+SONNISS = r'C:\LostHorizon\sonniss'            # los zip de Sonniss, sus pistas y lo montado con ellas: solo en este PC
+MONTADOS = os.path.join(SONNISS, 'montados')
 CACHE = r'C:\LostHorizon\audio-libre'      # fuera del repo: lo bajado, los espectrogramas y la copia de los sintetizados
 SR = 44100
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
@@ -106,6 +118,61 @@ def bajar(num):
     return wav, d
 
 
+# ------------------------------------------------------------------ Sonniss (solo en este PC)
+def zips():
+    out = []
+    for c in (SONNISS, os.path.join(os.path.expanduser('~'), 'Downloads')):
+        if os.path.isdir(c):
+            out += [os.path.join(c, f) for f in sorted(os.listdir(c)) if f.startswith('Sonniss.com-GDC') and f.endswith('.zip')]
+    return out
+
+
+def pista(trozo):
+    """La pista de Sonniss cuyo nombre contiene «trozo»: (ruta del wav mono de 44,1 kHz, ficha). La saca del zip si hace falta."""
+    import csv, zipfile
+    orig = os.path.join(SONNISS, 'originales')
+    os.makedirs(orig, exist_ok=True)
+    hay = [f for f in os.listdir(orig) if trozo.lower() in f.lower() and f.lower().endswith('.wav') and not f.endswith('.mono.wav')]
+    if not hay:
+        for z in zips():
+            with zipfile.ZipFile(z) as zf:
+                for i in zf.infolist():
+                    base = os.path.basename(i.filename)
+                    if trozo.lower() in base.lower() and base.lower().endswith('.wav'):
+                        with zf.open(i) as src, open(os.path.join(orig, base), 'wb') as dst:      # solo ese fichero, con su nombre a secas
+                            while True:
+                                b = src.read(1 << 22)
+                                if not b:
+                                    break
+                                dst.write(b)
+                        hay = [base]
+                        break
+            if hay:
+                break
+    if len(hay) != 1:
+        raise SystemExit('Sonniss «%s»: %s' % (trozo, 'no está en los zip de %s' % SONNISS if not hay else 'hay varias: ' + ', '.join(hay)))
+    crudo = os.path.join(orig, hay[0])
+    mono = crudo[:-4] + '.mono.wav'
+    if not os.path.exists(mono):
+        canales = int(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=channels', '-of', 'csv=p=0', crudo],
+                                     capture_output=True, text=True).stdout.strip() or 2)
+        # las de cuatro canales son ambisónicas (formato B): el primero es el micrófono sin dirección
+        af = ['-af', 'pan=mono|c0=c0'] if canales >= 4 else ['-ac', '1']
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', crudo] + af + ['-ar', str(SR), '-c:a', 'pcm_s16le', mono], check=True)
+    d = {'id': hay[0], 'titulo': hay[0][:-4], 'autor': '', 'url': 'https://gdc.sonniss.com/', 'biblioteca': ''}
+    lista = os.path.join(CACHE, 'gdc2026_tracklist.csv')
+    if os.path.exists(lista):
+        for r in csv.DictReader(open(lista, encoding='utf-8', errors='replace')):
+            if r['FILENAME'].strip() == hay[0]:
+                d.update(autor=r['SUPPLIER'], url=r['URL'], biblioteca=r['LIBRARY NAME'])
+    return mono, d
+
+
+def fuente(e):
+    """De dónde sale un sonido del manifiesto: Freesound (fs) o Sonniss (sonniss)."""
+    return pista(e['sonniss']) if 'sonniss' in e else bajar(e['fs'])
+
+
 def leer(ruta):
     import numpy as np
     with wave.open(ruta, 'rb') as w:
@@ -162,7 +229,8 @@ def golpes(x, umbral_db=-30.0, hueco_ms=120):
 
 def mirar(num, desde=None, hasta=None):
     import numpy as np
-    wav, d = bajar(num)
+    wav, d = pista(num[8:]) if str(num).startswith('sonniss:') else bajar(num)
+    num = re.sub(r'[^A-Za-z0-9]+', '_', str(num))[:60]
     x = leer(wav)
     if desde is not None or hasta is not None:
         x = x[int((desde or 0) * SR):int(hasta * SR) if hasta else len(x)]
@@ -173,6 +241,10 @@ def mirar(num, desde=None, hasta=None):
     # por tramos de un décimo de la duración: para ver si es parejo o tiene cosas sueltas
     k = max(1, len(e) // 10)
     print('   por tramos (dB): ' + ' '.join('%.0f' % db(np.sqrt((e[i:i + k] ** 2).mean())) for i in range(0, k * 10, k)))
+    if len(x) > SR * 60:
+        # las largas, de diez en diez segundos: nivel medio y lo que sobresale (para buscar el tramo más parejo)
+        k = 200
+        print('   cada 10 s, rms/máx (dB): ' + ' '.join('%.0f/%.0f' % (db(np.sqrt((e[i:i + k] ** 2).mean())), db(e[i:i + k].max())) for i in range(0, len(e) - k + 1, k)))
     # bandas: grave (<200), media (200-2k), aguda (2k-8k), muy aguda (>8k)
     nf = 1 << int(np.log2(min(len(x), SR * 20)))      # potencia de dos: con otra longitud la FFT tarda medio minuto
     X = np.abs(np.fft.rfft(x[:nf])) ** 2
@@ -184,6 +256,9 @@ def mirar(num, desde=None, hasta=None):
         print('   golpes (%d): ' % len(g) + ' '.join('%.2f-%.2f' % (a, b) for a, b, _ in g[:40]))
     png = os.path.join(CACHE, 'espectros', '%s.png' % num)
     os.makedirs(os.path.dirname(png), exist_ok=True)
+    if desde is not None or hasta is not None:
+        wav = os.path.join(CACHE, '_m.wav')
+        escribir(wav, x)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-lavfi', 'showspectrumpic=s=1000x360:legend=0:scale=log:fscale=log:stop=16000', png], check=True)
     print('   espectrograma: ' + png)
 
@@ -256,7 +331,7 @@ def viejo(nombre):
 
 def montar_uno(e):
     import numpy as np
-    wav, d = bajar(e['fs'])
+    wav, d = fuente(e)
     x = leer(wav)
     a, b = e.get('desde', 0.0), min(e.get('hasta', len(x) / SR), len(x) / SR)
     if e.get('ajusta', not e.get('bucle')):
@@ -281,17 +356,24 @@ def montar_uno(e):
     if pico * g > 0.97:
         g = 0.97 / pico
     x = x * g
-    escribir(os.path.join(SONIDOS, e['nombre'] + '.wav'), x)
-    print('%-18s fs %-7s %5.2f s  pico %5.1f dB  rms %5.1f dB%s' % (e['nombre'], e['fs'], len(x) / SR, db(np.abs(x).max()), db(np.sqrt((x ** 2).mean())),
+    if 'tope' in e:
+        # chasquidos sueltos (una leña que salta) muy por encima del resto: se redondean a partir de «tope» dB
+        t = 10 ** (e['tope'] / 20.0)
+        r, m = 0.7 * t, np.abs(x)
+        x = np.where(m > r, np.sign(x) * (r + (t - r) * np.tanh((m - r) / (t - r))), x)
+    if 'sonniss' in e:
+        os.makedirs(MONTADOS, exist_ok=True)      # fuera del repositorio: lo de Sonniss no se reparte
+    escribir(os.path.join(MONTADOS if 'sonniss' in e else SONIDOS, e['nombre'] + '.wav'), x)
+    print('%-18s %-10s %5.2f s  pico %5.1f dB  rms %5.1f dB%s' % (e['nombre'], ('fs ' + str(e['fs'])) if 'fs' in e else 'Sonniss', len(x) / SR, db(np.abs(x).max()), db(np.sqrt((x ** 2).mean())),
                                                                 '' if v is not None else '  (nuevo)'))
 
 
-def manifiesto():
-    return json.load(open(MANIFIESTO, encoding='utf-8'))
+def manifiesto(sonniss=False):
+    return json.load(open(MANIFIESTO_SONNISS if sonniss else MANIFIESTO, encoding='utf-8'))
 
 
-def montar(nombres):
-    for e in manifiesto()['sonidos']:
+def montar(nombres, sonniss=False):
+    for e in manifiesto(sonniss)['sonidos']:
         if nombres and e['nombre'] not in nombres:
             continue
         montar_uno(e)
@@ -348,6 +430,37 @@ def escucha():
     print(p, '%.1f MB' % (len(pag) / 1e6))
 
 
+def escucha_sonniss():
+    """escucha_sonniss.html: cada sonido montado con Sonniss al lado del sintetizado y del de Freesound que sustituye."""
+    import base64
+
+    def oir(ruta, rep):
+        if not os.path.exists(ruta):
+            return '<small>no hay</small>'
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-i', ruta, '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '96k', '-f', 'mp3', '-'], capture_output=True, check=True)
+        return '<audio controls%s preload="none" src="data:audio/mpeg;base64,%s"></audio>' % (rep, base64.b64encode(r.stdout).decode('ascii'))
+
+    filas = []
+    for e in manifiesto(sonniss=True)['sonidos']:
+        _, d = pista(e['sonniss'])
+        viejo(e['nombre'])
+        rep = ' loop' if e.get('bucle') else ''
+        filas.append('<tr><td><b>%s</b>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s<br><small>%s · %s</small></td></tr>' % (
+            e['nombre'], ' <small>(bucle)</small>' if e.get('bucle') else '',
+            oir(os.path.join(CACHE, 'sintetizados', e['nombre'] + '.wav'), rep), oir(os.path.join(SONIDOS, e['nombre'] + '.wav'), rep),
+            oir(os.path.join(MONTADOS, e['nombre'] + '.wav'), rep), html.escape(d['titulo']), html.escape(d['autor']), html.escape(d['biblioteca'])))
+    pag = ('<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Tarsis: sonidos de Sonniss</title>'
+           '<style>body{font:15px system-ui;margin:24px;background:#16181b;color:#e6e6e6}td,th{padding:6px 10px;border-bottom:1px solid #333;vertical-align:middle;text-align:left}'
+           'audio{height:32px;width:220px}small{color:#aaa}</style>'
+           '<h2>Tarsis: los sonidos montados con el lote GDC 2026 de Sonniss</h2>'
+           '<p>El juego de este PC usa ya la columna «Sonniss». Si alguno te gusta menos que el de Freesound, dímelo y vuelve al anterior. '
+           'Los de bucle se repiten solos: así se oye si la costura se nota.</p>'
+           '<table><tr><th>Sonido</th><th>Sintetizado</th><th>Freesound (CC0)</th><th>Sonniss</th><th>Pista</th></tr>%s</table></html>') % ''.join(filas)
+    p = os.path.join(CACHE, 'escucha_sonniss.html')
+    open(p, 'w', encoding='utf-8').write(pag)
+    print(p, '%.1f MB' % (len(pag) / 1e6))
+
+
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     a = sys.argv[1:]
@@ -370,10 +483,22 @@ if __name__ == '__main__':
         for n in a[1:]:
             ficha(n)
     elif a[0] == 'mirar':
-        mirar(a[1], float(a[2]) if len(a) > 2 else None, float(a[3]) if len(a) > 3 else None)
+        if a[1].startswith('sonniss:'):      # el nombre puede llevar espacios: los números del final son desde/hasta
+            num = [float(v) for v in a[2:] if re.fullmatch(r'[0-9.]+', v)][-2:]
+            txt = ' '.join(a[1:len(a) - len(num)])
+            mirar(txt, *(num + [None, None])[:2])
+        else:
+            mirar(a[1], float(a[2]) if len(a) > 2 else None, float(a[3]) if len(a) > 3 else None)
     elif a[0] == 'montar':
         montar(a[1:])
+    elif a[0] == 'montar-sonniss':
+        montar(a[1:], sonniss=True)
+    elif a[0] == 'sacar':
+        for e in manifiesto(sonniss=True)['sonidos']:
+            print(e['nombre'], '<-', pista(e['sonniss'])[1]['titulo'])
     elif a[0] == 'tabla':
         tabla()
     elif a[0] == 'escucha':
         escucha()
+    elif a[0] == 'escucha-sonniss':
+        escucha_sonniss()
