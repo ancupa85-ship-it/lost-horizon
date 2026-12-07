@@ -1,0 +1,130 @@
+# Audio libre: grabaciones de verdad en vez de sintetizadas (tanda de audio, 07-12-2026)
+
+Hasta esta tanda **todo** el sonido de Tarsis salía de `tools/sonido/generar_*.py` (ruido filtrado y senos con numpy).
+Aquí se cambian 31 de esos sonidos por grabaciones y se añade uno nuevo, el mar. Gasto: cero. Sin GPU.
+
+## De dónde salen
+
+**Freesound, solo licencia Creative Commons 0** (dominio público: se puede usar, cambiar y repartir sin pedir permiso
+ni citar; aun así, abajo va la tabla con autor y enlace de cada una). Como el repositorio es público, CC0 es lo único
+que se puede subir sin dudas.
+
+Lo que se baja es la **escucha previa de alta calidad** de Freesound (ogg a 44,1 kHz), no el fichero original: el
+original pide iniciar sesión con una cuenta. Para ambiente y efectos de un prototipo sobra; si un día se quiere el
+original, es el mismo número de Freesound y basta volver a montar.
+
+**Sonniss GDC 2026** se ha mirado y **no se ha usado todavía**:
+
+- Son 7,47 GB en cinco zip (`Sonniss.com-GDC2026-GameAudioBundle1of5.zip` … `5of5.zip`, en gdc.sonniss.com). La
+  descarga está detrás de una comprobación de «no soy un robot» que un guion no debe saltarse: hay que bajarlos a mano
+  desde el navegador.
+- Su licencia deja usarlos en juegos sin citar, pero **no deja repartir los ficheros**: con el repositorio público, lo
+  que venga de Sonniss se queda solo en el PC (como las voces), no va a git.
+- De sus 346 pistas, a Tarsis le sirven unas ocho (el índice está en `C:\LostHorizon\audio-libre\gdc2026_tracklist.csv`):
+  olas suaves en acantilado y en playa de guijarros, grillos de bosque, zumbido de bombilla, hoguera, ladridos, puerta
+  metálica de escalera y dos vientos.
+
+## Cómo se hace
+
+`tools/sonido/audio_libre.py` busca, mide, baja y monta. Qué grabación va en cada sonido y cómo se trata está en
+`tools/sonido/audio_libre.json`. Cada sonido se escribe **con el mismo nombre** en `assets/unreal/sonidos`, así que el
+juego lo usa sin tocar el código; `tools/unreal/sonidos.py` lo importa.
+
+    python tools/sonido/audio_libre.py buscar "crickets night" --dur 20 180
+    python tools/sonido/audio_libre.py ficha 751470        (licencia, descripción, etiquetas)
+    python tools/sonido/audio_libre.py mirar 751470        (la baja, la mide y saca el espectrograma)
+    python tools/sonido/audio_libre.py montar              (escribe los wav del manifiesto)
+    python tools/sonido/audio_libre.py escucha             (página para oír antes y después)
+    python tools/sonido/audio_libre.py tabla               (la tabla de abajo)
+
+(En este PC, con `C:\Users\ancup\ia-local\whisper-venv\Scripts\python.exe`, que tiene numpy. Hace falta ffmpeg.)
+
+Lo que hace con cada grabación:
+
+- **Recorte.** De cada una se toma el tramo limpio. La lluvia tenía golpes sueltos de ciudad en el primer medio minuto:
+  se usa del segundo 41 al 69, que no tiene ninguno. El viento repetía un tramo de 62 s: se usa una sola vuelta.
+- **Bucle.** Los de ambiente funden el final con el principio (de 0,15 a 3 s, a igual potencia) para que no se note la
+  costura. Los que no son bucle se cortan en el instante más callado cerca del principio y del final, con fundido.
+- **Pasos.** De cada grabación de alguien andando se sacan tres pisadas sueltas (las de madera son las de bota militar
+  de un fichero con siete calzados).
+- **Limpieza.** Paso alto donde hay rumor grave que no pinta nada (grillos, lluvia, viento, mar, fuego). No ha hecho
+  falta DeepFilterNet ni Demucs: las elegidas ya venían limpias, y esas dos herramientas son para voz y para música.
+- **Nivel.** Cada sonido queda al nivel del sintetizado que sustituye (el nivel medio en los de ambiente, el pico en
+  los golpes), para no descuadrar la mezcla ni lo que el juego hace con el volumen.
+
+Los generadores ya no pisan una grabación: `generar_sonidos.py`, `generar_fuego.py` y `generar_clamor.py` se saltan los
+sonidos del manifiesto. Para volver a los sintetizados: `--sintetizados` al generador, o quitar el sonido del manifiesto.
+
+## El mar
+
+Sonido nuevo, `mar`: orilla de noche en Almería. Va en el nivel como `Son_Mar`, fuera del muro norte (2100, −5400),
+donde el bote y los juncos: se oye al llegar y se va perdiendo al entrar en la base (alcance 70 m, volumen 0,5).
+`tools/unreal/ambiente.py` lo coloca con los demás.
+
+## Qué grabación va en cada sonido
+
+| Sonido del juego | Grabación | Autor | Freesound | Licencia |
+|---|---|---|---|---|
+| `grillos` | Crickets chirping at Night 003 | Borgory | [751470](https://freesound.org/people/Borgory/sounds/751470/) | CC0 1.0 |
+| `viento` | Wind at night | David_0109 | [750028](https://freesound.org/people/David_0109/sounds/750028/) | CC0 1.0 |
+| `lluvia` | steady rain in the city.wav | roofusj | [217236](https://freesound.org/people/roofusj/sounds/217236/) | CC0 1.0 |
+| `fuego` | Crackling Fire | samarobryn | [414767](https://freesound.org/people/samarobryn/sounds/414767/) | CC0 1.0 |
+| `generador` | Diesel Power Generator.flac | qubodup | [189896](https://freesound.org/people/qubodup/sounds/189896/) | CC0 1.0 |
+| `fluorescente` | Flickering Fluorescent Light with Background Hum (Seamless Loop, 44100 Hz Mono) | kentspublicdomain | [777053](https://freesound.org/people/kentspublicdomain/sounds/777053/) | CC0 1.0 |
+| `gotera` | Water dripping mono clean | xkeril | [609772](https://freesound.org/people/xkeril/sounds/609772/) | CC0 1.0 |
+| `mar` | AMB_Ext_Seaside_WavesWater_ESP.wav | foongaz | [253287](https://freesound.org/people/foongaz/sounds/253287/) | CC0 1.0 |
+| `camion_motor` | Diesel Truck Idling Front.wav | ibirdfilm | [128160](https://freesound.org/people/ibirdfilm/sounds/128160/) | CC0 1.0 |
+| `paso_grava_1` | Footsteps outdoors gravel.wav | jedg | [505831](https://freesound.org/people/jedg/sounds/505831/) | CC0 1.0 |
+| `paso_grava_2` | Footsteps outdoors gravel.wav | jedg | [505831](https://freesound.org/people/jedg/sounds/505831/) | CC0 1.0 |
+| `paso_grava_3` | Footsteps outdoors gravel.wav | jedg | [505831](https://freesound.org/people/jedg/sounds/505831/) | CC0 1.0 |
+| `paso_cemento_1` | Footsteps on concrete | florianreichelt | [459964](https://freesound.org/people/florianreichelt/sounds/459964/) | CC0 1.0 |
+| `paso_cemento_2` | Footsteps on concrete | florianreichelt | [459964](https://freesound.org/people/florianreichelt/sounds/459964/) | CC0 1.0 |
+| `paso_cemento_3` | Footsteps on concrete | florianreichelt | [459964](https://freesound.org/people/florianreichelt/sounds/459964/) | CC0 1.0 |
+| `paso_hierba_1` | Hiking Boot Footsteps on Grass | Fission9 | [521587](https://freesound.org/people/Fission9/sounds/521587/) | CC0 1.0 |
+| `paso_hierba_2` | Hiking Boot Footsteps on Grass | Fission9 | [521587](https://freesound.org/people/Fission9/sounds/521587/) | CC0 1.0 |
+| `paso_hierba_3` | Hiking Boot Footsteps on Grass | Fission9 | [521587](https://freesound.org/people/Fission9/sounds/521587/) | CC0 1.0 |
+| `paso_madera_1` | Footsteps_Wood_Walk_Mono.wav | Nox_Sound | [543685](https://freesound.org/people/Nox_Sound/sounds/543685/) | CC0 1.0 |
+| `paso_madera_2` | Footsteps_Wood_Walk_Mono.wav | Nox_Sound | [543685](https://freesound.org/people/Nox_Sound/sounds/543685/) | CC0 1.0 |
+| `paso_madera_3` | Footsteps_Wood_Walk_Mono.wav | Nox_Sound | [543685](https://freesound.org/people/Nox_Sound/sounds/543685/) | CC0 1.0 |
+| `ladrido` | Single Dog Bark | kwahmah_02 | [277058](https://freesound.org/people/kwahmah_02/sounds/277058/) | CC0 1.0 |
+| `grunido` | 25 low growl | annieroze | [733320](https://freesound.org/people/annieroze/sounds/733320/) | CC0 1.0 |
+| `aullido` | 22_Lobo_aullando.wav | JoseAgudelo | [472402](https://freesound.org/people/JoseAgudelo/sounds/472402/) | CC0 1.0 |
+| `puerta_madera` | squeaky wooden door solid close.wav | CastIronCarousel | [216879](https://freesound.org/people/CastIronCarousel/sounds/216879/) | CC0 1.0 |
+| `puerta_blindada` | door metal big heavy close kinda slam thud echo offmic.wav | kyles | [406197](https://freesound.org/people/kyles/sounds/406197/) | CC0 1.0 |
+| `porton` | gate big rusty metal door garage open heavy creak rattle.flac | kyles | [637583](https://freesound.org/people/kyles/sounds/637583/) | CC0 1.0 |
+| `candado` | Padlock Closing | Rudmer_Rotteveel | [536413](https://freesound.org/people/Rudmer_Rotteveel/sounds/536413/) | CC0 1.0 |
+| `llaves` | Keys jingling | Lightnessko | [390324](https://freesound.org/people/Lightnessko/sounds/390324/) | CC0 1.0 |
+| `papel` | Paper Rustle | BenjaminNelan | [353125](https://freesound.org/people/BenjaminNelan/sounds/353125/) | CC0 1.0 |
+| `disparo` | gun lee enfield 303 rifle fire shot loud badass crispy.wav | kyles | [450852](https://freesound.org/people/kyles/sounds/450852/) | CC0 1.0 |
+| `claxon` | Truck Horn | danlucaz | [513741](https://freesound.org/people/danlucaz/sounds/513741/) | CC0 1.0 |
+
+## Lo que falta saber
+
+- **Están elegidas sin oírlas**: por descripción, valoración, descargas y medidas (nivel por tramos, picos sueltos,
+  reparto por bandas). Hay que escucharlas. La página `C:\LostHorizon\audio-libre\escucha.html` pone cada sonido antes
+  y después, con los bucles repitiéndose. Lo que no guste vuelve al sintetizado o se cambia por otra grabación.
+- Lo más dudoso a ciegas: el **ladrido** (corto, de perro sin raza indicada, y el del juego es un perro guardián), el
+  **aullido** (valorado con 3,5 sobre 5) y el **disparo** (un Lee-Enfield, no un CETME).
+- Siguen sintetizados: los pasos sobre metal (las grabaciones encontradas no dejan separar pisadas), reja, barrera,
+  taquilla, golpes, impactos, la radio, la música, el Clamor y el latido.
+- La prueba de voz de Sanz va aparte, abajo.
+
+## Prueba de voz: Sanz con Chatterbox Multilingual
+
+Una sola frase, como estaba pedido: «Le tengo localizado. Salga y enseñe el pase.» (`voz_seque_sanz_2`). **Es una
+prueba: no sustituye ninguna voz del juego.**
+
+- **Chatterbox Multilingual** (Resemble AI, licencia MIT, gratis) instalado en un entorno aparte,
+  `C:\LostHorizon\audio-libre\chatterbox-venv` (Python 3.11 con `uv`; el Python del sistema no se toca). Hubo que
+  añadir `setuptools<81`: sin él no carga la marca de agua que el modelo pone a todo lo que genera.
+- **Va en CPU**: el torch que instala no habla con la RTX 5070, y así la gráfica queda libre. No hace falta más: cargar
+  el modelo y generar la frase tarda unos 20 s por toma.
+- Dos tomas en `C:\LostHorizon\audio-libre\voz\`: `sanz_chatterbox_1.wav` (como viene) y `sanz_chatterbox_2.wav` (más
+  seca y pausada). Con la voz que trae el modelo, sin muestra de referencia.
+- Comprobación a ciegas: Whisper las transcribe como «Me tengo localizado, salga y enseña el pase» (la 1) y «Le tengo
+  localizado. Salga y enseña el pase» (la 2). Se entienden; la 2 es la más fiel.
+- Para oírlas junto a la voz de ahora: al final de la página `escucha.html`.
+- Para que Sanz tenga **voz propia** hace falta una muestra de 5 a 10 s de alguien que dé su permiso
+  (`audio_prompt_path` en `tools/sonido/prueba_voz_chatterbox.py`). Con eso, generar las 126 frases de los guardias
+  serían unos 40 minutos de CPU.
+- **Kokoro-82M** no se ha probado: Chatterbox ha funcionado a la primera en español y Kokoro no clona voces.

@@ -151,6 +151,9 @@ def sonidos():
     sonido('Son_Fluorescente', FLUORESCENTE, 'fluorescente', 0.35, 700.0, ('electrico',))
     sonido('Son_Radio', V(925, 2455, 100), 'radio_barracon', 0.45, 1900.0)
     sonido('Son_Gotera', V(1960, 2930, 30), 'gotera', 0.6, 900.0, ('lluvia',))
+    # tanda de audio (07-12-2026): el mar, fuera del muro norte, donde el bote y los juncos. Se oye al llegar y se
+    # pierde al entrar en la base (grabación CC0, tools/sonido/audio_libre.json)
+    sonido('Son_Mar', V(2100, -5400, 40), 'mar', 0.5, 7000.0)
 
 
 # ---------------------------------------------------------------- posprocesado de la zona

@@ -1,0 +1,39 @@
+{
+ "nota": "Qué grabación de Freesound (CC0) va en cada sonido del juego y cómo se trata. Lo lee tools/sonido/audio_libre.py. desde/hasta en segundos de la grabación; bucle: se funde el final con el principio (cruce, en segundos); los que no son bucle se cortan en el instante más callado cerca de desde/hasta; db: retoque sobre el nivel del sonido sintetizado que sustituye.",
+ "sonidos": [
+  {"nombre": "grillos", "fs": 751470, "desde": 10, "hasta": 52, "bucle": true, "cruce": 2.0, "pasaaltos": 800},
+  {"nombre": "viento", "fs": 750028, "desde": 2, "hasta": 44, "bucle": true, "cruce": 3.0, "pasaaltos": 40},
+  {"nombre": "lluvia", "fs": 217236, "desde": 41.5, "hasta": 69.5, "bucle": true, "cruce": 2.0, "pasaaltos": 120},
+  {"nombre": "fuego", "fs": 414767, "desde": 5, "hasta": 45, "bucle": true, "cruce": 1.5, "pasaaltos": 60},
+  {"nombre": "generador", "fs": 189896, "desde": 5, "hasta": 27, "bucle": true, "cruce": 1.0},
+  {"nombre": "fluorescente", "fs": 777053, "bucle": true, "cruce": 0.15},
+  {"nombre": "gotera", "fs": 609772, "desde": 0.6, "hasta": 20.6, "bucle": true, "cruce": 0.25, "ajusta": true, "margen": 0.4},
+  {"nombre": "mar", "fs": 253287, "desde": 20, "hasta": 74, "bucle": true, "cruce": 3.0, "pasaaltos": 50, "rms": 0.07},
+  {"nombre": "camion_motor", "fs": 128160, "desde": 3, "hasta": 27, "bucle": true, "cruce": 1.0},
+
+  {"nombre": "paso_grava_1", "fs": 505831, "desde": 1.29, "hasta": 1.62, "sale_ms": 60},
+  {"nombre": "paso_grava_2", "fs": 505831, "desde": 1.76, "hasta": 2.09, "sale_ms": 60},
+  {"nombre": "paso_grava_3", "fs": 505831, "desde": 2.20, "hasta": 2.52, "sale_ms": 60},
+  {"nombre": "paso_cemento_1", "fs": 459964, "desde": 2.86, "hasta": 3.14, "sale_ms": 60},
+  {"nombre": "paso_cemento_2", "fs": 459964, "desde": 5.08, "hasta": 5.34, "sale_ms": 60},
+  {"nombre": "paso_cemento_3", "fs": 459964, "desde": 5.64, "hasta": 5.92, "sale_ms": 60},
+  {"nombre": "paso_hierba_1", "fs": 521587, "desde": 0.07, "hasta": 0.44, "sale_ms": 60},
+  {"nombre": "paso_hierba_2", "fs": 521587, "desde": 0.76, "hasta": 1.07, "sale_ms": 60},
+  {"nombre": "paso_hierba_3", "fs": 521587, "desde": 3.02, "hasta": 3.34, "sale_ms": 60},
+  {"nombre": "paso_madera_1", "fs": 543685, "desde": 13.46, "hasta": 13.92, "sale_ms": 120},
+  {"nombre": "paso_madera_2", "fs": 543685, "desde": 14.63, "hasta": 15.09, "sale_ms": 120},
+  {"nombre": "paso_madera_3", "fs": 543685, "desde": 15.77, "hasta": 16.23, "sale_ms": 120},
+
+  {"nombre": "ladrido", "fs": 277058, "sale_ms": 40},
+  {"nombre": "grunido", "fs": 733320, "desde": 1.38, "hasta": 3.0, "sale_ms": 150, "entra_ms": 30},
+  {"nombre": "aullido", "fs": 472402, "sale_ms": 300},
+  {"nombre": "puerta_madera", "fs": 216879, "desde": 0.38, "hasta": 1.2, "sale_ms": 60, "entra_ms": 10},
+  {"nombre": "puerta_blindada", "fs": 406197, "desde": 0.05, "hasta": 2.3, "sale_ms": 400},
+  {"nombre": "porton", "fs": 637583, "desde": 0.45, "hasta": 4.6, "sale_ms": 500, "entra_ms": 30},
+  {"nombre": "candado", "fs": 536413, "desde": 0.0, "hasta": 0.32, "sale_ms": 40},
+  {"nombre": "llaves", "fs": 390324, "desde": 0.17, "hasta": 0.66, "sale_ms": 80},
+  {"nombre": "papel", "fs": 353125, "desde": 0.3, "hasta": 0.85, "sale_ms": 120, "entra_ms": 20},
+  {"nombre": "disparo", "fs": 450852, "desde": 0.28, "hasta": 0.8, "sale_ms": 200, "entra_ms": 1, "margen": 0.02},
+  {"nombre": "claxon", "fs": 513741, "desde": 0.06, "hasta": 0.6, "sale_ms": 60, "entra_ms": 5}
+ ]
+}

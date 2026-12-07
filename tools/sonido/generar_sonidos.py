@@ -25,6 +25,9 @@ def env(n, att, dec):
     return e
 
 def save(name, x, peak=0.8):
+    from grabados import grabado
+    if grabado(name):
+        return
     x = x / (np.max(np.abs(x)) + 1e-9) * peak
     os.makedirs(OUT, exist_ok=True)
     with wave.open(os.path.join(OUT, name + '.wav'), 'wb') as w:

@@ -13,6 +13,9 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 
 def guardar(nombre, x, pico):
+    from grabados import grabado
+    if grabado(nombre):
+        return
     m = max(abs(v) for v in x) or 1.0
     k = pico / m
     os.makedirs(OUT, exist_ok=True)
