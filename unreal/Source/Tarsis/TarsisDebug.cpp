@@ -62,7 +62,8 @@ namespace
 		{ TEXT("final_ninive"), TEXT("FINAL NINIVE: ante el control, con el pase y la verdad completa") },
 		{ TEXT("final_rota"), TEXT("FINAL LA CARRETERA DE ROTA: ante el control, con el expediente sin abrir") },
 		{ TEXT("clamor"), TEXT("EL CLAMOR: en mitad de la base, mirando al hangar (empieza al cerrar)") },
-		{ TEXT("latido"), TEXT("EL LATIDO: el aviso de al poco de entrar, aqui mismo") } };
+		{ TEXT("latido"), TEXT("EL LATIDO: el aviso de al poco de entrar, aqui mismo") },
+		{ TEXT("prologo"), TEXT("PROLOGO: El cuartelero (noche del 7 de noviembre de 1983), desde el principio") } };
 
 	ATarsisGuard* DbgGuard(UWorld* W, const TCHAR* Name)
 	{
@@ -592,6 +593,13 @@ bool ATarsisDirector::DebugScene(FName Scene)
 	UWorld* W = GetWorld();
 	const FString S = Scene.ToString();
 	auto Done = [this](const TCHAR* T) { ShowMessage(FString::Printf(TEXT("ESCENA DE PRUEBA: %s"), T), 4.0f); return true; };
+	if (S == TEXT("prologo"))
+	{
+		// el prologo entero, desde la tarjeta de 2026; al acabar (o saltarlo) se carga la mision
+		if (StartPrologue()) return true;
+		ShowMessage(TEXT("PRUEBAS: el prologo no puede empezar ahora"), 3.0f);
+		return false;
+	}
 	if (S == TEXT("rehen"))
 	{
 		// Lobato a cinco metros de la garita de Sanz, de cara a ella y quieto un rato; tu a su espalda (mantener E)

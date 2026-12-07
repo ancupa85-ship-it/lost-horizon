@@ -8,7 +8,7 @@ final y el parte. Se pasa fuera del editor:
 import io, os, re, sys
 
 CARPETA = r'C:\PruebaLumen\PruebaLumen\Saved\Pruebas'
-RUTAS = ['rota', 'ninive', 'mar_portillo', 'mar_bote', 'incendio', 'seneca_radio', 'seneca_alarcon', 'camion', 'captura']
+RUTAS = ['prologo', 'rota', 'ninive', 'mar_portillo', 'mar_bote', 'incendio', 'seneca_radio', 'seneca_alarcon', 'camion', 'captura']
 
 
 def leer(ruta):

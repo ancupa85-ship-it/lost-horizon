@@ -67,6 +67,14 @@ bool ATarsisDirector::ObjectivePlace(FVector& Where, FString& Name) const
 {
 	Where = FVector::ZeroVector;
 	Name.Reset();
+	if (bPrologue || bPrologueOver)
+	{
+		// en el prologo, adonde toca ir lo dice la escena
+		if (!bPrologue || ProTarget.IsZero()) return false;
+		Where = ProTarget;
+		Name = ProTargetName;
+		return true;
+	}
 	const FString Ctx = HintContext();
 	if (Ctx.IsEmpty() || Ctx == TEXT("celda")) return false;   // en la celda no hay adonde ir: hay que salir de ella
 	auto Point = [this, &Where](const TCHAR* Id)
@@ -161,6 +169,7 @@ bool ATarsisDirector::ObjectivePlace(FVector& Where, FString& Name) const
 bool ATarsisDirector::ObjectiveMarkerOn() const
 {
 	if (!bClearUiRule || ObjectiveMarkerMode <= 0 || bDone || bCine || bMovie || bCapturing) return false;
+	if (bPrologue) return !bProCard && !ProTarget.IsZero();
 	FVector W; FString N;
 	if (!ObjectivePlace(W, N)) return false;
 	if (ObjectiveMarkerMode == 1 && HintLevel(HintContext()) <= 0) return false;   // hasta que Control no te lo dice, no

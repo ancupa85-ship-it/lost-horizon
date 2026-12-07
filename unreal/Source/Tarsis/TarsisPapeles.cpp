@@ -138,6 +138,8 @@ FString ATarsisDirector::PapersModelNear() const
 		const FTarsisPoint* Pt = PointById(FName(M.Point));
 		if (Pt && NearPlayer(Pt->Pos, Pt->Radius + 20.0f)) return M.Who;
 	}
+	// prologo: el papel carbon del parte del 8 de noviembre lleva calcada la firma de Ibarra: es un modelo que va contigo
+	if (HasFlag(TEXT("papel_carbon"))) return FString(TEXT("Ibarra"));
 	return FString();
 }
 

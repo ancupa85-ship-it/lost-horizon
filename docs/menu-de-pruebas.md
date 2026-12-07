@@ -47,6 +47,9 @@ F1 y F2 eran del motor (vista de alambre y sin luz): el juego las quita al empez
   - final SÉNECA: ante la emisora de transmisiones;
   - final NÍNIVE: ante el control, con el pase y la verdad completa;
   - final LA CARRETERA DE ROTA: ante el control, con el expediente sin abrir.
+  - EL CLAMOR y EL LATIDO: lo de abajo clama (empieza al cerrar) y el aviso de al poco de entrar.
+  - PRÓLOGO: «El cuartelero» (noche del 7 de noviembre de 1983), desde la tarjeta de 2026. Al acabarlo o saltarlo
+    (la T en la primera tarjeta) se carga la misión. Ver `docs/prologo-cuartelero.md`.
 
 ## Puntos de control
 

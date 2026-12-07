@@ -142,7 +142,10 @@ void ATarsisDirector::CellAsk()
 	}
 	else if (CellStage == 1)
 	{
-		Q = Tx(TEXT("vidal_q2"), TEXT("\"Y usted que sabe de lo de abajo?\""));
+		// prologo: Ramos leyo la nota de J. Vidal sin que lo vieran y se lo conto al cabo; por eso no hay que ganarselo
+		Q = HasFlag(TEXT("pro_carta_leida")) && !HasFlag(TEXT("pro_carta_vista"))
+			? Tx(TEXT("vidal_q2_ramos"), TEXT("Vidal deja de rezar y te mira. \"Ramos me dijo que vendria alguien. Y usted que sabe de lo de abajo?\""))
+			: Tx(TEXT("vidal_q2"), TEXT("\"Y usted que sabe de lo de abajo?\""));
 		CellOptions[0] = Tx(TEXT("vidal_2a"), TEXT("\"Es combustible. Un deposito. Me lo dijo Ibarra.\""));
 		CellOptions[1] = !bKnows ? Tx(TEXT("vidal_2b"), TEXT("\"Que grita.\""))
 			: bCodecVoiceHeard ? Tx(TEXT("vidal_2b_voz"), TEXT("\"Que esta vivo y sufre. Lo he oido en una frecuencia que no existe.\""))
@@ -367,5 +370,6 @@ void ATarsisDirector::CellReset()
 	CellPrayT = 0.0f;
 	CellOkMask = CellLackMask = 0;
 	CellStage = CellFails = 0;
+	if (HasFlag(TEXT("pro_carta_leida")) && !HasFlag(TEXT("pro_carta_vista"))) CellStage = 1;   // prologo: Vidal ya se fia (por Ramos)
 	CellOpenT = CellAlertT = 0.0f;
 }

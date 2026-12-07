@@ -88,6 +88,16 @@ void ATarsisHUD::DrawHUD()
 		DrawDebug(D);
 		return;
 	}
+	if (D && D->bPrologue && D->bProCard)
+	{
+		// prologo: la tarjeta a pantalla completa (2026 y los rotulos de hora y lugar)
+		DrawPrologueCard(D);
+		DrawMenu(D);
+		DrawDebug(D);
+		return;
+	}
+	// en el prologo no hay HUD de sigilo: Julian es de la casa y va sin arma
+	const bool bPro = D && (D->bPrologue || D->bPrologueOver);
 	// tanda «Persona real» 5: mientras ella clama la interfaz se aparta (ni paneles ni marcas ni barra: lo que se ve es
 	// lo que pasa). Quedan sus palabras, los subtitulos, los carteles y las cajas que esperan una respuesta
 	const bool bQuiet = D && D->UiQuietNow > 0.5f;
@@ -95,7 +105,7 @@ void ATarsisHUD::DrawHUD()
 	DrawHiding(D);
 	DrawBox(D);
 	DrawBinoculars(D);
-	if (!bQuiet)
+	if (!bQuiet && !bPro)
 	{
 		DrawAim(D);
 		DrawItems(D);   // tanda I: el objeto en mano y el espejo
@@ -119,7 +129,7 @@ void ATarsisHUD::DrawHUD()
 	DrawExtras(D, bQuiet);
 	DrawRadioAsk(D);
 	DrawCellAsk(D);
-	DrawArmed(D);
+	if (!bPro) DrawArmed(D);
 	if (!bQuiet) DrawCodecRing(D);
 	DrawCodecLive(D);
 	DrawMindMap(D);
@@ -483,7 +493,7 @@ void ATarsisHUD::DrawObjective(ATarsisDirector* D)
 	if (D->bClearUiRule && !D->bDone)
 	{
 		// la hora de la noche, a la derecha de la cabecera: hay cosas que dependen de ella y no estaba en ningun sitio
-		const FString Clock = D->ClockText(D->MissionTime);
+		const FString Clock = D->HudClock();   // en el prologo, la hora de aquella noche
 		float CW = 60.0f * S, CH = 0.0f;
 		if (F) GetTextSize(Clock, CW, CH, F, 0.7f * S);
 		Text(Clock, X + PW - 14.0f * S - CW, Y + 8.0f * S, FLinearColor(0.62f, 0.68f, 0.62f, 0.9f), 0.7f * S);

@@ -74,6 +74,7 @@ void ATarsisDirector::AnswerAsk(int32 Option)
 	if (!bAsk || Option < 1 || Option > AskOptions.Num()) return;
 	if (AskId == AskAlarcon) { JefaturaAnswer(Option); return; }
 	if (AskId == FName(TEXT("radio"))) { SenecaAnswer(Option); return; }
+	if (AskId == FName(TEXT("prologo"))) { PrologueAnswer(Option); return; }
 	AskClose();
 }
 

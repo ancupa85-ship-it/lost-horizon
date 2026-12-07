@@ -143,6 +143,10 @@ void ATarsisDirector::SetupPlayer()
 	BindAll();
 	bPlayerReady = true;
 	bHasSave = UGameplayStatics::DoesSaveGameExist(TEXT("TarsisPartida"), 0);
+	// tanda «La noche antes»: la primera vez, en la partida de verdad, se empieza por el prologo (TarsisPrologo.cpp);
+	// si no, la mision recoge lo que Julian hizo aquella noche
+	if (PrologueWanted() && StartPrologue()) return;
+	PrologueCarry();
 	// entrada: sobrevuelo de la base; al acabar (o al saltarla) salen las instrucciones
 	// tanda 48: si esta el video de anime, va el; si no, el sobrevuelo
 	if (bPlayIntro && PlayIntroMovie()) return;
@@ -423,6 +427,10 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	if (CheckT > 0.0f) CheckT -= DeltaSeconds;
 	if (SubtitleT > 0.0f) SubtitleT -= DeltaSeconds;
 	if (ReportWait > 0.0f) { ReportWait -= DeltaSeconds; if (ReportWait <= 0.0f) { bReport = true; MessageT = 0.0f; } }
+	// tanda «La noche antes»: en el prologo no corre nada de la mision (deteccion, codec, relevos, Clamor...): solo el
+	// mundo y la escena. Lo que pasa a la mision 1 se coloca cuando los guardias ya estan en su sitio
+	if (bPrologue || bPrologueOver) { PrologueTick(C, DeltaSeconds); return; }
+	PrologueCarryTick();
 	PersonaRulesTick();           // tanda «Persona real»: las reglas que leen los guardias (el sueno de cada uno)
 	DetectTick();
 	HintTick();
@@ -635,6 +643,7 @@ static bool IsIbarra(const ATarsisGuard* G)
 FString ATarsisDirector::InteractPrompt() const
 {
 	if (bCapturing) return FString();
+	if (bPrologue || bPrologueOver) return ProloguePrompt();
 	// con la noche acabada o una conversacion abierta (Alarcon, la emisora) no hay nada que ofrecer con la E: antes
 	// asomaba debajo el aviso de lo que hubiera a mano («AFLOJAR UNA VALVULA» bajo las opciones de la emisora)
 	if (bDone || bAsk) return FString();
@@ -690,6 +699,7 @@ FString ATarsisDirector::InteractPrompt() const
 
 FString ATarsisDirector::Objective() const
 {
+	if (bPrologue || bPrologueOver) return ProGoal;
 	if (bDone) return Ending != ETarsisEnding::None ? EndingTitle() : Tx(TEXT("obj_fin"), TEXT("MISION CUMPLIDA"));
 	// el primero de la lista (mision1.json, «objetivos») cuya bandera esté puesta
 	for (const FTarsisObjective& O : Objectives)
@@ -701,6 +711,7 @@ FString ATarsisDirector::Objective() const
 
 void ATarsisDirector::Interact()
 {
+	if (bPrologue) { PrologueInteract(); return; }   // la E del cuartelero (TarsisPrologo.cpp)
 	if (bDone) { EndCardNext(); return; }   // tanda «Que tus actos cuenten»: de la tarjeta del final al parte
 	if (bCine) { SkipCine(); return; }
 	if (bPaper) { bPaper = false; return; }   // la hoja del expediente abierta: la E la cierra
@@ -814,6 +825,7 @@ void ATarsisDirector::Interact()
 
 void ATarsisDirector::KeypadKey(FKey Key)
 {
+	if (bPrologue && !bAsk) return;   // en el prologo las cifras solo contestan
 	// tanda I: sin ninguna eleccion abierta, las cifras 1-6 cambian el objeto en mano
 	if (ItemKeyAllowed())
 	{
@@ -1121,6 +1133,7 @@ void ATarsisDirector::Choose(int32 Option)
 		// la alianza va en una bandera para que se guarde con el punto de control: antes, al continuar otro dia, Ramos
 		// volvia a ser un guardia mas y el portillo de la marisma (el final EL MAR con el) quedaba cerrado para siempre
 		SetFlag(TEXT("ramos_aliado"));
+		PrologueRamosGives();   // y lo que se guardo la noche del 7 de noviembre (el telex, el papel carbon)
 		ShowMessage(Tx(TEXT("ramos_contigo"), TEXT("RAMOS ESTA CONTIGO\nTe da la llave del botiquin del veterinario (muro norte del patio este).\nSigue su ronda para que no le echen en falta, y ya no te delatara.\n\"Cuando tenga lo que ha venido a buscar, le espero en el portillo de la marisma.\"")), 9.0f);
 	}
 	else
@@ -1136,11 +1149,14 @@ void ATarsisDirector::Choose(int32 Option)
 
 FString ATarsisDirector::SideObjective() const
 {
+	if (bPrologue || bPrologueOver) return FString();
 	if (bGearTaken) return Tx(TEXT("sec_equipo"), TEXT("Sin equipo: tus cosas estan en el cajon de Peris, en la sala de guardia"));
 	if (bDone || !bRamosKnown) return FString();
 	if (bRamosAlly && CanLeave()) return Tx(TEXT("sec_portillo"), TEXT("Otra salida: Ramos te espera en el portillo de la marisma (muro oeste, patio suroeste)"));
 	if (bVetOpen) return bRamosAlly ? Tx(TEXT("sec_ramos_contigo"), TEXT("Ramos esta contigo: con el expediente, saldra por la marisma")) : FString();
 	if (bVetKey) return Tx(TEXT("sec_botiquin"), TEXT("Abre el botiquin del veterinario: muro norte del patio este"));
+	// prologo: falto al recuento del 8 de noviembre y sigue arrestado a cocina
+	if (HasFlag(TEXT("pro_falto_recuento"))) return Tx(TEXT("sec_ramos_cocina"), TEXT("Ramos, el cuartelero, esta arrestado a cocina y lleva la llave del botiquin: agarralo por la espalda"));
 	return Tx(TEXT("sec_ramos"), TEXT("Ramos, el cuartelero del barracon oeste, lleva la llave del botiquin: agarralo por la espalda"));
 }
 
@@ -1670,7 +1686,7 @@ void ATarsisDirector::ArmsTick(ACharacter* C, float DeltaSeconds)
 	if (!Arms) return;
 	// con dardos y las manos libres, la pistola sube a la vista; si no, baja y se oculta
 	// tanda L: tambien con el fusil en la mano, y siempre durante el golpe (revolverse, desarmar)
-	const bool bWant = (Darts > 0 || (ItemSel == 9 && PlayerRifleAmmo > 0) || StrikeT > 0.0f) && !bThirdShown && !bCine && !bDone && !bBinoculars && !bKeypad && !Dragged && !bMenu && !bReport && !bChoice && !bHiding && !bRiding;
+	const bool bWant = (Darts > 0 || (ItemSel == 9 && PlayerRifleAmmo > 0) || StrikeT > 0.0f) && !bPrologue && !bThirdShown && !bCine && !bDone && !bBinoculars && !bKeypad && !Dragged && !bMenu && !bReport && !bChoice && !bHiding && !bRiding;
 	ArmsShow = (StrikeT > 0.0f && !bThirdShown) ? 1.0f : FMath::FInterpConstantTo(ArmsShow, bWant ? 1.0f : 0.0f, DeltaSeconds, 3.5f);
 	const bool bVis = ArmsShow > 0.01f;
 	if (Arms->IsVisible() != bVis) Arms->SetVisibility(bVis, true);
@@ -3898,7 +3914,9 @@ TArray<FString> ATarsisDirector::MenuLines() const
 		return L;
 	}
 	L.Add(TEXT("REANUDAR"));
-	L.Add(bHasSave ? FString::Printf(TEXT("CARGAR PUNTO DE CONTROL%s"), CheckpointName.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" (%s)"), *CheckpointName))
+	// en el prologo no hay puntos de control: en su sitio, saltarlo (tambien se salta con la T en la primera tarjeta)
+	if (bPrologue) L.Add(TEXT("SALTAR EL PROLOGO   (empieza la mision)"));
+	else L.Add(bHasSave ? FString::Printf(TEXT("CARGAR PUNTO DE CONTROL%s"), CheckpointName.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" (%s)"), *CheckpointName))
 		: FString(TEXT("CARGAR PUNTO DE CONTROL (no hay)")));
 	L.Add(FString::Printf(TEXT("SENSIBILIDAD DEL RATON   < %.1f >"), OptSensitivity));
 	L.Add(FString::Printf(TEXT("INVERTIR EJE Y   < %s >"), bOptInvertY ? TEXT("SI") : TEXT("NO")));
@@ -3979,7 +3997,8 @@ void ATarsisDirector::MenuActivate(int32 Dir)
 	{
 	case 0: if (Dir == 0) TogglePause(); return;
 	case 1:
-		if (Dir == 0 && bHasSave) { TogglePause(); LoadCheckpoint(); }
+		if (Dir == 0 && bPrologue) { TogglePause(); SkipPrologue(); }
+		else if (Dir == 0 && bHasSave) { TogglePause(); LoadCheckpoint(); }
 		return;
 	case 2: OptSensitivity = FMath::Clamp(FMath::RoundToFloat((OptSensitivity + 0.1f * Step) * 10.0f) / 10.0f, 0.2f, 3.0f); break;
 	case 3: bOptInvertY = !bOptInvertY; break;
@@ -4173,6 +4192,7 @@ void ATarsisDirector::BindAll()
 {
 	if (!InputComponent) return;
 	InputComponent->KeyBindings.Reset();
+	if (bPrologue) { PrologueBind(); return; }   // las teclas del cuartelero (TarsisPrologo.cpp)
 	InputComponent->BindKey(ActionKeys[0], IE_Pressed, this, &ATarsisDirector::ToggleCrouch);
 	if (ActionKeys[0] != EKeys::LeftControl) InputComponent->BindKey(EKeys::LeftControl, IE_Pressed, this, &ATarsisDirector::ToggleCrouch);
 	// tanda «Pulido + rehén»: la E pulsada es lo de siempre; mantenida por la espalda de un guardia, rehen (y al soltarla, lo sueltas)

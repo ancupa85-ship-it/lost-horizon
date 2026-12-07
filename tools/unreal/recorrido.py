@@ -128,7 +128,7 @@ def foto_estado():
     for k, fn in (('objetivo', lambda: limpio(d.objective())), ('secundario', lambda: limpio(d.side_objective())), ('aviso', lambda: limpio(d.interact_prompt())),
                   ('cartel', lambda: limpio(P('message')) if P('message_t') > 0.0 else ''), ('radio', lambda: limpio(P('radio')) if P('radio_t') > 0.0 else ''),
                   ('voz', voz), ('consejo', lambda: limpio(P('hint'))), ('base', lambda: int(d.base_state())),
-                  ('pos', lambda: [int(l.x), int(l.y), int(l.z)]), ('hora', lambda: str(d.clock_text(P('mission_time'))))):
+                  ('pos', lambda: [int(l.x), int(l.y), int(l.z)]), ('hora', lambda: str(d.hud_clock()))):
         try:
             out[k] = fn()
         except Exception as ex:
@@ -1045,8 +1045,169 @@ def ruta_captura():
     paso('cargar el punto de control funciona', ok and 'PARTIDA CARGADA' in str(P('message')), limpio(P('message'))[:200])
 
 
+def ruta_prologo():
+    """EL PROLOGO «El cuartelero» (noche del 7 al 8 de noviembre de 1983), entero y por el camino torcido: lees el sobre
+    de Vidal a escondidas, envidas mal en el mus, rescatas el télex, pasas con la contraseña cambiada, no prometes los
+    destellos, Moya te alumbra en el apagón, faltas al recuento y quemas el papel carbón. La batería (prueba_prologo)
+    juega el camino derecho."""
+    d = director()
+    tiene = lambda k: bool(director().prologue_has(k))
+    log = lambda: [str(x) for x in P('pro_log')]
+    def sitio(k):
+        for a, b in P('pro_spots').items():
+            if str(a) == k:
+                return b
+        return None
+    def junto_g(g, c, dd=125.0):
+        l = g.get_actor_location() if hasattr(g, 'get_actor_location') else g
+        v = V(c.x - l.x, c.y - l.y, 0.0)
+        n = max(v.length(), 1.0)
+        return salto(l.x + v.x / n * dd, l.y + v.y / n * dd, math.degrees(math.atan2(-v.y, -v.x)))
+    yield from hasta(lambda: P('cine') or P('mission_time') > 0.2, 10.0)
+    if P('cine'):
+        d.interact()
+        yield from espera(0.8)
+    d.set_editor_property('prologue_reload', False)   # al acabar no se carga la mision: la ruta acaba en la tarjeta
+    if unreal.GameplayStatics.does_save_game_exist('TarsisPrologo', 0):
+        unreal.GameplayStatics.delete_game_in_slot('TarsisPrologo', 0)
+    ok = d.debug_scene('prologo')
+    yield from espera(1.2)
+    exige('escena PROLOGO del F1: la tarjeta de 2026', ok and P('prologue') and P('pro_scene') == 1 and P('pro_card'), limpio(' / '.join(str(x) for x in P('pro_card_lines'))))
+    d.simulate_key('E')
+    ok = yield from hasta(lambda: P('pro_scene') == 2 and not P('pro_card'), 9.0)
+    exige('la E entra en la noche: 22:00, barracon oeste, el correo', ok, '%s; objetivo: %s' % (d.hud_clock(), d.objective()))
+    yield from espera(1.0)
+    c = pos()
+    paso('en medio del barracon te miran', str(d.prologue_watcher()) != '', 'te mira: %s' % d.prologue_watcher())
+    # a escondidas: un sitio desde el que nadie te vea
+    solo = False
+    for dx, dy in ((0, 1500), (0, -1500), (1500, 0), (-1500, 0), (1300, 1300), (-1300, -1300)):
+        salto(c.x + dx, c.y + dy)
+        yield from espera(0.3)
+        if str(d.prologue_watcher()) == '':
+            solo = True
+            break
+    paso('te apartas hasta que no te ve nadie', solo, 'en (%d, %d); te mira: «%s»' % (pos().x, pos().y, d.prologue_watcher()))
+    d.simulate_key('T')      # la tecla de interrogar: aqui, leer a escondidas (las partidas y opciones van apartadas: teclas de serie)
+    yield from espera(0.5)
+    if not tiene('carta_leida'):
+        nota('la T no ha leido el sobre (tecla cambiada?): se llama a la funcion')
+        d.prologue_secret()
+        yield from espera(0.5)
+    paso('lees el sobre sin remite a escondidas', tiene('carta_leida') and not tiene('carta_vista'), limpio(P('message'))[:200])
+    yield from espera(2.0)
+    for n in ('Peris', 'Vega', 'Carmona', 'Sanz', 'Moya', 'Ibarra'):
+        g = guardia(n)
+        junto_g(g, c)
+        yield from espera(0.4)
+        if P('ask'):
+            d.simulate_key('One')
+            yield from espera(0.4)
+        yield from usar('la carta de %s' % n, n.upper(), lambda n=n: n in [str(x) for x in P('pro_delivered')], 1.6)
+    junto_g(sitio('Vidal'), c, 150.0)
+    yield from espera(0.4)
+    if P('ask'):
+        d.simulate_key('One')
+        yield from espera(0.4)
+    yield from usar('el sobre sin remite, al cabo Vidal', 'VIDAL', lambda: 'Vidal' in [str(x) for x in P('pro_delivered')], 1.6)
+    if not tiene('mintio_lobato'):
+        junto_g(guardia('Lobato'), c)
+        ok = yield from hasta(lambda: P('ask'), 4.0)
+        paso('Lobato pregunta por su carta (retenida)', ok and 'RETENIDA' in str(P('ask_question')), limpio(P('ask_question')))
+        d.simulate_key('One')
+        yield from espera(0.5)
+    paso('le mientes a Lobato', tiene('mintio_lobato'))
+    ok = yield from hasta(lambda: P('pro_scene') == 3 and not P('pro_card'), 30.0)
+    exige('22:40: el mus en el cuerpo de guardia', ok, '%s; %s' % (d.hud_clock(), d.objective()))
+    ok = yield from hasta(lambda: P('ask'), 25.0)
+    paso('la sena de Peris', ok and 'labio' in str(P('ask_question')), limpio(P('ask_question')))
+    d.simulate_key('One')
+    ok = yield from hasta(lambda: tiene('carmona_vende'), 30.0)
+    paso('envidas (mal: iba de farol) y Moya compra a Carmona el puesto 4', ok and not tiene('mus_bien'), ' | '.join(log()[-3:]))
+    ok = yield from hasta(lambda: P('pro_scene') == 4 and not P('pro_card'), 25.0)
+    exige('23:40: de la cocina a transmisiones', ok, '%s; %s' % (d.hud_clock(), d.objective()))
+    cen = sitio('cenicero')
+    salto(cen.x + 260.0, cen.y)
+    mal = yield from anda(cen.x + 150.0, cen.y, 6.0)
+    ok = yield from hasta(lambda: any('telex arde' in x for x in log()), 25.0)
+    paso('el telex llega y Moya lo quema', ok and any('PUESTO 4. 03:00' in x for x in log()), (mal + ' ' if mal else '') + ' | '.join(log()[-3:]))
+    ok = yield from hasta(lambda: 'CENICERO' in str(director().interact_prompt()), 40.0)
+    yield from usar('esperas a quedarte solo y rescatas lo que queda', 'CENICERO', lambda: tiene('teletipo'), 1.0)
+    coc = sitio('cocina')
+    salto(coc.x, coc.y)
+    ok = yield from hasta(lambda: P('pro_scene') == 5 and not P('pro_card'), 12.0)
+    exige('01:00: el relevo, cafe a las cuatro torres', ok, '%s; %s' % (d.hud_clock(), d.objective()))
+    yield from espera(1.0)
+    for k, i in enumerate((1, 2, 3, 0)):
+        tq = sitio('torre_%d' % i)
+        salto(tq.x, tq.y)
+        ok = yield from hasta(lambda: P('ask'), 5.0)
+        q = limpio(P('ask_question'))
+        d.simulate_key('Two')
+        yield from espera(0.6)
+        if k == 2:
+            paso('la tercera torre devuelve «Tarifa»', P('ask') and 'Tarifa' in str(P('ask_question')), limpio(P('ask_question')))
+            d.simulate_key('One')
+            yield from espera(0.6)
+        paso('torre %s: santo y sena, y el termo' % ('NO', 'NE', 'SE', 'SO')[i], ok and i in list(P('pro_towers_done')), 'pregunta: «%s»' % q)
+        yield from espera(1.5)
+    paso('pasaste con la contrasena cambiada: te lo afean', tiene('santo_mal') and not tiene('santo_bien'), ' | '.join(log()[-2:]))
+    ok = yield from hasta(lambda: P('pro_scene') == 6, 12.0)
+    exige('01:30: chistan desde el portillo', ok, d.objective())
+    por = sitio('portillo')
+    salto(por.x + 220.0, por.y - 120.0)
+    ok = yield from hasta(lambda: P('ask'), 5.0)
+    paso('J. Vidal pide tres destellos a las tres', ok and 'tres destellos' in str(P('ask_question')), limpio(P('ask_question')))
+    d.simulate_key('Two')
+    yield from espera(0.6)
+    paso('no quieres saber nada', not tiene('prometio') and any('no has visto a nadie' in x for x in log()), ' | '.join(log()[-1:]))
+    ok = yield from hasta(lambda: P('pro_scene') == 7 and not P('pro_card'), 20.0)
+    exige('02:58: al pie de la torre del suroeste', ok, '%s; %s' % (d.hud_clock(), d.objective()))
+    ok = yield from hasta(lambda: P('power_off'), 20.0)
+    paso('03:02: se va la luz', ok and P('pro_step') == 1, d.hud_clock())
+    ok = yield from hasta(lambda: P('pro_step') == 2, 45.0)
+    paso('a oscuras, lo del portillo solo se oye', ok and log().count('[chapuzon]') == 2 and any('en el agua' in x for x in log()), ' | '.join(log()[-6:]))
+    moya = guardia('Moya')
+    visto = False
+    for _ in range(8):
+        l, f = moya.get_actor_location(), moya.get_actor_forward_vector()
+        salto(l.x + f.x * 380.0, l.y + f.y * 380.0)
+        yield from espera(0.8)
+        if tiene('moya_te_vio'):
+            visto = True
+            break
+    paso('te cruzas con la linterna de Moya', visto, ' | '.join(log()[-1:]))
+    salto(por.x + 600.0, por.y - 900.0)
+    ok = yield from hasta(lambda: P('pro_scene') == 9, P('prologue_blackout_seconds') + 20.0)
+    paso('03:38 y no estas en tu litera: faltas al recuento', ok and tiene('falto_recuento'), d.hud_clock())
+    ok = yield from hasta(lambda: P('pro_scene') == 10 and not P('pro_card'), 30.0)
+    exige('amanece en la jefatura: ha vuelto la luz', ok and P('day') and not P('power_off'), ' | '.join(log()[-3:]))
+    ok = yield from hasta(lambda: P('pro_step') == 1, 30.0)
+    paso('Alarcon dicta el parte de desercion', ok and any('desertor' in x for x in log()), d.objective())
+    a = P('alarcon_spot')
+    salto(a.x + 170.0, a.y + 230.0)
+    yield from espera(0.5)
+    yield from usar('el papel carbon, en la mesa', 'CARBON', lambda: P('ask'), 0.6)
+    d.simulate_key('Two')
+    yield from espera(0.6)
+    paso('a la estufa, como te han mandado', not tiene('papel_carbon') and P('pro_step') == 2, d.objective())
+    lit = sitio('litera')
+    salto(lit.x, lit.y)
+    yield from espera(0.5)
+    yield from usar('a tu litera: se acabo la guardia', 'TUMBARTE', lambda: P('pro_scene') == 11 and P('pro_card'), 1.0)
+    lineas = [str(x) for x in P('pro_card_lines')]
+    paso('2026: la tarjeta del final y lo que hiciste', any('veintidos dias' in x for x in lineas), limpio(' / '.join(lineas)))
+    yield from espera(1.0)
+    d.simulate_key('E')
+    yield from espera(0.8)
+    hueco = unreal.GameplayStatics.does_save_game_exist('TarsisPrologo', 0)
+    paso('la E acaba el prologo y queda escrito para la mision 1', not P('prologue') and P('prologue_over') and hueco, 'hecho: %s' % sorted(str(x) for x in P('pro_flags')))
+    if hueco:
+        unreal.GameplayStatics.delete_game_in_slot('TarsisPrologo', 0)
+
+
 RUTAS = {'rota': ruta_rota, 'ninive': ruta_ninive, 'mar_portillo': ruta_mar_portillo, 'mar_bote': ruta_mar_bote, 'incendio': ruta_incendio,
-         'seneca_radio': ruta_seneca_radio, 'seneca_alarcon': ruta_seneca_alarcon, 'camion': ruta_camion, 'captura': ruta_captura}
+         'seneca_radio': ruta_seneca_radio, 'seneca_alarcon': ruta_seneca_alarcon, 'camion': ruta_camion, 'captura': ruta_captura, 'prologo': ruta_prologo}
 
 
 # ---------------------------------------------------------------- ejecutor

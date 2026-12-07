@@ -23,6 +23,7 @@ private:
 	void DrawMessage(class ATarsisDirector* D);
 	void DrawObjective(class ATarsisDirector* D);
 	void DrawPrompt(class ATarsisDirector* D);
+	void DrawPrologueCard(class ATarsisDirector* D);   // TarsisPrologo.cpp
 	void DrawKeypad(class ATarsisDirector* D);
 	void DrawBinoculars(class ATarsisDirector* D);
 	void DrawAim(class ATarsisDirector* D);

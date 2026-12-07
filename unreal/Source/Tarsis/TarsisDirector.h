@@ -5655,4 +5655,159 @@ private:
 	void LatidoTick(float DeltaSeconds);
 	bool ClamorFree() const;                 // nada que lo impida ahora (ni cine, ni captura, ni duelo, ni un papel delante)
 
+	// ---------------------------------------------------------------- prologo «El cuartelero» (TarsisPrologo.cpp)
+	// Tanda «La noche antes» (06-12-2026). Guion: docs/prologo-cuartelero.md. Juegas como Julian Ramos, el cuartelero,
+	// la noche del 7 al 8 de noviembre de 1983: reparte el correo, lleva el cafe, da el santo y sena, y oye a oscuras lo
+	// que pasa en el portillo. Nadie le da el alto (es de la casa) y va desarmado. Lo que haga se guarda en el hueco
+	// «TarsisPrologo» y la mision 1 lo lee al empezar (banderas pro_*). Al acabar se carga el nivel de nuevo: la mision
+	// empieza limpia, como siempre.
+public:
+	/** En la partida empaquetada, la primera vez (sin el hueco «TarsisPrologo») se empieza por el
+	 *  prologo. En el editor no arranca solo: escena «PROLOGO» del F1 o StartPrologue(). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo")
+	bool bPrologueRule = true;
+	/** Al acabar el prologo (o saltarlo) se carga el nivel otra vez para empezar la mision. Apagado (pruebas), se queda
+	 *  en la tarjeta del final con bPrologueOver puesto. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo")
+	bool bPrologueReload = true;
+	/** Segundos que dura el apagon desde que se va la luz hasta el recuento de las 03:38. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo")
+	float PrologueBlackoutSeconds = 150.0f;
+	/** A que distancia (cm) y con que abertura (grados a cada lado) te alumbra la linterna de Moya en el apagon. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo")
+	float PrologueTorchReach = 900.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo")
+	float PrologueTorchCone = 28.0f;
+	/** Segundos que hay que quedarse en transmisiones, ya solo, para poder rescatar lo que queda del telex. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo")
+	float PrologueAshWait = 10.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	bool bPrologue = false;
+	/** El prologo ha acabado (hecho o saltado) y, si bPrologueReload esta apagado, no se ha cargado la mision. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	bool bPrologueOver = false;
+	/** Escena del guion (1 a 11; la 8 no esta montada) y paso dentro de ella. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	int32 ProScene = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	int32 ProStep = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	float ProT = 0.0f;
+	/** La hora de aquella noche, en segundos desde las 00:00. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	float ProClock = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	FString ProGoal;
+	/** Adonde toca ir (la marca de la rosa de rumbos) y como se llama el sitio. Cero si no hay adonde. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	FVector ProTarget = FVector::ZeroVector;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	FString ProTargetName;
+	/** Tarjeta a pantalla completa (2026, y los rotulos de hora y lugar entre escenas). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	bool bProCard = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TArray<FString> ProCardLines;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	float ProCardT = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	int32 ProCardFrames = 0;
+	/** Lo que Julian ha hecho esta noche (sin el «pro_» delante): carta_leida, carta_vista, mintio_lobato, mus_bien,
+	 *  carmona_vende, teletipo, santo_bien, santo_mal, prometio, destellos, moya_te_vio, falto_recuento, papel_carbon, medalla. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TArray<FName> ProFlags;
+	/** A quien le has dado ya su carta, y a que torres les has subido el cafe. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TArray<FString> ProDelivered;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TArray<int32> ProTowersDone;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	int32 ProFlashes = 0;
+	/** Lo que el prologo ha dicho por subtitulo o cartel, en orden (para las pruebas y la ruta). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TArray<FString> ProLog;
+	/** Los sitios de la escena: donde espera cada uno su carta, el pie de cada torre, la litera, el cenicero... */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TMap<FName, FVector> ProSpots;
+	/** Lo que pasa a la mision 1 desde el hueco «TarsisPrologo» (banderas pro_*), ya aplicado en esta partida. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TArray<FName> ProCarried;
+
+	/** Empieza el prologo ahora (escena 1). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")
+	bool StartPrologue();
+	/** Lo salta: se apunta como saltado y empieza la mision. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")
+	void SkipPrologue();
+	/** Salta a esa escena del guion (1, 2, 3, 4, 5, 6, 7, 9, 10 u 11). Para el F1, las pruebas y la ruta. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")
+	bool PrologueJump(int32 Scene);
+	/** La E del prologo. Devuelve si ha hecho algo. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")
+	bool PrologueInteract();
+	/** La tecla de leer a escondidas (la de interrogar). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")
+	bool PrologueSecret();
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo")
+	FString ProloguePrompt() const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo")
+	bool PrologueHas(FName Flag) const { return ProFlags.Contains(Flag); }
+	/** Hay alguien mirandote ahora (para leer el sobre a escondidas); devuelve su nombre o vacio. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo")
+	FString PrologueWatcher() const;
+	/** La hora que ensena el HUD: la de la mision o, en el prologo, la de aquella noche. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo")
+	FString HudClock() const;
+	/** Aplica ya a esta partida esas banderas del prologo (sin «pro_»), sin tocar el hueco «TarsisPrologo». Para las
+	 *  pruebas de lo que pasa a la mision 1 (en el editor el hueco no se lee). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")
+	void PrologueCarryTest(const TArray<FName>& Done);
+	/** Al aliarse Ramos: te da lo que se guardo aquella noche (el telex, el papel carbon) y Roig llama. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")
+	void PrologueRamosGives();
+	bool PrologueWanted() const;
+	void PrologueTick(class ACharacter* C, float DeltaSeconds);
+	void PrologueAnswer(int32 Option);
+	void PrologueBind();
+	void PrologueCarry();          // al empezar la mision: lee el hueco y pone las banderas
+	void PrologueCarryTick();      // y lo que depende de que los guardias ya esten en su sitio
+private:
+	struct FProCue { float At; TFunction<void()> Do; };
+	TArray<FProCue> ProCues;
+	UPROPERTY() TMap<FName, TObjectPtr<class USkeletalMeshComponent>> ProBodies;
+	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> ProLights;
+	TMap<FName, float> ProBodyYaw;
+	UPROPERTY() TMap<FName, TObjectPtr<class UStaticMeshComponent>> ProBlocks;   // el bloque invisible de cada cuerpo
+	TArray<TWeakObjectPtr<class ATarsisGuard>> ProPlaced;                        // los guardias que la escena tiene quietos
+	FVector ProAskLoc = FVector::ZeroVector;                                     // donde se abrio la pregunta (se cierra si te vas)
+	bool bProJumped = false;                                                     // se ha llegado a la escena por PrologueJump
+	void ProKeyE();
+	void ProKeyT();
+	FName ProAsk;
+	int32 ProAskTower = -1;
+	float ProCardAuto = 0.0f;
+	float ProAshT = 0.0f, ProMoyaT = 0.0f, ProSeenT = 0.0f, ProFireT = 0.0f;
+	bool bProCardSkip = false, bProTorchWas = false, bProMoyaOut = false, bProCarryDone = false, bProLobatoAsked = false, bProDayWas = false;
+	void ProGo(int32 Scene, int32 Step = 0);
+	void ProEnter();
+	void ProCard(const TArray<FString>& Lines, float Auto, bool bSkip = false);
+	void ProCardNext();
+	void ProTitle(const TCHAR* Key, const TCHAR* Default);
+	void ProAt(float T, TFunction<void()> F) { ProCues.Add({ T, MoveTemp(F) }); }
+	void ProSay(const FString& Who, const FString& Text, float Seconds = 4.0f);
+	void ProNote(const FString& Text, float Seconds = 6.0f);
+	void ProFlag(const TCHAR* Flag) { ProFlags.AddUnique(FName(Flag)); }
+	void ProSetGoal(const FString& Goal, const FVector& Target = FVector::ZeroVector, const FString& Name = FString());
+	bool ProTeleport(const FVector& At, float Yaw);
+	FVector ProGround(const FVector& At) const;
+	bool ProNav(const FVector& Near, float Radius, FVector& Out) const;
+	TArray<FVector> ProRing(const FVector& Center, int32 N, float MinApart, const FVector& From) const;
+	class ATarsisGuard* ProPlace(const TCHAR* Name, const FVector& At, const FVector& Face);
+	void ProReleaseAll();
+	class USkeletalMeshComponent* ProBody(FName Id, const TCHAR* LooksLike, const FVector& At, const FVector& Face);
+	void ProBodyRemove(FName Id);
+	bool ProSees(const FVector& Eye, const FVector& Forward, const AActor* Ignore, float Reach, float HalfCone) const;
+	void ProFinish(bool bSkipped);
+	void ProTowerAsk(int32 I, int32 Phase);
+	FString ProTowerName(int32 I) const;
 };

@@ -7628,13 +7628,258 @@ def prueba_interfaz():
     check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
 
 
+def prueba_prologo():
+    """Tanda «La noche antes»: el prólogo «El cuartelero» (docs/prologo-cuartelero.md). Juegas como Julián Ramos la
+    noche del 7 al 8 de noviembre de 1983: el correo, el mus (en corto), el télex, el café de las torres con santo y
+    seña, J. Vidal en el portillo, el apagón, el recuento, el parte y la medalla. Entre dos tarjetas de 2026. Nadie te
+    da el alto, vas sin arma, y lo que haces queda en el hueco «TarsisPrologo» para la misión 1."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    tiene = lambda k: bool(director().prologue_has(k))
+    def sitio(k):
+        for a, b in P('pro_spots').items():
+            if str(a) == k:
+                return b
+        return None
+    def junto(v, dx=120.0, dy=0.0):
+        p = jugador()
+        p.set_actor_location(V(v.x + dx, v.y + dy, v.z + 110.0), False, True)
+    def rapido(k):
+        unreal.GameplayStatics.set_global_time_dilation(mundo(), k)
+    def en_escena(n, tmax):
+        return ('hasta', lambda: P('pro_scene') == n and not P('pro_card'), tmax)
+    hueco = lambda: unreal.GameplayStatics.does_save_game_exist('TarsisPrologo', 0)
+    if hueco():
+        unreal.GameplayStatics.delete_game_in_slot('TarsisPrologo', 0)
+    t = MISION['textos']
+    check('lo que el prólogo deja a la misión está en mision1.json', all(k in t for k in ('codec_telex', 'dt_teletipo_quemado', 'dt_carmona_vende', 'sec_ramos_cocina', 'vidal_q2_ramos'))
+          and {'teletipo_quemado', 'carmona_vende'} <= {q['id'] for q in MISION['datos']})
+    check('en el editor no arranca solo, y la escena PROLOGO está en el F1', P('prologue_rule') and not P('prologue') and any('PROLOGO' in str(x) for x in d.debug_scene_labels()) if hasattr(d, 'debug_scene_labels') else P('prologue_rule') and not P('prologue'))
+    d.set_editor_property('prologue_reload', False)
+    d.set_editor_property('prologue_blackout_seconds', 60.0)
+    d.set_editor_property('prologue_ash_wait', 2.0)
+    d.set_editor_property('codec_calls', False)
+    aparte(); yield 0.3
+    # ---- saltarlo: la T en la primera tarjeta
+    ok = d.start_prologue(); yield 1.0
+    en_menu = any('SALTAR EL PROLOGO' in str(x) for x in d.menu_lines())
+    d.simulate_key('T'); yield 0.6
+    check('se puede saltar: con la T en la primera tarjeta (y desde el menú de pausa)', ok and en_menu and not P('prologue') and P('prologue_over') and hueco() and not list(P('pro_flags')) and not any('SALTAR' in str(x) for x in d.menu_lines()),
+          '%s %s %s %s' % (ok, en_menu, P('prologue'), hueco()))
+    if hueco():
+        unreal.GameplayStatics.delete_game_in_slot('TarsisPrologo', 0)
+    # ---- 1: la tarjeta de 2026
+    ok = d.debug_scene('prologo'); yield 0.6
+    f0 = P('pro_card_frames'); yield 0.5
+    lineas = [str(x) for x in P('pro_card_lines')]
+    check('la escena PROLOGO del F1 lo empieza: tarjeta de 2026 a pantalla completa', ok and P('prologue') and P('pro_scene') == 1 and P('pro_card') and P('pro_card_frames') > f0
+          and any('SOROLLA' in x for x in lineas) and any('mentiras' in x for x in lineas), lineas[:3])
+    check('sin HUD de sigilo ni objetivos de la misión: eres de la casa', str(d.objective()) == '' and str(d.side_objective()) == '' and str(d.interact_prompt()) == '', '%r %r' % (d.objective(), d.interact_prompt()))
+    yield 0.5
+    d.interact()
+    yield en_escena(2, 8.0)
+    # ---- 2: el correo
+    nombres = ('Peris', 'Vega', 'Carmona', 'Sanz', 'Moya', 'Ibarra')
+    yield 0.6
+    centro = jugador().get_actor_location()
+    gs = [guardia(n) for n in nombres + ('Lobato',)]
+    check('22:00, barracón oeste: los siete y el cabo Vidal te esperan alrededor', P('pro_scene') == 2 and str(d.hud_clock()).startswith('22:0') and all(g and dist2d(g.get_actor_location(), centro) < 1200 for g in gs)
+          and sitio('Vidal') is not None and 'correo' in str(d.objective()), '%s %s %s' % (d.hud_clock(), d.objective(), [int(dist2d(g.get_actor_location(), centro)) if g else None for g in gs]))
+    ram = guardia('Ramos')
+    check('Ramos eres tú: su cuerpo de guardia no anda por ahí', ram is None or ram.get_editor_property('hidden'))
+    check('en mitad del barracón alguien te mira', str(d.prologue_watcher()) != '', d.prologue_watcher())
+    aparte(); yield 0.3
+    check('lejos de todos nadie te mira', str(d.prologue_watcher()) == '', d.prologue_watcher())
+    aviso = str(d.interact_prompt())
+    ok = d.prologue_secret(); yield 0.3
+    check('el sobre sin remite, leído a escondidas: la nota de J. y nadie lo ha visto', ok and 'LEER' in aviso and tiene('carta_leida') and not tiene('carta_vista') and 'No firmes nada' in str(P('message')), '%s | %s' % (aviso, str(P('message'))[:80]))
+    rapido(3.0)
+    hechos = []
+    for n in nombres:
+        g = guardia(n)
+        l = g.get_actor_location()
+        junto(V(l.x, l.y, l.z - 90.0), 110.0); yield 0.25
+        if P('ask'):
+            d.answer_ask(1); yield 0.2
+        aviso = str(d.interact_prompt())
+        d.interact(); yield 0.3
+        hechos.append(n in [str(x) for x in P('pro_delivered')] and n.upper() in aviso)
+    check('cada carta a su dueño con la E, y cada uno contesta a su manera', all(hechos) and len({x for x in [str(y) for y in P('pro_log')] if any(x.startswith(n + ':') for n in nombres)}) == 6, '%s %s' % (hechos, list(P('pro_delivered'))))
+    v = sitio('Vidal')
+    junto(v, 120.0); yield 0.25
+    if P('ask'):
+        d.answer_ask(1); yield 0.2
+    aviso = str(d.interact_prompt())
+    d.interact(); yield 0.3
+    check('el sobre sin remite, al cabo Vidal', 'VIDAL' in aviso and 'Vidal' in [str(x) for x in P('pro_delivered')], aviso)
+    if not tiene('mintio_lobato'):
+        l = guardia('Lobato').get_actor_location()
+        junto(V(l.x, l.y, l.z - 90.0), 110.0)
+        yield ('hasta', lambda: P('ask'), 3.0)
+        check('Lobato pregunta por la suya: está retenida, y hay que mentirle', P('ask') and str(P('ask_id')) == 'prologo' and 'RETENIDA' in str(P('ask_question')) and len(P('ask_options')) == 2, P('ask_question'))
+        d.answer_ask(2); yield 0.3
+    check('la mentira a Lobato queda apuntada', tiene('mintio_lobato') and not P('ask'))
+    yield en_escena(3, 30.0)
+    # ---- 3: el mus, en corto
+    check('22:40, el mus en el cuerpo de guardia: Peris, Moya y Carmona a la mesa', P('pro_scene') == 3 and all(dist2d(guardia(n).get_actor_location(), jugador().get_actor_location()) < 900 for n in ('Peris', 'Moya', 'Carmona')), d.hud_clock())
+    yield ('hasta', lambda: P('ask'), 25.0)
+    check('la seña de Peris: se muerde el labio, pero mira a otro lado', P('ask') and 'labio' in str(P('ask_question')), P('ask_question'))
+    d.answer_ask(2)
+    yield ('hasta', lambda: tiene('carmona_vende'), 30.0)
+    check('leída la seña (iba de farol), y Moya compra a Carmona el puesto 4', tiene('mus_bien') and tiene('carmona_vende') and any('Cuarenta duros' in str(x) for x in P('pro_log')))
+    yield en_escena(4, 25.0)
+    # ---- 4: el télex
+    cen = sitio('cenicero')
+    check('23:40, de la cocina a transmisiones con el café', P('pro_scene') == 4 and cen is not None and 'transmisiones' in str(d.objective()), d.objective())
+    junto(cen, 150.0); yield 0.3
+    yield ('hasta', lambda: any('telex arde' in str(x) for x in P('pro_log')), 25.0)
+    check('el télex «PUESTO 4. 03:00» llega y Moya lo quema', any('PUESTO 4. 03:00' in str(x) for x in P('pro_log')) and any('telex arde' in str(x) for x in P('pro_log')))
+    check('con Moya delante no hay nada que rescatar', 'CENICERO' not in str(d.interact_prompt()) and not tiene('teletipo'), d.interact_prompt())
+    yield ('hasta', lambda: 'CENICERO' in str(director().interact_prompt()), 30.0)
+    aviso = str(d.interact_prompt())
+    d.interact(); yield 0.3
+    check('si esperas a quedarte solo, rescatas el final: «...QUE NO VUELVA NADIE»', 'CENICERO' in aviso and tiene('teletipo') and 'QUE NO VUELVA NADIE' in str(P('message')), aviso)
+    coc = sitio('cocina')
+    junto(coc, 0.0)
+    yield en_escena(5, 12.0)
+    # ---- 5: el relevo
+    yield ('hasta', lambda: 'JONAS' in str(P('message')), 6.0)
+    check('01:00, café a las cuatro torres', P('pro_scene') == 5 and all(sitio('torre_%d' % i) is not None for i in range(4)) and 'JONAS' in str(P('message')), str(P('message'))[:60])
+    bien = []
+    for k, i in enumerate((1, 0, 3, 2)):
+        junto(sitio('torre_%d' % i), 60.0)
+        yield ('hasta', lambda: P('ask'), 4.0)
+        q0 = str(P('ask_question'))
+        if k == 0:
+            d.answer_ask(1); yield 0.2
+            check('«Tarsis» es la seña, no el santo: el centinela no te deja pasar', P('ask') and 'Santo' in q0 and 'sena' in str(P('ask_question')) and not list(P('pro_towers_done')), P('ask_question'))
+        d.answer_ask(2); yield 0.3
+        if k == 2:
+            check('la tercera torre te pone a prueba: devuelve «Tarifa»', P('ask') and 'Tarifa' in str(P('ask_question')), P('ask_question'))
+            d.answer_ask(2); yield 0.3
+        bien.append(i in list(P('pro_towers_done')) and not P('ask'))
+        if k < 3:
+            yield 0.4
+    check('santo «Jonás», seña «Tarsis»: las cuatro servidas, y la contraseña cambiada, cazada', all(bien) and tiene('santo_bien') and not tiene('santo_mal'), '%s %s' % (bien, list(P('pro_towers_done'))))
+    yield ('hasta', lambda: any('Moya no regala guardias' in str(x) for x in P('pro_log')), 12.0)
+    check('Vega, al pie de la torre NE: Moya hace el puesto 4', any('Moya no regala guardias' in str(x) for x in P('pro_log')))
+    yield ('hasta', lambda: P('pro_scene') == 6, 10.0)
+    # ---- 6: J. Vidal en el portillo
+    por = sitio('portillo')
+    check('01:30: alguien chista desde el portillo', P('pro_scene') == 6 and por is not None and 'portillo' in str(d.objective()), d.objective())
+    junto(por, 150.0)
+    yield ('hasta', lambda: P('ask'), 4.0)
+    check('J. Vidal (sordo, te lee los labios) pide tres destellos a las tres', P('ask') and 'tres destellos' in str(P('ask_question')) and 'labios' in ' '.join(str(x) for x in P('ask_options')), P('ask_question'))
+    d.answer_ask(1); yield 0.3
+    check('se lo prometes', tiene('prometio'))
+    yield en_escena(7, 20.0)
+    # ---- 7: el apagón
+    check('02:58, al pie de la torre del suroeste, con una linterna de petaca', P('pro_scene') == 7 and str(d.hud_clock()).startswith('02:5') and 'destellos' in str(d.objective()) and dist2d(jugador().get_actor_location(), sitio('torre_3')) < 300, '%s %s' % (d.hud_clock(), d.objective()))
+    rapido(1.0)
+    for _ in range(3):
+        d.toggle_torch(); yield 0.15
+        d.toggle_torch(); yield 0.15
+    check('tres destellos con la linterna', tiene('destellos') and P('pro_flashes') == 3, P('pro_flashes'))
+    rapido(3.0)
+    yield ('hasta', lambda: P('power_off'), 15.0)
+    check('03:02: Moya quita el generador y la base se queda a oscuras', P('power_off') and P('pro_step') == 1)
+    yield ('hasta', lambda: P('pro_step') == 2, 40.0)
+    log = [str(x) for x in P('pro_log')]
+    check('solo sonido: destellos en el agua, pasos, una voz que se corta y dos chapuzones', '[destellos en el agua]' in log and '[pasos]' in log and log.count('[chapuzon]') == 2 and any('Hermano?' in x for x in log), log[-7:])
+    moya = guardia('Moya')
+    check('Moya vuelve del portillo con la linterna encendida', dist2d(moya.get_actor_location(), por) < 1500 and 'sin que te alumbre' in str(d.objective()), '%d %s' % (dist2d(moya.get_actor_location(), por), d.objective()))
+    check('la luz no vuelve sola mientras dura', P('power_off') and P('power_t') > 5.0, P('power_t'))
+    junto(sitio('litera'), 0.0)
+    yield ('hasta', lambda: P('pro_scene') == 9, 30.0)
+    # ---- 9: el recuento
+    check('a tu litera antes del recuento, sin que Moya te alumbre', P('pro_scene') == 9 and not tiene('falto_recuento') and not tiene('moya_te_vio') and str(d.hud_clock()) == '03:38', d.hud_clock())
+    yield ('hasta', lambda: P('pro_scene') == 10 and not P('pro_card'), 30.0)
+    log = [str(x) for x in P('pro_log')]
+    check('Ibarra cuenta: Ramos está, falta Vidal, J.', any('Ramos, en su litera' in x for x in log) and any('falta Vidal, J.' in x for x in log))
+    # ---- 10: el parte
+    check('amanece en la jefatura y ha vuelto la luz', P('pro_scene') == 10 and P('day') and not P('power_off') and dist2d(jugador().get_actor_location(), P('alarcon_spot')) < 1200, '%s %d' % (P('day'), dist2d(jugador().get_actor_location(), P('alarcon_spot'))))
+    yield ('hasta', lambda: P('pro_step') == 1, 30.0)
+    log = [str(x) for x in P('pro_log')]
+    check('Alarcón dicta el parte de deserción y manda quemar el papel carbón', any('desertor' in x for x in log) and any('papel carbon' in x for x in log) and 'papel carbon' in str(d.objective()), d.objective())
+    a = P('alarcon_spot')
+    junto(a, 150.0, 150.0); yield 0.3
+    aviso = str(d.interact_prompt())
+    d.interact(); yield 0.3
+    check('el papel carbón, con la firma de Ibarra: te lo puedes quedar', 'CARBON' in aviso and P('ask') and 'firma de Ibarra' in str(P('ask_question')), aviso)
+    d.answer_ask(1); yield 0.3
+    check('te lo quedas', tiene('papel_carbon') and P('pro_step') == 2 and 'barro' in str(d.objective()), d.objective())
+    junto(sitio('barro'), 100.0); yield 0.3
+    aviso = str(d.interact_prompt())
+    d.interact(); yield 0.3
+    check('la medalla de J. Vidal, en el barro del portillo', 'BARRO' in aviso and tiene('medalla') and 'VIDAL, J.' in str(P('message')), aviso)
+    yield ('hasta', lambda: P('pro_scene') == 11 and P('pro_card'), 15.0)
+    # ---- 11: 2026 y a la misión
+    lineas = [str(x) for x in P('pro_card_lines')]
+    check('2026: «me tocó esperar veintidós días», y el resumen de lo que hiciste', P('pro_scene') == 11 and any('veintidos dias' in x for x in lineas) and sum(1 for x in lineas if x.startswith('- ')) >= 5, [x for x in lineas if x.startswith('- ')])
+    rapido(1.0)
+    yield 0.8
+    d.interact(); yield 0.6
+    ram = guardia('Ramos')
+    check('la E acaba el prólogo: queda escrito el hueco «TarsisPrologo» y todo vuelve a su sitio', not P('prologue') and P('prologue_over') and hueco() and not P('day') and not P('power_off') and (ram is None or not ram.get_editor_property('hidden')),
+          '%s %s %s' % (P('prologue'), hueco(), P('day')))
+    check('ningún texto pedido falta', not [x for x in P('missing_texts') if not str(x).startswith('pro_')], [x for x in P('missing_texts') if not str(x).startswith('pro_')])
+    if hueco():
+        unreal.GameplayStatics.delete_game_in_slot('TarsisPrologo', 0)
+
+
+def prueba_prologo_mision():
+    """Lo que el prólogo deja a la misión 1 (banderas pro_*): Vidal ya se fía (leíste su carta), Ramos está arrestado a
+    cocina (faltaste al recuento) y, al aliarse, te da el télex (Roig llama) y el papel carbón (firma de Ibarra para
+    falsificar). Y saltarse el prólogo no deja nada."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    for g in guardias():
+        g.hold(0.0)
+    aparte(); yield 0.5
+    check('sin prólogo, nada: Ramos en su ronda del barracón y Vidal por ganar', not d.has_flag('pro_teletipo') and str(d.papers_model_near()) == '' and not list(P('pro_carried')))
+    ram = guardia('Ramos')
+    olla = P('sleep_pot_loc')
+    d0 = dist2d(ram.get_actor_location(), olla)
+    d.prologue_carry_test(['carta_leida', 'teletipo', 'papel_carbon', 'carmona_vende', 'falto_recuento']); yield 1.5
+    check('las banderas del prólogo llegan a la misión', all(d.has_flag('pro_' + k) for k in ('carta_leida', 'teletipo', 'papel_carbon', 'carmona_vende', 'falto_recuento')) and len(P('pro_carried')) == 5, list(P('pro_carried')))
+    check('faltó al recuento: Ramos está arrestado a cocina', dist2d(ram.get_actor_location(), olla) < 500 and d0 > 1500, '%d (antes %d)' % (dist2d(ram.get_actor_location(), olla), d0))
+    # al aliarse
+    d.set_editor_property('codec_calls', True)
+    d.codec_reset()
+    yield from _llamada_del_principio()
+    d.prologue_ramos_gives()
+    yield ('hasta', lambda: director().fact_known('teletipo_quemado'), 12.0)
+    check('al aliarse, Ramos te da el télex y el papel carbón, y cuenta lo de Carmona', d.fact_known('teletipo_quemado') and d.fact_known('carmona_vende') and d.has_flag('papel_carbon') and d.has_flag('telex_ramos')
+          and 'RAMOS SE GUARDO' in str(P('message')), str(P('message'))[:120])
+    check('con el papel carbón llevas encima un modelo de la firma de Ibarra', str(d.papers_model_near()) == 'Ibarra', d.papers_model_near())
+    yield ('hasta', lambda: str(P('codec_pending')) == 'telex' or 'telex' in [str(x) for x in P('codec_taken')], 20.0)
+    check('y Roig llama: quiere que le leas el télex', str(P('codec_pending')) == 'telex' or 'telex' in [str(x) for x in P('codec_taken')], P('codec_pending'))
+    if str(P('codec_pending')) == 'telex':
+        d.codec_key(); yield 0.3
+        yield from _colgar()
+    d.set_editor_property('codec_calls', False)
+    # el calabozo
+    for g in guardias():
+        g.hold(3600.0)
+    d.captured(jugador()); yield 0.8
+    check('leíste su carta sin que te vieran: el cabo Vidal ya se fía y empieza por la segunda pregunta', P('cell_stage') == 1, P('cell_stage'))
+    yield 4.0
+    puerta = P('cell_door')
+    tp(puerta.x, puerta.y + 110, -90.0); yield 0.3
+    if not P('cell_ask'):
+        d.interact()
+    yield ('hasta', lambda: P('cell_ask'), 5.0)
+    check('y lo dice: «Ramos me dijo que vendría alguien»', P('cell_ask') and 'Ramos me dijo' in str(P('cell_question')), str(P('cell_question'))[:100])
+    check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
+
+
 FINALES = (prueba_final_mar, prueba_final_incendio, prueba_final_seneca, prueba_final_ninive, prueba_final_rota)
 
 FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_guardias], [prueba_menu, prueba_musica, prueba_controles, prueba_opciones],
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas], [prueba_fisicas],
             [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles], [prueba_jefatura], [prueba_final_mar], [prueba_final_incendio], [prueba_final_seneca], [prueba_final_ninive], [prueba_final_rota],
-            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor], [prueba_humano], [prueba_interfaz]]
+            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor], [prueba_humano], [prueba_interfaz], [prueba_prologo], [prueba_prologo_mision]]
 PRUEBAS = []
 
 
@@ -7688,7 +7933,7 @@ def _limpieza(siguiente):
         # tanda «Persona real» (06-12-2026): el sueño de cada soldado, el códec en vivo y las pistas de Control, solo en
         # sus pruebas (las demás derriban con los 100 s de siempre y abren el códec en pausa)
         d.set_editor_property('sleep_rule', siguiente is prueba_sueno)
-        d.set_editor_property('codec_live', siguiente in (prueba_codec_vivo, prueba_pistas, prueba_clamor, prueba_interfaz))
+        d.set_editor_property('codec_live', siguiente in (prueba_codec_vivo, prueba_pistas, prueba_clamor, prueba_interfaz, prueba_prologo_mision))
         d.set_editor_property('hints_rule', siguiente is prueba_pistas)
         # el Clamor y el latido, solo en su prueba: en las demás los guardias se quedarían clavados a media medida
         d.set_editor_property('clamor_rule', siguiente is prueba_clamor)
@@ -7728,7 +7973,7 @@ def _limpieza(siguiente):
         # tanda 32: la charla de Lobato y Carmona, solo en su prueba (mete voces en el registro que otras cuentan)
         d.set_editor_property('radio_chat', False)
         # tanda 35: el puzle del calabozo, solo en su prueba (en las demás la reja se abre sola, como antes, y siguen)
-        d.set_editor_property('cell_puzzle', siguiente in (prueba_calabozo, prueba_equipo))
+        d.set_editor_property('cell_puzzle', siguiente in (prueba_calabozo, prueba_equipo, prueba_prologo_mision))
         # tanda 37: guardias armados (alto, cobertura, disparos), solo en su prueba: las demás se escribieron con
         # guardias que corren a cogerte y miden otra cosa
         d.set_editor_property('armed_rule', siguiente in (prueba_armados, prueba_humano))
