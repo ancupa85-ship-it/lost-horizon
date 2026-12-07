@@ -919,7 +919,8 @@ public:
 	float TorchFlickerNext = 6.0f;
 	/** Lumenes que da ahora mismo tu linterna (con el ajuste del menu, la atenuacion de cerca y el parpadeo). */
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Linterna")
-	float TorchNow() const { return TorchLumens * OptTorchMul * TorchDim * TorchFlick; }
+	float TorchNow() const { return TorchLumens * OptTorchMul * TorchDim * TorchFlick * LatidoTorchK; }
+	float LatidoTorchK = 1.0f;   // el latido: tu linterna tambien cae con cada golpe
 	float TorchFlick = 1.0f;
 	float TorchFlickT = 0.0f;
 	float TorchFlickStep = 0.0f;
@@ -4984,6 +4985,7 @@ private:
 	TArray<TObjectPtr<class UStaticMeshComponent>> LampShade;
 	UPROPERTY()
 	TArray<TObjectPtr<class UStaticMeshComponent>> LampBulb;
+	TArray<float> LampBulbBase, LampBulbK;   // lo que daba su luz al colgarla y cuanto brilla ahora la bombilla (veces)
 
 public:
 	// ================================================================ tanda «Persona real» (06-12-2026)
@@ -5482,6 +5484,54 @@ public:
 	float ClamorBeamScatter = 1.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
 	float ClamorBeamBoost = 1.0f;
+	/** Hasta donde llegan los focos de las torres mientras dura: veces la distancia de su torre a ella. Con 1,3 (lo que
+	 *  habia) el haz cruzaba la nave y seguia veinte metros: desde el patio era una barra blanca de lado a lado. Con
+	 *  menos, se va apagando al llegar a la columna y muere poco despues: un haz que la senala. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorBeamReach = 1.12f;
+	/** A que altura apuntan los focos de las torres mientras dura (cm; 0 = a ClamorLoc, como los guardias). Apuntando al
+	 *  tejado pasaban casi horizontales por encima de la nave: desde el patio, una barra blanca. Apuntando a la
+	 *  columna muy por encima del tejado suben en diagonal desde las torres y se juntan en ella. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorBeamAimZ = 1700.0f;
+	/** La luz roja que sale por el porton y se tiende por el suelo del patio (remates de arte, 07-12-2026). La que llena
+	 *  la nave (ClamorGlow) esta a ras de la trampilla y cae con el cuadrado de la distancia: para tenir el patio habia
+	 *  que quemar la nave. Esta es un foco aparte, alto y al fondo, que mira al patio por el porton, con sombras (las
+	 *  hojas del porton, los centinelas) y sin la caida del cuadrado: alumbra parecido a ocho metros que a veinticinco.
+	 *  ClamorSpill: cuanto alumbra (sin unidades; 0 = no hay). Va con lo que da la de la nave en cada momento. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorSpill = 6.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorSpillRadius = 5200.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorSpillScatter = 0.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorSpillCone = 40.0f;
+	/** Donde esta ese foco (dentro de la nave, alto) y a que punto del patio mira. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	FVector ClamorSpillAt = FVector(4900.0f, 6830.0f, 300.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	FVector ClamorSpillTo = FVector(4900.0f, 4900.0f, 0.0f);
+	/** El aire rojo: mientras ella esta fuera la niebla brilla un poco con su color (emisivo de la niebla con luz), mas
+	 *  donde hay mas niebla que atravesar: el cielo bajo y el fondo del patio. 0 = nada. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorAir = 0.012f;
+	/** Lo que la columna alumbra desde arriba: un foco rojo muy alto sobre la nave que mira al suelo, con sombras y sin la
+	 *  caida del cuadrado. La luz del porton (ClamorSpill) llega al suelo del patio rasante y casi no lo tine (si tine lo
+	 *  que esta de pie: los centinelas, los contenedores); esta es la que pone rojo el suelo y los tejados, mas cerca de
+	 *  ella. ClamorWash: cuanto alumbra (sin unidades; 0 = no hay). Va con la columna. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorWash = 3.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorWashHeight = 2600.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Clamor")
+	float ClamorWashRadius = 9000.0f;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	float ClamorWashNow = 0.0f;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	float ClamorSpillNow = 0.0f;   // lo que da ahora la luz roja del patio
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tarsis|Clamor")
+	float ClamorAirNow = 0.0f;     // cuanto brilla ahora el aire
 	/** Los focos de las torres con la base a oscuras: los grupos se han ahogado y aguantan con lo que queda (veces lo
 	 *  suyo). Vuelta 2 de la revision visual: seguian pasados de vueltas, lavaban a rosa la columna donde la cruzan y
 	 *  dejaban medio cielo gris. Vuelven a lo suyo cuando vuelve la luz. */
@@ -5639,6 +5689,10 @@ private:
 	float ClamorRoofZ = 580.0f;              // la chapa del tejado sobre ClamorLoc (se mide al encender la columna)
 	float ClamorCoreCd = 0.0f, ClamorShaftCd = 0.0f;   // candelas del nucleo y de cada hebra con la columna entera
 	UPROPERTY() TObjectPtr<class UPointLightComponent> ClamorRoof;
+	UPROPERTY() TObjectPtr<class USpotLightComponent> ClamorSpillL;   // la que sale por el porton al patio
+	UPROPERTY() TObjectPtr<class USpotLightComponent> ClamorWashL;    // lo que la columna alumbra desde arriba
+	FLinearColor ClamorAir0 = FLinearColor::Black;                    // el emisivo que tenia la niebla
+	bool bClamorAir = false;
 	UPROPERTY() TObjectPtr<class USpotLightComponent> ClamorEmber;
 	TArray<bool> ClamorBeamVolShadow0;       // si el haz de cada foco de torre daba sombra en la niebla antes de empezar
 	TArray<float> ClamorBeamRadius0;         // y hasta donde llegaba (mientras dura llegan hasta ella)

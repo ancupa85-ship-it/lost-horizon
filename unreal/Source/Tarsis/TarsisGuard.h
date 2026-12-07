@@ -473,7 +473,10 @@ public:
 	// medio minuto es lo unico que hay en el mundo. GBeamMul: lo que brillan de mas los focos de las torres con la voz.
 	static float GAweT;
 	static FVector GAweAt;
+	static float GAweBeamZ;   // a que altura apuntan los focos de las torres (0 = a GAweAt)
 	static float GBeamMul;
+	static float GTorchMul;   // las linternas de mano en el latido (1 = lo suyo)
+	float TorchMulSeen = 1.0f;
 	/** Que parte del cono del foco de cada torre va a pleno brillo (el resto es penumbra). El cono de fuera, que es
 	 *  el que cuenta para el sigilo, no se toca. Con 0,67 (lo del nivel) el charco era una elipse de borde duro. */
 	static float GBeamInner;

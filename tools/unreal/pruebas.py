@@ -7061,6 +7061,7 @@ def prueba_clamor():
     check('el latido no se repite', P('latido_count') == 1, P('latido_count'))
     # ---- el Clamor: hace falta el expediente
     check('sin el expediente no toca', not d.clamor_due())
+    aire0 = float(niebla.get_editor_property('volumetric_fog_emissive').r)   # el número: la estructura que devuelve sigue viva
     d.set_flag('expediente'); yield 0.2
     check('con el expediente, al raso y en calma, toca', d.clamor_due(), P('file'))
     yield ('hasta', lambda: director().get_editor_property('clamor_stage') == 1, 8.0)
@@ -7118,12 +7119,17 @@ def prueba_clamor():
     check('a oscuras, su luz roja se suelta de golpe: sube del hangar, enciende la chapa del tejado y asoma por la trampilla', P('clamor_glow_now') > 0.6 * P('clamor_glow_cd')
           and P('clamor_pillar_now') > 0.6 * P('clamor_pillar_cd') and P('clamor_roof_now') > 0.0 and P('clamor_ember_now') > 0.5,
           '%.0f de %.0f / %.0f de %.0f / tejado %.0f / trampilla %.2f' % (P('clamor_glow_now'), P('clamor_glow_cd'), P('clamor_pillar_now'), P('clamor_pillar_cd'), P('clamor_roof_now'), P('clamor_ember_now')))
+    # los remates de arte (tanda «El prólogo completo»): la luz roja sale al patio por el portón y el aire se tiñe
+    check('y sale por el portón: la luz roja se tiende por el patio y el aire se tiñe', P('clamor_spill_now') > 0.5 * P('clamor_spill') > 0.0 and P('clamor_wash_now') > 0.5 * P('clamor_wash') > 0.0 and P('clamor_air_now') > 0.0
+          and niebla.get_editor_property('volumetric_fog_emissive').r > aire0 + 1e-5, 'patio %.2f de %.2f; de arriba %.2f de %.2f; aire %.3f; niebla %.4f (antes %.4f)' % (P('clamor_spill_now'), P('clamor_spill'), P('clamor_wash_now'), P('clamor_wash'), P('clamor_air_now'), niebla.get_editor_property('volumetric_fog_emissive').r, aire0))
     check('nadie miraba otra cosa', P('clamor_awed') >= len(en_pie) - 1, '%d de %d' % (P('clamor_awed'), len(en_pie)))
     yield ('hasta', lambda: director().get_editor_property('codec_talk'), 5.0)
     check('la radio se abre sola en 000.00, sin parar el juego', P('codec_talk') and P('clamor_spoke') and '000.00' in str(d.codec_line()) and 'de profundis' in str(d.codec_line()) and not pausa(), str(d.codec_line())[:60])
     yield ('hasta', lambda: director().get_editor_property('clamor_stage') == 0, 22.0)
     yield 0.3
     on3, off3 = luces()
+    e1 = niebla.get_editor_property('volumetric_fog_emissive')
+    check('al acabar, ni luz roja en el patio ni aire teñido', P('clamor_spill_now') == 0.0 and P('clamor_wash_now') == 0.0 and P('clamor_air_now') == 0.0 and abs(e1.r - aire0) < 1e-6, 'patio %.2f; aire %.3f; niebla %s' % (P('clamor_spill_now'), P('clamor_air_now'), e1))
     check('la luz vuelve, menos las farolas del hangar', P('clamor_stage') == 0 and P('clamor_dead') >= 1 and P('clamor_back_on') + P('clamor_dead') == n_farolas and len(on3) == len(on0) - P('clamor_dead'),
           '%d vueltas + %d fundidas de %d; %d luces de %d' % (P('clamor_back_on'), P('clamor_dead'), n_farolas, len(on3), len(on0)))
     check('la farola de antes, con su luz de siempre', not faro or (faro.is_visible() and abs(faro.get_editor_property('intensity') - i0) < 0.01 * max(i0, 1.0)), faro.get_editor_property('intensity') if faro else 0)

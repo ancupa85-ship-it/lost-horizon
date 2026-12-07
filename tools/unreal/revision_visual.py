@@ -254,6 +254,21 @@ ESCENAS = {
              'el golpe no se nota: subir', 0.85),
             ('latido_over', 'sum', 0.0, 1.0, 0.3, 'cuánto se pasan al volver',
              'el rebote parece un fallo: bajar; no se nota: subir', 0.4),
+            # (tanda «El prólogo completo»: los remates de arte)
+            ('clamor_beam_reach', 'sum', 1.0, 1.6, 0.12, 'hasta dónde llegan los focos de las torres mientras dura (veces la distancia de su torre a ella)',
+             'los haces cruzan toda la imagen como barras: bajar; se mueren antes de llegar a la nave: subir', 1.3),
+            ('clamor_beam_aim_z', 'sum', 400.0, 3000.0, 500.0, 'a qué altura apuntan los focos de las torres mientras dura (cm)',
+             'los haces pasan horizontales sobre el tejado como barras: subir; apuntan tan alto que no se ve dónde se juntan: bajar', 620.0),
+            ('clamor_spill', 'mul', 0.0, 200.0, 3.0, 'cuánto alumbra la luz roja que sale por el portón y se tiende por el suelo del patio',
+             'el suelo del patio no se tiñe de rojo delante del portón: subir; el patio entero es una mancha roja plana o quema: bajar', 0.0),
+            ('clamor_spill_radius', 'mul', 2000.0, 12000.0, 1.6, 'hasta dónde llega esa luz roja por el patio (cm)',
+             'el rojo del suelo se corta en seco a pocos metros del portón: subir; llega a los barracones del otro lado: bajar', 5200.0),
+            ('clamor_spill_scatter', 'mul', 0.0, 8.0, 3.0, 'cuánto se ve en la niebla la luz roja que sale por el portón',
+             'delante del portón hay una cuña de niebla roja que tapa a los guardias: bajar; el aire del portón no se tiñe: subir', 0.6),
+            ('clamor_wash', 'mul', 0.0, 200.0, 3.0, 'cuánto alumbra la columna desde arriba el suelo del patio y los tejados',
+             'el suelo del patio sigue gris con la columna encima: subir; toda la base es una mancha roja sin sombras: bajar', 0.0),
+            ('clamor_air', 'mul', 0.0, 50.0, 3.0, 'cuánto se tiñe de rojo el aire (y con él el cielo bajo) mientras ella está fuera',
+             'el cielo junto al horizonte sigue gris o negro y solo es roja la columna: subir; toda la imagen es un velo rojo: bajar', 0.0),
         ],
     },
 }
@@ -266,6 +281,14 @@ ESCENAS['clamor2'] = dict(
     ESCENAS['clamor'], prefijo='clamor2', titulo='El latido y el Clamor (remates)', planos_de='clamor', vueltas=2,
     revisor=['hilera_calma', 'hilera_golpe', 'patio_calma', 'patio_golpe', 'hilera_voz', 'hilera_rotura', 'patio_oscuro',
              'plaza_oscuro'])
+
+
+# Los remates de arte (07-12-2026, tanda «El prólogo completo»): los haces de las torres, la bombilla de la nave en el
+# golpe del latido y la luz roja por el suelo del patio y el cielo. Dos vueltas como mucho y ocho capturas.
+ESCENAS['clamor3'] = dict(
+    ESCENAS['clamor'], prefijo='clamor3', titulo='El latido y el Clamor (remates de arte)', planos_de='clamor', vueltas=2,
+    revisor=['patio_calma', 'patio_golpe', 'patio_voz', 'hilera_rotura', 'patio_oscuro', 'plaza_oscuro', 'camino_oscuro',
+             'lejos_oscuro'])
 
 
 def criterios(esc):
@@ -748,6 +771,14 @@ if EN_EDITOR:
         # (8 fotogramas no bastaban: la captura cambia el tamaño de la imagen y la niebla volumétrica tardaba más en
         # rehacer su historial; en la vuelta 2 dejó bandas rectas a los lados en dos tomas)
         consola(w, 'r.HighResScreenshotDelay 30')
+        # (y aun así quedaban: la captura es más ancha que el visor del editor, y la niebla de las dos franjas que el
+        # visor no enseña sale sin historial, más clara que el resto, con el borde recto. Remates del 07-12-2026: en la
+        # vuelta 1 el revisor suspendió la niebla por eso. Mientras se captura la niebla no usa historial en ningún
+        # sitio y saca de una vez las muestras que le harían falta: toda la imagen sale como salían las franjas)
+        S['nh'] = unreal.SystemLibrary.get_console_variable_float_value('r.VolumetricFog.HistoryWeight')
+        S['ns'] = unreal.SystemLibrary.get_console_variable_int_value('r.VolumetricFog.HistoryMissSupersampleCount')
+        consola(w, 'r.VolumetricFog.HistoryWeight 0')
+        consola(w, 'r.VolumetricFog.HistoryMissSupersampleCount 16')
         try:
             d.set_editor_property('debug_tags', False)   # el rótulo «PRUEBAS: INVISIBLE» no es del juego
         except Exception as e:
@@ -784,6 +815,9 @@ if EN_EDITOR:
                 dilatar(w, 1.0)
                 consola(w, 'r.MotionBlurQuality %d' % S.get('mb', 4))
                 consola(w, 'r.HighResScreenshotDelay 4')
+                if 'nh' in S:
+                    consola(w, 'r.VolumetricFog.HistoryWeight %s' % S['nh'])
+                    consola(w, 'r.VolumetricFog.HistoryMissSupersampleCount %d' % S['ns'])
             except Exception:
                 pass
         M['estado'] = S['estado'][:300]

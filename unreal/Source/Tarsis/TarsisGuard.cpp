@@ -1726,6 +1726,8 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	StateT += DeltaSeconds;
 	if (bTowerSentry && TowerLight) BeamPulse();   // el foco, con la corriente (el latido y el Clamor)
+	// y la linterna de mano, en el latido: no es la corriente de la base, es ella. Cae todo lo que da luz
+	if (Flashlight && TorchMulSeen != GTorchMul) { TorchMulSeen = GTorchMul; Flashlight->SetIntensity(TorchPaintLumens * GTorchMul); }
 	PhysicsTick(DeltaSeconds);   // tanda C: reacciones a golpes, ragdoll y la capsula siguiendo al cuerpo caido
 	CrossTick(DeltaSeconds);     // tanda E2: no atravesar a nadie; en estrecho, ceder el paso
 	if (DazzleCoolT > 0.0f) DazzleCoolT -= DeltaSeconds;

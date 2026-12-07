@@ -53,7 +53,9 @@
 
 float ATarsisGuard::GAweT = 0.0f;
 FVector ATarsisGuard::GAweAt = FVector::ZeroVector;
+float ATarsisGuard::GAweBeamZ = 0.0f;
 float ATarsisGuard::GBeamMul = 1.0f;
+float ATarsisGuard::GTorchMul = 1.0f;
 float ATarsisGuard::GBeamInner = 0.25f;
 
 namespace
@@ -87,7 +89,8 @@ void ATarsisGuard::AweTick(float DeltaSeconds)
 		if (HasSweepPath())
 		{
 			bSweepAway = true;
-			SweepAim = FMath::VInterpConstantTo(SweepAim, GAweAt, DeltaSeconds, 1500.0f);
+			// (remates de arte: no a la nave sino a la columna, arriba; ver ClamorBeamAimZ)
+			SweepAim = FMath::VInterpConstantTo(SweepAim, GAweBeamZ > 0.0f ? FVector(GAweAt.X, GAweAt.Y, GAweBeamZ) : GAweAt, DeltaSeconds, 1500.0f);
 			FaceTowards(SweepAim, DeltaSeconds);
 			AimBeam(DeltaSeconds, false);
 		}
@@ -507,7 +510,9 @@ void ATarsisDirector::ClamorFog(float K)
 			// el haz se moria en el aire antes de la nave (vuelta 3 de la revision visual: dos haces que no se cruzaban)
 			ULocalLightComponent* LL = Cast<ULocalLightComponent>(LC);
 			ClamorBeamRadius0.Add(LL ? LL->AttenuationRadius : 0.0f);
-			if (LL) LL->SetAttenuationRadius(FMath::Max(LL->AttenuationRadius, FVector::Dist(LL->GetComponentLocation(), ClamorLoc) * 1.3f + 600.0f));
+			// (remates de arte: con 1,3 veces y seis metros mas cruzaban la imagen como una barra; ver ClamorBeamReach)
+			const FVector BeamAt(ClamorLoc.X, ClamorLoc.Y, ClamorBeamAimZ > 0.0f ? ClamorBeamAimZ : ClamorLoc.Z);
+			if (LL) LL->SetAttenuationRadius(FMath::Max(LL->AttenuationRadius, FVector::Dist(LL->GetComponentLocation(), BeamAt) * FMath::Clamp(ClamorBeamReach, 1.0f, 2.0f) + 150.0f));
 		}
 		// la rejilla de la niebla, mas fina mientras dura: con la de siempre el borde de los haces sale en escalera y la
 		// luz roja se cuela por los muros. Con la prioridad que tuviera (la calidad grafica sigue mandando despues)
@@ -542,6 +547,36 @@ void ATarsisDirector::ClamorLightsOfHers(float Glow, float Pillar)
 		ClamorGlow->SetCastVolumetricShadow(true);   // y en la niebla tampoco: el aire rojo se queda dentro y en el porton
 		ClamorGlow->ComponentTags.Add(FName(TEXT("decorado")));   // no cuenta para el sigilo: nadie mira
 		ClamorGlow->RegisterComponent();
+	}
+	if (!ClamorSpillL)
+	{
+		// la que sale por el porton y se tiende por el patio (ver ClamorSpill en el .h): sin la caida del cuadrado
+		ClamorSpillL = NewObject<USpotLightComponent>(this);
+		ClamorSpillL->SetMobility(EComponentMobility::Movable);
+		ClamorSpillL->bUseInverseSquaredFalloff = false;
+		ClamorSpillL->LightFalloffExponent = 2.0f;
+		ClamorSpillL->SetIntensity(0.0f);
+		ClamorSpillL->SetSourceRadius(40.0f);
+		ClamorSpillL->SetCastShadows(true);
+		ClamorSpillL->SetCastVolumetricShadow(true);
+		ClamorSpillL->ComponentTags.Add(FName(TEXT("decorado")));
+		ClamorSpillL->RegisterComponent();
+		ClamorSpillL->SetVisibility(false);
+	}
+	if (!ClamorWashL)
+	{
+		// lo que la columna alumbra desde arriba (ver ClamorWash en el .h)
+		ClamorWashL = NewObject<USpotLightComponent>(this);
+		ClamorWashL->SetMobility(EComponentMobility::Movable);
+		ClamorWashL->bUseInverseSquaredFalloff = false;
+		ClamorWashL->LightFalloffExponent = 2.0f;
+		ClamorWashL->SetIntensity(0.0f);
+		ClamorWashL->SetSourceRadius(300.0f);
+		ClamorWashL->SetCastShadows(true);
+		ClamorWashL->SetVolumetricScatteringIntensity(0.0f);   // el aire ya lo pone la columna
+		ClamorWashL->ComponentTags.Add(FName(TEXT("decorado")));
+		ClamorWashL->RegisterComponent();
+		ClamorWashL->SetVisibility(false);
 	}
 	// la columna: focos muy estrechos hacia arriba que nacen por debajo del suelo. Sin sombras: atraviesan el suelo y el
 	// tejado. Solo se ven en la niebla
@@ -583,6 +618,12 @@ void ATarsisDirector::ClamorLightsOfHers(float Glow, float Pillar)
 		ClamorGlow->SetLightColor(ClamorColor);
 		ClamorGlow->SetVolumetricScatteringIntensity(ClamorGlowScatter);
 		ClamorGlow->SetWorldLocation(FVector(HatchLoc.X, HatchLoc.Y, HatchLoc.Z + ClamorGlowHeight));
+		ClamorSpillL->SetAttenuationRadius(FMath::Max(500.0f, ClamorSpillRadius));
+		ClamorSpillL->SetOuterConeAngle(FMath::Clamp(ClamorSpillCone, 5.0f, 80.0f));
+		ClamorSpillL->SetInnerConeAngle(FMath::Clamp(ClamorSpillCone, 5.0f, 80.0f) * 0.45f);
+		ClamorSpillL->SetLightColor(ClamorColor);
+		ClamorSpillL->SetVolumetricScatteringIntensity(FMath::Max(0.0f, ClamorSpillScatter));
+		ClamorSpillL->SetWorldLocationAndRotation(ClamorSpillAt, (ClamorSpillTo - ClamorSpillAt).GetSafeNormal().Rotation());
 	}
 	const float BodyShare = FMath::Clamp(ClamorPillarBody, 0.05f, 1.0f);
 	const float CoreDepth = FMath::Max(200.0f, ClamorCoreDepth), ShaftDepth = CoreDepth * 0.7f;
@@ -594,6 +635,11 @@ void ATarsisDirector::ClamorLightsOfHers(float Glow, float Pillar)
 		const FVector Top(ClamorLoc.X, ClamorLoc.Y, 3000.0f);
 		ClamorRoofZ = GetWorld()->LineTraceSingleByChannel(Hit, Top, FVector(Top.X, Top.Y, 100.0f), ECC_Visibility, Q) ? Hit.ImpactPoint.Z : 580.0f;
 		ClamorPillar->SetAttenuationRadius(ClamorPillarDepth + 54000.0f);
+		ClamorWashL->SetAttenuationRadius(FMath::Max(1000.0f, ClamorWashRadius));
+		ClamorWashL->SetOuterConeAngle(72.0f);
+		ClamorWashL->SetInnerConeAngle(30.0f);
+		ClamorWashL->SetLightColor(ClamorColor);
+		ClamorWashL->SetWorldLocationAndRotation(FVector(ClamorLoc.X, ClamorLoc.Y, FMath::Max(ClamorRoofZ + 600.0f, ClamorWashHeight)), FRotator(-90.0f, 0.0f, 0.0f));
 		ClamorPillar->SetInnerConeAngle(ClamorPillarCone * FMath::Clamp(ClamorPillarInner, 0.0f, 0.95f));
 		ClamorPillar->SetOuterConeAngle(ClamorPillarCone);
 		ClamorPillar->SetLightColor(ClamorColor);
@@ -624,11 +670,24 @@ void ATarsisDirector::ClamorLightsOfHers(float Glow, float Pillar)
 	}
 	ClamorGlow->SetIntensity(FMath::Max(0.0f, Glow));
 	if (ClamorGlow->IsVisible() != (Glow > 0.0f)) ClamorGlow->SetVisibility(Glow > 0.0f);
+	// la del patio va con ella (lo que de la de la nave en cada momento, de 0 a 1 y algo mas en los picos)
+	{
+		const float Spill = (ClamorGlowCd > 0.0f && Glow > 0.0f) ? FMath::Max(0.0f, ClamorSpill) * Glow / ClamorGlowCd : 0.0f;
+		ClamorSpillL->SetIntensity(Spill);
+		ClamorSpillNow = Spill;
+		if (ClamorSpillL->IsVisible() != (Spill > 0.0f)) ClamorSpillL->SetVisibility(Spill > 0.0f);
+	}
 	// cuanto de la columna hay ahora (de 0 a 1, y algo mas en los picos)
 	const float PK = ClamorPillarCd > 0.0f ? FMath::Max(0.0f, Pillar) / ClamorPillarCd : 0.0f;
 	const float Body = FMath::Max(0.0f, Pillar) * BodyShare;
 	ClamorPillar->SetIntensity(Body);
 	if (ClamorPillar->IsVisible() != (Body > 0.0f)) ClamorPillar->SetVisibility(Body > 0.0f);
+	{
+		const float Wash = FMath::Max(0.0f, ClamorWash) * FMath::Min(1.5f, PK);
+		ClamorWashL->SetIntensity(Wash);
+		if (ClamorWashL->IsVisible() != (Wash > 0.0f)) ClamorWashL->SetVisibility(Wash > 0.0f);
+		ClamorWashNow = Wash;
+	}
 	const float Core = ClamorCoreCd * PK;
 	ClamorCore->SetIntensity(Core);
 	if (ClamorCore->IsVisible() != (Core > 0.0f)) ClamorCore->SetVisibility(Core > 0.0f);
@@ -663,6 +722,23 @@ void ATarsisDirector::ClamorLightsOfHers(float Glow, float Pillar)
 	}
 	ClamorRoof->SetIntensity(Roof);
 	if (ClamorRoof->IsVisible() != (Roof > 0.0f)) ClamorRoof->SetVisibility(Roof > 0.0f);
+	// el aire rojo: la niebla brilla un poco con su color mientras la columna esta fuera
+	if (ClamorAir > 0.0f || bClamorAir)
+	{
+		UExponentialHeightFogComponent* F = nullptr;
+		for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It) { F = It->GetComponent(); if (F) break; }
+		if (F)
+		{
+			const float A = FMath::Max(0.0f, ClamorAir) * FMath::Min(1.5f, PK);
+			ClamorAirNow = A;
+			if (A > 0.0f)
+			{
+				if (!bClamorAir) { bClamorAir = true; ClamorAir0 = F->VolumetricFogEmissive; }
+				F->SetVolumetricFogEmissive(FLinearColor(ClamorAir0.R + ClamorColor.R * A, ClamorAir0.G + ClamorColor.G * A, ClamorAir0.B + ClamorColor.B * A));
+			}
+			else if (bClamorAir) { bClamorAir = false; F->SetVolumetricFogEmissive(ClamorAir0); }
+		}
+	}
 	ClamorGlowNow = Glow;
 	ClamorPillarNow = Pillar;
 	ClamorRoofNow = Roof;
@@ -796,7 +872,12 @@ void ATarsisDirector::LatidoTick(float DeltaSeconds)
 	for (int32 i = 0; i < ClamorLights.Num(); ++i)
 	{
 		if (!ClamorLights[i]) continue;
-		ClamorLights[i]->SetIntensity(ClamorBase[i] * K);
+		// las bombillas (la de la nave, las de los cuartos) tienen lo que alumbran a un palmo: su cable, su pantalla, el
+		// puente grua. Eso esta tan por encima del blanco de la imagen que con la caida de las farolas (al 3 %) seguia
+		// blanco en el golpe (revision visual: «la bombilla de la nave no cae con el latido»; no era la bombilla, que
+		// ya se tapa, sino lo que tiene pegado). Caen al cuadrado, como los focos de las torres
+		const bool bBulb = K < 1.0f && !BreakableLamp(Cast<ALight>(ClamorLights[i]->GetOwner()));
+		ClamorLights[i]->SetIntensity(ClamorBase[i] * (bBulb ? K * K : K));
 		ClamorCover(i, K < 0.45f);   // en lo hondo del golpe la bombilla tambien cae (no solo su luz)
 	}
 	ClamorFollowTick();
@@ -805,6 +886,13 @@ void ATarsisDirector::LatidoTick(float DeltaSeconds)
 	// los focos de las torres caen al cuadrado: lo que alumbran esta muy por encima del blanco de la imagen, y con la
 	// misma caida que las farolas su charco seguia blanco (la sonda del 06-12-2026: bajaban al 13 % y no se notaba)
 	ATarsisGuard::GBeamMul = K < 1.0f ? K * K : K;
+	// las linternas de mano tambien (las de los guardias y la tuya): no cuelgan de la corriente de la base, pero no es
+	// la corriente lo que falla. En las capturas del golpe eran lo unico que seguia encendido, y lo mas claro. Y al
+	// volver se pasan como las farolas: su charco es lo mas claro de la imagen, y si no sube el rebote no se nota
+	// (vuelta 1 de la revision de los remates: 171 frente a 164 en calma)
+	LatidoTorchK = K < 1.0f ? K * K : K;
+	ATarsisGuard::GTorchMul = LatidoTorchK;
+	if (PlayerTorch && bTorch) PlayerTorch->SetIntensity(TorchNow());
 	LatidoSky(K);   // y la luna y el cielo, algo menos: el golpe se nota tambien donde no hay farolas
 	ClamorHushNow = FMath::FInterpTo(ClamorHushNow, T < 3.4f ? 0.85f : 0.0f, DeltaSeconds, 5.0f);
 	ClamorCamTick(ClamorShake * 0.7f * Kick);
@@ -828,6 +916,8 @@ void ATarsisDirector::LatidoTick(float DeltaSeconds)
 	ClamorCamTick(0.0f);
 	LatidoT = 0.0f;
 	ATarsisGuard::GBeamMul = 1.0f;
+	LatidoTorchK = ATarsisGuard::GTorchMul = 1.0f;
+	if (PlayerTorch && bTorch) PlayerTorch->SetIntensity(TorchNow());
 	LatidoSky(-1.0f);
 	// Control lo ha visto en sus agujas (solo con el codec en vivo: no merece parar el juego)
 	if (bCodecLive && bCodecCalls && !CodecTaken.Contains(TEXT("latido"))) CodecRing(TEXT("latido"));
@@ -880,6 +970,7 @@ void ATarsisDirector::ClamorAbort()
 	ClamorWait = ClamorAlarmWait = LatidoWait = 0.0f;
 	ATarsisGuard::GAweT = 0.0f;
 	ATarsisGuard::GBeamMul = 1.0f;
+	LatidoTorchK = ATarsisGuard::GTorchMul = 1.0f;
 }
 
 void ATarsisDirector::ClamorTick(float DeltaSeconds)
@@ -887,6 +978,7 @@ void ATarsisDirector::ClamorTick(float DeltaSeconds)
 	// lo que leen los guardias
 	ATarsisGuard::GAweT = bClamorRule ? ClamorAweT : 0.0f;
 	ATarsisGuard::GAweAt = ClamorLoc;
+	ATarsisGuard::GAweBeamZ = FMath::Max(0.0f, ClamorBeamAimZ);
 	if (ClamorAweT > 0.0f) ClamorAweT = FMath::Max(0.0f, ClamorAweT - DeltaSeconds);
 	if (!bClamorRule)
 	{

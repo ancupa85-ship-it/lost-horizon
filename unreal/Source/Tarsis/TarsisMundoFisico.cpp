@@ -418,6 +418,8 @@ void ATarsisDirector::SwingLampsSetup()
 		UStaticMeshComponent* B = Piece(Sphere, Glow);
 		if (B) { if (UMaterialInstanceDynamic* Dm = B->CreateDynamicMaterialInstance(0)) Dm->SetScalarParameterValue(TEXT("Brillo"), 30.0f); }
 		LampBulb.Add(B);
+		LampBulbBase.Add(It->GetLightComponent()->Intensity);
+		LampBulbK.Add(1.0f);
 	}
 	if (SwingLamps.Num() > 0) { for (AActor* A : Fixed) { if (A) A->SetActorHiddenInGame(true); } }
 	UE_LOG(LogTemp, Display, TEXT("Tarsis: lamparas colgantes: %d (fijas escondidas: %d)"), SwingLamps.Num(), SwingLamps.Num() > 0 ? Fixed.Num() : 0);
@@ -490,8 +492,17 @@ void ATarsisDirector::SwingLampsTick(float DeltaSeconds)
 		if (UStaticMeshComponent* B = LampBulb.IsValidIndex(i) ? LampBulb[i].Get() : nullptr)
 		{
 			const ULightComponent* Lc = SwingLamps[i]->GetLightComponent();
-			const bool bOn = Lc && Lc->IsVisible() && Lc->Intensity > 1.0f;
+			// y brilla lo que su luz: en el golpe del latido y con la voz del Clamor la bombilla (una esfera con brillo
+			// propio) se quedaba igual mientras su luz caia o subia (revision visual: «la bombilla de la nave no cae»)
+			const float Base0 = LampBulbBase.IsValidIndex(i) ? LampBulbBase[i] : 0.0f;
+			const float R = (Lc && Base0 > 0.0f) ? FMath::Clamp(Lc->Intensity / Base0, 0.0f, 2.5f) : 1.0f;
+			const bool bOn = Lc && Lc->IsVisible() && Lc->Intensity > 1.0f && R > 0.04f;
 			if (B->IsVisible() != bOn) B->SetVisibility(bOn);
+			if (bOn && LampBulbK.IsValidIndex(i) && !FMath::IsNearlyEqual(R, LampBulbK[i], 0.02f))
+			{
+				LampBulbK[i] = R;
+				if (UMaterialInstanceDynamic* Dm = Cast<UMaterialInstanceDynamic>(B->GetMaterial(0))) Dm->SetScalarParameterValue(TEXT("Brillo"), 30.0f * R);
+			}
 		}
 		// rachas de viento: un empujon pequeno de vez en cuando (mas con lluvia), solo a las que estan al raso o en una nave
 		// abierta (etiqueta «viento»); las de dentro solo se mueven si algo las mueve (una puerta, un tiro, el fuego)

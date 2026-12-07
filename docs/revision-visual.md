@@ -268,3 +268,31 @@ ojo se adaptaba entre el golpe y la foto).
 latido (E7), el segundo haz de torre a oscuras (E5), la luz roja de la nave derramándose por el suelo del patio (E4),
 el cielo parejo con la voz (F1) y las cuatro tomas «después», que son oscuras a propósito (las farolas del hangar no
 vuelven) y la guía de contraste las marca.
+
+## Tercer uso: los remates de arte del Clamor (07-12-2026, tanda «El prólogo completo»)
+
+Escena `clamor3`: los sitios de `clamor`, **dos vueltas como máximo** y ocho capturas para el revisor (patio en calma,
+golpe, voz y oscuro; hilera en la rotura; plaza, camino y lejos a oscuras). Se atacaban tres cosas que quedaron «para
+arte»: los haces de las torres como barras blancas, la bombilla del hangar que no caía con el latido y la luz roja que
+no salía al patio ni al cielo. **Pasa 12 de 16** en la segunda vuelta (9 en la primera); las guías, 31 de 35 (las
+cuatro que faltan son las tomas «después», oscuras a propósito).
+
+| Punto | Qué se hizo | Cómo queda |
+|---|---|---|
+| Bombilla del hangar en el golpe | No era la bombilla (ya se tapaba) sino lo que tiene a un palmo: el cable, la pantalla, el puente grúa. Las bombillas que no revientan caen con el cuadrado del golpe, y la bola de las lámparas colgantes sigue a su luz | En «patio» el golpe deja la nave a oscuras con un punto de luz. E7 pasa |
+| Lo que seguía encendido en el golpe | Las linternas de mano (las de los guardias y la tuya) entran en el latido: caen al cuadrado y al volver se pasan como las farolas | El 1 % más claro del golpe pasa de 128 a 15 (calma 164); el rebote, de 171 a 197. **Decisión de diseño sin confirmar por Andres**: son dos líneas en `LatidoTick` (`LatidoTorchK`) |
+| Haces de las torres | Apuntan a la columna a 22 m de alto (`clamor_beam_aim_z`), no al tejado, y llegan solo un 24 % más allá de ella (`clamor_beam_reach`; antes un 30 % y seis metros más, que cruzaban la imagen). Dispersión a 0,4 | Suben en diagonal desde cada torre y se juntan en la columna. Ya no son barras. E5 **sigue sin pasar**: el revisor pide dos haces de torres distintas cruzándose encima, y de lejos van casi horizontales (las torres son bajas). Propone apuntar a 28 m y alargar a 1,4: no se ha probado (alargarlos es volver hacia las barras) |
+| Luz roja en el patio | Tres cosas: un foco rojo dentro de la nave que mira al patio por el portón, con sombras (`clamor_spill`); otro muy alto sobre la nave que mira al suelo, lo que alumbra la columna (`clamor_wash`), porque el del portón llega rasante y casi no tiñe el suelo; y el aire, que brilla un poco con su color (`ClamorAir`). La de dentro de la nave baja a 220 cd | Suelo rojo con las sombras de los centinelas y de los edificios, cielo granate. E4 y E8 pasan; el interior de la nave ya no se quema (1,8 %, antes 2,1) |
+
+**Las bandas rectas de la niebla eran de la herramienta, no del juego.** La captura (1280 × 720) es más ancha que el
+visor del editor: las dos franjas que el visor no enseña salían sin historial de niebla, más claras, con el borde
+recto. En la vuelta 1 el revisor suspendió por eso la niebla y «nada que delate una prueba técnica». Ahora, mientras se
+captura, la niebla no usa historial en ningún sitio (`r.VolumetricFog.HistoryWeight 0`, con 16 muestras por celda) y al
+acabar vuelve a lo suyo. En la vuelta 2 pasan las dos.
+
+**Sigue sin pasar**: el cruce de los haces (E5, arriba) y la rotura en el plano «hilera» (E2): la toma es igual que en
+el segundo uso, donde pasó; las farolas lejanas se ven pequeñas y pide otro encuadre. E6 y la interfaz no entraban en
+las ocho y se miraron a mano: el centinela está quieto y vuelto al hangar, y el subtítulo se lee.
+
+De paso, una prueba mal escrita: `get_editor_property` de una estructura (el color de la niebla) devuelve algo que
+sigue vivo, y compararlo luego con el valor nuevo daba siempre igual. Se guarda el número.
