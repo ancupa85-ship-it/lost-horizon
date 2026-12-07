@@ -129,7 +129,7 @@ prueba: no sustituye ninguna voz del juego.**
   serían unos 40 minutos de CPU.
 - **Kokoro-82M** no se ha probado: Chatterbox ha funcionado a la primera en español y Kokoro no clona voces.
 
-## El doblaje: una voz de base y un reparto (preparado, a la espera de la voz de Andres)
+## El doblaje: una voz de base y un reparto (primera prueba con la voz de Andres)
 
 Andres presta su voz como base. `tools/sonido/doblaje.py` saca de ella una voz distinta para cada guardia, como haría
 un doblador, y no la misma voz con un filtro:
@@ -151,7 +151,15 @@ transcribe bien) y las muestras van de 130 Hz (el centinela) a 168 Hz (Ramos) so
     $PY tools/sonido/doblaje.py todo --al-juego             (todas, y a assets/unreal/sonidos)
     $PY tools/sonido/doblaje.py hoja                        (C:\LostHorizon\audio-libre\doblaje.html)
 
-Las grabaciones de Andres se buscan en `C:\LostHorizon\voz-andres` (también en `C:\LostHorizon\audio-libre\voz`); se
-elige la más limpia y de ella los once segundos con más voz. **Son suyas y solo para esto: no van a git ni a Drive.**
-Nada entra en el juego hasta que él oiga a Sanz y a dos más y dé el visto bueno. Lo que el sistema no cambia es el
-acento: es el que le salga al modelo con la muestra.
+Las grabaciones de Andres se buscan en `C:\LostHorizon\voz-andres` (también en `C:\LostHorizon\audio-libre\voz`).
+Cada una se sube hasta que la voz ande por −20 dB, se limpia de fondo con **DeepFilterNet** (gratis, en
+`C:\LostHorizon\audio-libre\dfn-venv`) y se recorta; luego se ordenan por brillo (cuánto queda entre 1 y 6 kHz) y se
+pegan las buenas, la mejor delante, hasta once segundos, porque Chatterbox solo mira los diez primeros.
+**Son suyas y solo para esto: no van a git ni a Drive.** Nada entra en el juego hasta que él oiga a Sanz y a dos más
+y dé el visto bueno. Lo que el sistema no cambia es el acento: es el que le salga al modelo con la muestra.
+
+**Primeras grabaciones (07-12-2026): muy bajas.** Tres tomas de la Grabadora de Windows con el micrófono del PC
+(Realtek, el único que hay, al 95 % y sin silenciar): la voz a −67, −66 y −45 dB, y las dos primeras casi sin agudos.
+Subidas y limpias dan una base de solo 6,1 s (tomas 3 y 2; la 1 se descarta por apagada). Con ella se han hecho Sanz,
+Ibarra y Ramos, tres frases cada uno: se entienden, pero el parecido con Andres es el que dan seis segundos malos.
+Hace falta una grabación mejor (el móvil, 15–20 s seguidos, a un palmo de la boca) antes de las 126 frases.

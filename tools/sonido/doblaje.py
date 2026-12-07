@@ -128,6 +128,17 @@ def mejor_tramo(x, sr, dura=11.0):
     return x[i * n:(i + k) * n]
 
 
+DFN = r'C:\LostHorizon\audio-libre\dfn-venv\Scripts\deepFilter.exe'      # DeepFilterNet (gratis), en su entorno aparte
+
+
+def niveles(x, sr):
+    """(nivel de la voz, nivel del fondo) en dB: percentiles 90 y 8 de la envolvente."""
+    import numpy as np
+    n = int(sr * 0.05)
+    e = np.sqrt((x[:len(x) // n * n].reshape(-1, n) ** 2).mean(axis=1) + 1e-12)
+    return 20 * np.log10(np.percentile(e, 90) + 1e-9), 20 * np.log10(np.percentile(e, 8) + 1e-9)
+
+
 def base(modelo=None):
     """Prepara C:\\...\\voz\\base.wav: la mejor grabación de Andres (limpia de graves, a nivel) o, si no hay, la voz del modelo."""
     import numpy as np
@@ -135,22 +146,55 @@ def base(modelo=None):
     destino, nota = os.path.join(VOZ, 'base.wav'), os.path.join(VOZ, 'base.json')
     g = grabaciones()
     if g:
-        mejor, info = None, []
-        for f in g:
-            tmp = os.path.join(VOZ, '_tmp.wav')
-            ff(['-i', f, '-ac', '1', '-ar', str(SR_REF), '-af', 'highpass=f=70,alimiter=limit=0.95', '-c:a', 'pcm_s16le', tmp])
-            x, sr = leer(tmp)
-            x = mejor_tramo(x, sr)
-            n = int(sr * 0.05)
-            e = np.sqrt((x[:len(x) // n * n].reshape(-1, n) ** 2).mean(axis=1) + 1e-12)
-            limpieza = 20 * np.log10(np.percentile(e, 90) / np.percentile(e, 8))       # voz sobre fondo, en dB
-            info.append({'fichero': f, 'segundos': round(len(x) / sr, 1), 'voz_sobre_fondo_db': round(float(limpieza), 1)})
-            if mejor is None or limpieza > mejor[0]:
-                mejor = (limpieza, x, f)
-        x = mejor[1] / (np.abs(mejor[1]).max() + 1e-9) * 0.9
-        escribir(destino, x, SR_REF)
-        json.dump({'de': 'andres', 'elegida': mejor[2], 'todas': info}, open(nota, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-        print('voz de base: la de Andres (%s), %.1f s, voz sobre fondo %.0f dB' % (os.path.basename(mejor[2]), len(x) / SR_REF, mejor[0]))
+        # Cada grabación: a 48 kHz, sin graves, subida hasta que la voz ande por -20 dB (las de la Grabadora de Windows
+        # del 07-12-2026 venían 50 dB bajas), limpia de fondo con DeepFilterNet y recortada. Luego se ordenan por
+        # brillo (cuánto queda entre 1 y 6 kHz: las más bajas llegan sin agudos) y se pegan las buenas, la mejor
+        # delante, porque Chatterbox solo mira los diez primeros segundos.
+        trabajo = os.path.join(VOZ, 'limpio')
+        os.makedirs(trabajo, exist_ok=True)
+        tomas = []
+        for n, f in enumerate(g):
+            a = os.path.join(trabajo, 'toma_%d.wav' % n)
+            ff(['-i', f, '-ac', '1', '-ar', '48000', '-af', 'highpass=f=70', '-c:a', 'pcm_s16le', a])
+            x, sr = leer(a)
+            voz0, fondo0 = niveles(x, sr)
+            sube = min(60.0, max(0.0, -20.0 - voz0))
+            ff(['-i', f, '-ac', '1', '-ar', '48000', '-af', 'highpass=f=70,volume=%.1fdB,alimiter=limit=0.95' % sube, '-c:a', 'pcm_s16le', a])
+            limpia = a
+            if os.path.exists(DFN):
+                r = subprocess.run([DFN, a, '-o', trabajo], capture_output=True)
+                b = os.path.join(trabajo, 'toma_%d_DeepFilterNet3.wav' % n)
+                if r.returncode == 0 and os.path.exists(b):
+                    limpia = b
+            x, sr = leer(limpia)
+            e = np.abs(x) > 0.03 * np.abs(x).max()
+            x = x[max(0, int(np.argmax(e)) - int(0.05 * sr)):len(x) - int(np.argmax(e[::-1])) + int(0.1 * sr)]
+            voz1, _ = niveles(x, sr)
+            x = np.clip(x * 10 ** ((-20.0 - voz1) / 20.0), -0.97, 0.97)
+            nf = 1 << int(np.log2(len(x)))
+            X = np.abs(np.fft.rfft(x[:nf])) ** 2
+            fr = np.fft.rfftfreq(nf, 1.0 / sr)
+            brillo = float(X[(fr >= 1000) & (fr < 6000)].sum() / (X.sum() + 1e-12))
+            tomas.append({'fichero': f, 'segundos': round(len(x) / sr, 1), 'voz_db': round(voz0, 1), 'voz_sobre_fondo_db': round(voz0 - fondo0, 1),
+                          'subida_db': round(sube, 1), 'brillo': round(brillo, 4), 'limpiada': limpia != a, 'x': x, 'sr': sr})
+        tomas.sort(key=lambda t: -t['brillo'])
+        buenas = [t for t in tomas if t['brillo'] >= 0.25 * tomas[0]['brillo']]
+        trozos, total = [], 0.0
+        for t in buenas:
+            trozos += [t['x'], np.zeros(int(0.3 * t['sr']))]
+            total += t['segundos'] + 0.3
+            t['usada'] = True
+            if total >= 11.0:
+                break
+        tmp = os.path.join(VOZ, '_tmp.wav')
+        escribir(tmp, np.concatenate(trozos), 48000)
+        ff(['-i', tmp, '-ac', '1', '-ar', str(SR_REF), '-c:a', 'pcm_s16le', destino])
+        info = [{k: v for k, v in t.items() if k not in ('x', 'sr')} for t in tomas]
+        json.dump({'de': 'andres', 'segundos': round(total, 1), 'tomas': info}, open(nota, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('voz de base: la de Andres, %.1f s de %d tomas (de %d)' % (total, len([t for t in tomas if t.get('usada')]), len(tomas)))
+        for t in info:
+            print('   %-22s %4.1f s  voz a %5.1f dB (subida %2.0f dB)  voz sobre fondo %2.0f dB  brillo %.3f  %s' % (
+                os.path.basename(t['fichero']), t['segundos'], t['voz_db'], t['subida_db'], t['voz_sobre_fondo_db'], t['brillo'], 'USADA' if t.get('usada') else 'no'))
     else:
         modelo = modelo or cargar()
         import torch
