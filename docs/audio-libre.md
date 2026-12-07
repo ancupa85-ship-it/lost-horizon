@@ -146,7 +146,7 @@ prueba: no sustituye ninguna voz del juego.**
   serían unos 40 minutos de CPU.
 - **Kokoro-82M** no se ha probado: Chatterbox ha funcionado a la primera en español y Kokoro no clona voces.
 
-## El doblaje: una voz de base y un reparto (primera prueba con la voz de Andres)
+## El doblaje: una voz de base y un reparto (hecho con la voz de Andres)
 
 Andres presta su voz como base. `tools/sonido/doblaje.py` saca de ella una voz distinta para cada guardia, como haría
 un doblador, y no la misma voz con un filtro:
@@ -166,6 +166,8 @@ transcribe bien) y las muestras van de 130 Hz (el centinela) a 168 Hz (Ramos) so
     PY=C:\LostHorizon\audio-libre\chatterbox-venv\Scripts\python.exe
     $PY tools/sonido/doblaje.py prueba sanz ibarra ramos    (tres frases de cada uno)
     $PY tools/sonido/doblaje.py todo --al-juego             (todas, y a assets/unreal/sonidos)
+    $PY tools/sonido/doblaje.py todo --seguir               (sigue donde se quedó)
+    $PY tools/sonido/doblaje.py al-juego                    (copia lo hecho a assets/unreal/sonidos)
     $PY tools/sonido/doblaje.py hoja                        (C:\LostHorizon\audio-libre\doblaje.html)
 
 Las grabaciones de Andres se buscan en `C:\LostHorizon\voz-andres` (también en `C:\LostHorizon\audio-libre\voz`).
@@ -180,3 +182,23 @@ y dé el visto bueno. Lo que el sistema no cambia es el acento: es el que le sal
 Subidas y limpias dan una base de solo 6,1 s (tomas 3 y 2; la 1 se descarta por apagada). Con ella se han hecho Sanz,
 Ibarra y Ramos, tres frases cada uno: se entienden, pero el parecido con Andres es el que dan seis segundos malos.
 Hace falta una grabación mejor (el móvil, 15–20 s seguidos, a un palmo de la boca) antes de las 126 frases.
+
+**Con el móvil, y el doblaje entero (07-12-2026).** Tres notas de voz del móvil (la voz a unos −27 dB) dan una base de
+11 s. Andres oyó a Sanz, Ibarra y Ramos con ella («Están bien, mucho mejor que antes») y se ha hecho todo: **359
+frases**, las 39 de cada uno de los nueve guardias (sus 14 propias y las 25 comunes: si solo se cambiaran las propias,
+cada soldado hablaría con dos voces) y las 8 de la central. Una hora de CPU.
+
+- **Tomas que se repiten solas.** Chatterbox a veces arrastra una frase, le cuelga una cola o dice dos veces las cortas
+  («Lo he perdido. Lo he perdido.»). Cada toma se mide contra lo que debería durar esa frase y, si se sale, se repite
+  con otra semilla (hasta cuatro; las dos últimas, más pegadas al texto).
+- **Repaso sin oído: `tools/sonido/doblaje_repaso.py`.** Whisper transcribe las 359 y se compara con el texto. Las que
+  no se parecen o duran el doble se borran (`--borrar`) y `doblaje.py todo --seguir` las vuelve a decir con otra
+  `DOBLAJE_SEMILLA`. En tres vueltas se rehicieron 34; las cuatro que seguían dichas dos veces se cortaron donde acaba
+  la primera (`--cortar`, con el instante de cada palabra que da Whisper). Al final, las 359 pasan el repaso.
+- **Dónde están.** Los wav, en `C:\LostHorizon\audio-libre\voz\doblaje` y en `assets/unreal/sonidos/voz_*.wav` (que
+  git no mira en este PC), e importados en el proyecto de Unreal con los mismos nombres y niveles que las de antes.
+  **No van a git ni a Drive.** Las voces del sistema que había están guardadas en
+  `C:\LostHorizon\voces_backup\sapi_20261207` (wav y uasset) por si hay que volver atrás; también se rehacen con
+  `generar_voces.py`.
+- El repaso dice que se entienden, no que gusten: eso lo juzga Andres en `C:\LostHorizon\audio-libre\doblaje.html`
+  (de cada guardia, sus frases propias, al lado de la voz de antes).

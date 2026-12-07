@@ -22,6 +22,8 @@ de escucha (doblaje.html) que pone cada voz nueva al lado de la de ahora (la del
     $PY tools/sonido/doblaje.py prueba sanz ibarra ramos (unas frases de esos tres)
     $PY tools/sonido/doblaje.py prueba                   (una frase de cada uno de los diez)
     $PY tools/sonido/doblaje.py todo [--al-juego]        (todas las frases de todos)
+    $PY tools/sonido/doblaje.py todo --seguir            (sigue donde se quedó: no repite las que ya están)
+    $PY tools/sonido/doblaje.py al-juego                 (copia lo hecho a assets/unreal/sonidos)
     $PY tools/sonido/doblaje.py hoja                     (rehace la hoja de escucha con lo que haya)
 
 Las grabaciones de Andres se buscan en C:\\LostHorizon\\voz-andres y en C:\\LostHorizon\\audio-libre\\voz (wav, m4a, mp3...).
@@ -38,6 +40,7 @@ SALIDA = os.path.join(VOZ, 'doblaje')
 MUESTRAS = os.path.join(VOZ, 'muestras')
 DE_ANDRES = (r'C:\LostHorizon\voz-andres', VOZ)
 SR_REF = 44100
+ANTES = 'C:/LostHorizon/voces_backup/sapi_20261207'      # las voces del sistema que había, para comparar y para volver atrás
 
 # Lo que se le hace decir al modelo para tener una voz de base cuando no hay grabación (unos 12 s)
 TEXTO_BASE = ('Sin novedad en el control. Son las dos y cuarto de la madrugada, llueve desde las once '
@@ -261,31 +264,50 @@ def frases(g):
     return out
 
 
-def decir(modelo, g, lista, al_juego=False):
-    """Genera esas frases (clave, texto, por radio) con la voz del personaje g."""
+def decir(modelo, g, lista, al_juego=False, seguir=False):
+    """Genera esas frases (clave, texto, por radio) con la voz del personaje g. seguir: no repite las que ya están."""
     import numpy as np, torch
     import generar_voces as V
     r = REPARTO[g]
     os.makedirs(os.path.join(SALIDA, g), exist_ok=True)
     modelo.prepare_conditionals(muestra(g), exaggeration=r['exag'])
     for i, (k, texto, por_radio) in enumerate(lista):
+        nombre = 'voz_%s_%s' % (g, k)
+        if seguir and os.path.exists(os.path.join(SALIDA, g, nombre + '.wav')):
+            continue
         t0 = time.time()
-        torch.manual_seed(SEMILLA[g] + sum(map(ord, k)))
-        y = modelo.generate(texto, language_id='es', exaggeration=r['exag'], cfg_weight=r['cfg'], temperature=r['temp']).squeeze().detach().cpu().numpy()
-        a, b = os.path.join(SALIDA, '_a.wav'), os.path.join(SALIDA, '_b.wav')
-        escribir(a, y, modelo.sr)
-        filtros = [f for f in (r['color'], 'atempo=%.3f' % r['paso'] if abs(r['paso'] - 1.0) > 1e-3 else '') if f]
-        ff(['-i', a] + (['-af', ','.join(filtros)] if filtros else []) + ['-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', b])
-        x, sr = leer(b)
-        x = V.recortar(x, sr)
+        # Chatterbox a veces arrastra una frase o le cuelga una cola: lo que dura cada toma se compara con lo que
+        # debería durar esa frase dicha a ritmo normal, y si se sale se repite con otra semilla (hasta cuatro tomas).
+        # (las cortas las repite enteras, «Lo he perdido. Lo he perdido.»: por eso el tope va justo, con sitio para las pausas)
+        pausas = 0.5 * texto.count('...') + 0.25 * max(0, sum(texto.count(c) for c in '.!?') - 3 * texto.count('...') - 1)
+        maximo, minimo = (0.075 * len(texto) + 0.6 + pausas) / r['paso'], 0.04 * len(texto)
+        mejor = None
+        for toma in range(4):
+            torch.manual_seed(SEMILLA[g] + sum(map(ord, k)) + 101 * toma + 977 * int(os.environ.get('DOBLAJE_SEMILLA', 0)))
+            # de la tercera toma en adelante, más pegado al texto y con menos azar
+            y = modelo.generate(texto, language_id='es', exaggeration=r['exag'], cfg_weight=r['cfg'] + (0.15 if toma >= 2 else 0.0),
+                                temperature=r['temp'] - (0.1 if toma >= 2 else 0.0)).squeeze().detach().cpu().numpy()
+            a, b = os.path.join(SALIDA, '_a.wav'), os.path.join(SALIDA, '_b.wav')
+            escribir(a, y, modelo.sr)
+            filtros = [f for f in (r['color'], 'atempo=%.3f' % r['paso'] if abs(r['paso'] - 1.0) > 1e-3 else '') if f]
+            ff(['-i', a] + (['-af', ','.join(filtros)] if filtros else []) + ['-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', b])
+            x, sr = leer(b)
+            x = V.recortar(x, sr)
+            dura = len(x) / sr
+            fuera = 0.0 if minimo <= dura <= maximo else (dura - maximo if dura > maximo else 10.0 + minimo - dura)
+            if mejor is None or fuera < mejor[0]:
+                mejor = (fuera, x, toma)
+            if fuera == 0.0:
+                break
+        fuera, x, toma = mejor
         if por_radio:
             x = V.radio(x, sr)
         x = x / (np.abs(x).max() + 1e-9) * (0.75 if por_radio else 0.85)
-        nombre = 'voz_%s_%s' % (g, k)
         escribir(os.path.join(SALIDA, g, nombre + '.wav'), x, sr)
         if al_juego:
             escribir(os.path.join(SONIDOS, nombre + '.wav'), x, sr)
-        print('%-28s %4.1f s de voz en %3.0f s   «%s»' % (nombre, len(x) / sr, time.time() - t0, texto), flush=True)
+        print('%-28s %4.1f s de voz en %3.0f s%s   «%s»' % (nombre, len(x) / sr, time.time() - t0,
+              ('  (toma %d%s)' % (toma + 1, ', SIGUE LARGA O CORTA' if fuera else '')) if toma or fuera else '', texto), flush=True)
 
 
 # ------------------------------------------------------------------ la hoja de escucha
@@ -303,7 +325,7 @@ def hoja():
               '<h2>Tarsis: el doblaje de los guardias</h2>'
               '<p>Voz de base: <b>%s</b>. De ella sale una muestra distinta para cada personaje (tamaño de la voz, altura y ritmo) '
               'y Chatterbox la clona para decir cada frase. A la izquierda, la voz de ahora (la del sistema); a la derecha, la nueva. '
-              'Nada de esto está en el juego todavía.</p>' % quien]
+              'De cada guardia se enseñan sus frases propias; las demás están en %s.</p>' % (quien, html.escape(SALIDA))]
     if os.path.exists(os.path.join(VOZ, 'base.wav')):
         partes.append('<p>La voz de base: <audio controls preload="none" src="%s"></audio></p>' % mp3(os.path.join(VOZ, 'base.wav')))
     for g, r in REPARTO.items():
@@ -311,6 +333,8 @@ def hoja():
         hechas = sorted(f for f in os.listdir(d) if f.endswith('.wav')) if os.path.isdir(d) else []
         if not hechas:
             continue
+        if len(hechas) > 12:      # con todo hecho la hoja pesaría 20 MB: de cada uno, sus siete frases propias (y la central entera)
+            hechas = [f for f in hechas if f[len('voz_%s_' % g):-4] in V.CLAVES_PERSONALES] or hechas
         textos = {k: t for k, t, _ in frases(g)}
         partes.append('<h3>%s</h3><small>%s &nbsp;·&nbsp; tamaño %.2f, altura %.2f, ritmo %.2f, emoción %.2f, paso %.2f</small>' % (
             g.capitalize(), html.escape(r['quien']), r['formante'], r['tono'], r['ritmo'], r['exag'], r['cfg']))
@@ -320,7 +344,7 @@ def hoja():
             partes.append('<tr><td><small>su muestra</small></td><td></td><td><audio controls preload="none" src="%s"></audio></td></tr>' % mp3(m))
         for f in hechas:
             k = f[len('voz_%s_' % g):-4]
-            ahora = os.path.join(SONIDOS, f)
+            ahora = os.path.join(ANTES, f) if os.path.exists(os.path.join(ANTES, f)) else os.path.join(SONIDOS, f)
             partes.append('<tr><td>«%s»<br><small>%s</small></td><td>%s</td><td><audio controls preload="none" src="%s"></audio></td></tr>' % (
                 html.escape(textos.get(k, k)), k, '<audio controls preload="none" src="%s"></audio>' % mp3(ahora) if os.path.exists(ahora) else '', mp3(os.path.join(d, f))))
         partes.append('</table>')
@@ -353,5 +377,15 @@ if __name__ == '__main__':
             if a[0] == 'prueba':
                 claves = PRUEBA if len(a) > 1 else PRUEBA[:1]
                 todas = [f for f in todas if f[0] in claves] or todas[:1]
-            decir(modelo, g, todas, al_juego='--al-juego' in sys.argv)
+            decir(modelo, g, todas, al_juego='--al-juego' in sys.argv, seguir='--seguir' in sys.argv)
         hoja()
+    elif a[0] == 'al-juego':
+        # copia a assets/unreal/sonidos lo que haya en la carpeta del doblaje (después de repetir alguna suelta)
+        import shutil
+        n = 0
+        for g in REPARTO:
+            d = os.path.join(SALIDA, g)
+            for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+                if f.endswith('.wav'):
+                    shutil.copyfile(os.path.join(d, f), os.path.join(SONIDOS, f)); n += 1
+        print('%d voces copiadas a %s' % (n, SONIDOS))
