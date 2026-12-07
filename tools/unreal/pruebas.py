@@ -7778,6 +7778,11 @@ def prueba_prologo():
     yield 0.6
     centro = jugador().get_actor_location()
     gs = [guardia(n) for n in nombres + ('Lobato',)]
+    piezas = {}
+    def apunta_piezas():
+        for a, b in P('pro_kit_pieces').items():
+            piezas[str(a)] = max(piezas.get(str(a), 0), int(b))
+    apunta_piezas()
     check('22:00, barracón oeste: los siete y el cabo Vidal te esperan alrededor', P('pro_scene') == 2 and str(d.hud_clock()).startswith('22:0') and all(g and dist2d(g.get_actor_location(), centro) < 1200 for g in gs)
           and sitio('Vidal') is not None and 'correo' in str(d.objective()), '%s %s %s' % (d.hud_clock(), d.objective(), [int(dist2d(g.get_actor_location(), centro)) if g else None for g in gs]))
     ram = guardia('Ramos')
@@ -7815,16 +7820,36 @@ def prueba_prologo():
         d.answer_ask(2); yield 0.3
     check('la mentira a Lobato queda apuntada', tiene('mintio_lobato') and not P('ask'))
     yield en_escena(3, 30.0)
-    # ---- 3: el mus, en corto
+    # ---- 3: el mus (tanda «El prólogo completo»): tres manos preparadas, por el camino derecho
     check('22:40, el mus en el cuerpo de guardia: Peris, Moya y Carmona a la mesa', P('pro_scene') == 3 and all(dist2d(guardia(n).get_actor_location(), jugador().get_actor_location()) < 900 for n in ('Peris', 'Moya', 'Carmona')), d.hud_clock())
-    yield ('hasta', lambda: P('ask'), 25.0)
-    check('la seña de Peris: se muerde el labio, pero mira a otro lado', P('ask') and 'labio' in str(P('ask_question')), P('ask_question'))
-    d.answer_ask(2)
+    d.set_editor_property('mus_pace', 0.3)
+    yield ('hasta', lambda: P('mus'), 25.0)
+    f0 = P('mus_frames'); yield 0.3
+    check('el mus: la mesa se pinta', P('mus_frames') > f0, P('mus_frames'))
+    check('el mus empieza: cuatro cartas a cada uno, eres mano y no te puedes levantar', P('mus') and P('mus_hand') == 1 and P('mus_mano') == 0 and len(list(P('mus_cards'))) == 16
+          and str(d.mus_hand_text(d.mus_seat_hand(0))) == 'CABALLO CABALLO 7 AS', '%s %s' % (P('mus_hand'), d.mus_hand_text(d.mus_seat_hand(0))))
+    peris, moya = guardia('Peris'), guardia('Moya')
+    visto = {}
+    def derecho(mano, lance, clase):
+        # el camino derecho: no fiarse de la seña que Peris hace mirando a la puerta, y quererle a Moya el envite que
+        # hace sin mirar la mesa. Lo demás, pasar y no querer
+        if clase == 'otra':
+            return 2
+        if clase == 'abre':
+            return 1
+        return 1 if P('mus_tell') else 2
+    yield from _mus_jugar(derecho, visto)
+    log = [str(x) for x in P('mus_log')]
+    check('primera mano: Peris se muerde el labio mirándote (dos reyes, y es verdad)', 'sena de Peris: reyes' in log and visto.get((1, 'sena')) == (False, True), '%s %s' % (visto.get((1, 'sena')), visto.get((1, 'giro'))))
+    check('segunda mano: la misma seña, pero mirando a la puerta: no lleva nada', 'sena de Peris: reyes (falsa)' in log and visto.get((2, 'sena')) == (True, False) and tiene('mus_bien'), '%s %s' % (visto.get((2, 'sena')), visto.get((2, 'giro'))))
+    check('tercera mano: Moya envida de farol sin mirar la mesa, y se lo quieres', any('ellos envidan (farol)' in x for x in log) and visto.get((3, 'farol')) is True and tiene('mus_farol'), '%s %s' % (visto.get((3, 'farol')), visto.get((3, 'giro_moya'))))
+    check('la cuenta de las tres manos: once piedras a ocho, y ganas dos duros', P('mus_us') == 11 and P('mus_them') == 8 and tiene('mus_gana'), '%s a %s  %s' % (P('mus_us'), P('mus_them'), log[-4:]))
     yield ('hasta', lambda: tiene('carmona_vende'), 30.0)
-    check('leída la seña (iba de farol), y Moya compra a Carmona el puesto 4', tiene('mus_bien') and tiene('carmona_vende') and any('Cuarenta duros' in str(x) for x in P('pro_log')))
+    check('acabado el mus, Moya compra a Carmona el puesto 4', not P('mus') and tiene('carmona_vende') and any('Cuarenta duros' in str(x) for x in P('pro_log')))
     yield en_escena(4, 25.0)
     # ---- 4: el télex
     cen = sitio('cenicero')
+    apunta_piezas()
     check('23:40, de la cocina a transmisiones con el café', P('pro_scene') == 4 and cen is not None and 'transmisiones' in str(d.objective()), d.objective())
     junto(cen, 150.0); yield 0.3
     yield ('hasta', lambda: any('telex arde' in str(x) for x in P('pro_log')), 25.0)
@@ -7861,6 +7886,7 @@ def prueba_prologo():
     yield ('hasta', lambda: P('pro_scene') == 6, 10.0)
     # ---- 6: J. Vidal en el portillo
     por = sitio('portillo')
+    apunta_piezas()
     check('01:30: alguien chista desde el portillo', P('pro_scene') == 6 and por is not None and 'portillo' in str(d.objective()), d.objective())
     junto(por, 150.0)
     yield ('hasta', lambda: P('ask'), 4.0)
@@ -7885,9 +7911,30 @@ def prueba_prologo():
     check('Moya vuelve del portillo con la linterna encendida', dist2d(moya.get_actor_location(), por) < 1500 and 'sin que te alumbre' in str(d.objective()), '%d %s' % (dist2d(moya.get_actor_location(), por), d.objective()))
     check('la luz no vuelve sola mientras dura', P('power_off') and P('power_t') > 5.0, P('power_t'))
     junto(sitio('litera'), 0.0)
-    yield ('hasta', lambda: P('pro_scene') == 9, 30.0)
+    yield en_escena(8, 30.0)
+    # ---- 8: el bulto (tanda «El prólogo completo»): detrás de ellos sin que Ibarra te alumbre, y de vuelta antes que él
+    iba, tram = guardia('Ibarra'), sitio('trampilla')
+    apunta_piezas()
+    check('03:20: a tu litera sin que Moya te alumbre; él e Ibarra salen del portillo con un bulto', P('pro_scene') == 8 and not tiene('moya_te_vio') and str(d.hud_clock()).startswith('03:2') and tram is not None
+          and dist2d(moya.get_actor_location(), por) < 700 and dist2d(iba.get_actor_location(), por) < 700 and sitio('Sordo') is not None, '%s %d %d' % (d.hud_clock(), dist2d(moya.get_actor_location(), por), dist2d(iba.get_actor_location(), por)))
+    check('en la litera puedes taparte y esperar al recuento', 'MANTA' in str(d.interact_prompt()), d.interact_prompt())
+    yield ('hasta', lambda: P('pro_step') == 1, 60.0)
+    check('llegan los dos a la trampilla del hangar', P('pro_step') == 1 and dist2d(moya.get_actor_location(), tram) < 700 and dist2d(iba.get_actor_location(), tram) < 900 and any('pasos se paran' in str(x) for x in P('pro_log')),
+          '%d %d' % (dist2d(moya.get_actor_location(), tram), dist2d(iba.get_actor_location(), tram)))
+    li, fi = iba.get_actor_location(), iba.get_actor_forward_vector()
+    jugador().set_actor_location(V(li.x - fi.x * 750.0, li.y - fi.y * 750.0, li.z + 20.0), False, True)
+    yield ('hasta', lambda: tiene('vio_bulto') and tiene('vio_sordo'), 4.0)
+    check('desde detrás lo ves: el bulto baja por la trampilla, y LH-06 lo ve todo desde la puerta', tiene('vio_bulto') and tiene('vio_sordo') and 'largo de un hombre' in str(P('message')) and not tiene('ibarra_te_vio'),
+          '%s %s %s' % (tiene('vio_bulto'), tiene('vio_sordo'), [str(x) for x in P('pro_log')][-3:]))
+    yield ('hasta', lambda: any('Sordo como una tapia' in str(x) for x in P('pro_log')), 12.0)
+    check('y oyes lo que se dicen: «el seis» es sordo, pero ve', any('Sordo como una tapia' in str(x) for x in P('pro_log')))
+    yield ('hasta', lambda: P('pro_step') == 2, 15.0)
+    check('cierran y se van: Ibarra, al barracón, a pasar el recuento', P('pro_step') == 2 and 'antes que Ibarra' in str(d.objective()), d.objective())
+    junto(sitio('litera'), 0.0); yield 0.3
+    d.interact()
+    yield ('hasta', lambda: P('pro_scene') == 9, 10.0)
     # ---- 9: el recuento
-    check('a tu litera antes del recuento, sin que Moya te alumbre', P('pro_scene') == 9 and not tiene('falto_recuento') and not tiene('moya_te_vio') and str(d.hud_clock()) == '03:38', d.hud_clock())
+    check('en tu litera antes que Ibarra: ni te ha visto ni faltas', P('pro_scene') == 9 and not tiene('falto_recuento') and not tiene('ibarra_te_vio') and str(d.hud_clock()) == '03:38', d.hud_clock())
     yield ('hasta', lambda: P('pro_scene') == 10 and not P('pro_card'), 30.0)
     log = [str(x) for x in P('pro_log')]
     check('Ibarra cuenta: Ramos está, falta Vidal, J.', any('Ramos, en su litera' in x for x in log) and any('falta Vidal, J.' in x for x in log))
@@ -7910,14 +7957,210 @@ def prueba_prologo():
     yield ('hasta', lambda: P('pro_scene') == 11 and P('pro_card'), 15.0)
     # ---- 11: 2026 y a la misión
     lineas = [str(x) for x in P('pro_card_lines')]
-    check('2026: «me tocó esperar veintidós días», y el resumen de lo que hiciste', P('pro_scene') == 11 and any('veintidos dias' in x for x in lineas) and sum(1 for x in lineas if x.startswith('- ')) >= 5, [x for x in lineas if x.startswith('- ')])
+    check('2026: «me tocó esperar veintidós días», y el resumen de lo que hiciste', P('pro_scene') == 11 and any('veintidos dias' in x for x in lineas) and sum(1 for x in lineas if x.startswith('- ')) >= 6 and any('LH-06' in x for x in lineas), [x for x in lineas if x.startswith('- ')])
     rapido(1.0)
     yield 0.8
     d.interact(); yield 0.6
     ram = guardia('Ramos')
     check('la E acaba el prólogo: queda escrito el hueco «TarsisPrologo» y todo vuelve a su sitio', not P('prologue') and P('prologue_over') and hueco() and not P('day') and not P('power_off') and (ram is None or not ram.get_editor_property('hidden')),
           '%s %s %s' % (P('prologue'), hueco(), P('day')))
-    check('ningún texto pedido falta', not [x for x in P('missing_texts') if not str(x).startswith('pro_')], [x for x in P('missing_texts') if not str(x).startswith('pro_')])
+    check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
+    pedidas = [str(x) for x in P('pro_voice_log')]
+    check('cada frase del prólogo pide su voz doblada (voz_<quien>_pro_<clave>), Ramos incluido', len(pedidas) >= 40 and len({x.split('_')[1] for x in pedidas}) >= 9 and any(x.startswith('voz_ramos_pro_') for x in pedidas)
+          and any(x.startswith('voz_alarcon_pro_10_') for x in pedidas) and any(x.startswith('voz_jvidal_pro_6_') for x in pedidas), '%d %s' % (len(pedidas), sorted({x.split('_')[1] for x in pedidas})))
+    check('y todas las voces pedidas están en el contenido', not list(P('pro_voice_missing')), [str(x) for x in P('pro_voice_missing')][:8])
+    check('los cuerpos del prólogo llevaron sus piezas: el cabo Vidal, el radiotelegrafista, J. Vidal y el Sordo', piezas.get('Vidal', 0) >= 1 and piezas.get('Radio', 0) >= 3 and piezas.get('JVidal', 0) >= 2 and piezas.get('Sordo', 0) >= 2, piezas)
+    if hueco():
+        unreal.GameplayStatics.delete_game_in_slot('TarsisPrologo', 0)
+
+
+def _mus_jugar(politica, visto=None, hasta=None):
+    """Juega el mus contestando cada pregunta con politica(mano, lance, clase) -> opción. clase: 'abre' (hablas tú),
+    'resp' (te envidan) u 'otra' (¿otra mano?). En visto deja lo que se vio en cada mano: (seña falsa, Peris te mira)
+    y si Moya miraba a otro lado al envidar de farol. Acaba cuando acaba la partida, o cuando hasta() dice."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    peris, moya = guardia('Peris'), guardia('Moya')
+    t0, mano = reloj(), 0
+    while P('mus') and reloj() - t0 < 240.0 and not (hasta and hasta()):
+        if P('mus_hand') != mano and P('mus_sena') and visto is not None:
+            # la seña de esta mano: a quién mira Peris mientras la hace (el giro de la cabeza, en grados)
+            mano = P('mus_hand')
+            yield 0.7
+            giro = abs(peris.head_turn())
+            visto[(mano, 'giro')] = round(giro)
+            visto[(mano, 'sena')] = (bool(P('mus_sena_false')), giro < 25.0)
+        if not P('ask'):
+            yield 0.05
+            continue
+        ops = [str(x) for x in P('ask_options')]
+        clase = 'otra' if ops[0].startswith('Otra') else 'abre' if ops[0].startswith('Paso') else 'resp'
+        if clase == 'resp' and P('mus_tell') and visto is not None:
+            yield 0.5
+            visto[(P('mus_hand'), 'giro_moya')] = round(abs(moya.head_turn()))
+            visto[(P('mus_hand'), 'farol')] = abs(moya.head_turn()) > 25.0
+        d.answer_ask(politica(P('mus_hand'), P('mus_lance'), clase))
+        yield 0.05
+
+
+def _naipes(*manos):
+    """Dieciséis cartas para MusSetDeal a partir de los números de cada mano (1-7, 10 sota, 11 caballo, 12 rey), sin
+    repetir carta: cada número coge el primer palo libre."""
+    caras, usadas, out = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12], set(), []
+    for mano in manos:
+        for n in mano:
+            i = caras.index(n)
+            palo = next(k for k in range(4) if (k, i) not in usadas)
+            usadas.add((palo, i))
+            out.append(palo * 10 + i)
+    return out
+
+
+def prueba_mus():
+    """Tanda «El prólogo completo»: el mus del cuerpo de guardia (TarsisMus.cpp). Las reglas (ocho reyes: los treses
+    valen de rey y los doses de as; grande, chica, pares, juego y punto), las señas, y los envites: el deje, subir,
+    querer y el órdago, con manos puestas a mano."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    m = lambda *n: _naipes(n)
+    gana = lambda lance, a, b: d.mus_compare(lance, m(*a), m(*b))
+    check('grande: gana la carta más alta, y el tres vale de rey', gana(0, (12, 7, 5, 4), (11, 11, 11, 10)) == 1 and gana(0, (3, 3, 1, 1), (12, 11, 1, 1)) == 1 and gana(0, (12, 12, 5, 4), (3, 3, 5, 4)) == 0,
+          [gana(0, (12, 7, 5, 4), (11, 11, 11, 10)), gana(0, (3, 3, 1, 1), (12, 11, 1, 1)), gana(0, (12, 12, 5, 4), (3, 3, 5, 4))])
+    check('chica: gana la más baja, y el dos vale de as', gana(1, (1, 4, 5, 6), (4, 4, 5, 6)) == 1 and gana(1, (2, 2, 7, 12), (1, 4, 4, 5)) == 1 and gana(1, (1, 2, 4, 5), (1, 1, 4, 5)) == 0,
+          [gana(1, (1, 4, 5, 6), (4, 4, 5, 6)), gana(1, (2, 2, 7, 12), (1, 4, 4, 5)), gana(1, (1, 2, 4, 5), (1, 1, 4, 5))])
+    check('pares: duples ganan a medias y medias a par; entre iguales, los más altos', gana(2, (5, 5, 4, 4), (12, 12, 12, 1)) == 1 and gana(2, (7, 7, 7, 1), (12, 12, 5, 1)) == 1 and gana(2, (12, 12, 5, 1), (11, 11, 5, 1)) == 1
+          and gana(2, (12, 3, 5, 1), (11, 11, 5, 1)) == 1 and gana(2, (12, 11, 5, 1), (4, 4, 5, 1)) == -1,
+          [gana(2, (5, 5, 4, 4), (12, 12, 12, 1)), gana(2, (7, 7, 7, 1), (12, 12, 5, 1)), gana(2, (12, 3, 5, 1), (11, 11, 5, 1))])
+    check('juego: la treinta y una gana a todo; luego treinta y dos, cuarenta, treinta y siete...', gana(3, (12, 11, 10, 1), (12, 11, 7, 5)) == 1 and gana(3, (12, 11, 7, 5), (12, 11, 10, 12)) == 1
+          and gana(3, (12, 11, 10, 3), (12, 11, 10, 7)) == 1 and gana(3, (12, 11, 10, 7), (12, 11, 7, 6)) == 1 and gana(3, (12, 11, 10, 2), (12, 11, 7, 5)) == 1,
+          [gana(3, (12, 11, 10, 1), (12, 11, 7, 5)), gana(3, (12, 11, 7, 5), (12, 11, 10, 12)), gana(3, (12, 11, 10, 2), (12, 11, 7, 5))])
+    check('punto: sin juego, gana el que más se acerca a treinta', gana(4, (12, 11, 6, 4), (12, 11, 5, 4)) == 1 and gana(4, (7, 6, 5, 4), (12, 5, 4, 1)) == 1)
+    senas = [str(d.mus_sena_of(m(*h))) for h in ((12, 12, 7, 1), (12, 11, 10, 1), (1, 1, 5, 6), (12, 12, 5, 5), (7, 7, 7, 1), (4, 5, 6, 7), (12, 11, 7, 5), (12, 11, 6, 4), (12, 5, 6, 7))]
+    check('a cada mano, su seña: labio (dos reyes), guiño (31), lengua (dos ases), cejas (duples), boca (medias), ojos cerrados (nada)',
+          senas == ['reyes', '31', 'ases', 'duples', 'medias', 'ciego', 'juego', '30', ''], senas)
+    # ---- una partida con las manos puestas: el deje, subir, querer y el órdago
+    hueco = lambda: unreal.GameplayStatics.does_save_game_exist('TarsisPrologo', 0)
+    d.set_editor_property('prologue_reload', False)
+    d.set_editor_property('codec_calls', False)
+    d.set_editor_property('mus_no_script', True)
+    d.set_editor_property('mus_bluff', 0.0)
+    d.set_editor_property('mus_pace', 0.25)
+    # tú: treinta y una con par de reyes. Moya: treinta y siete. Peris: nada. Carmona: tres ases (medias) y la chica
+    d.mus_set_deal(_naipes((12, 12, 11, 1), (12, 11, 10, 7), (4, 5, 6, 7), (1, 1, 2, 5)))
+    aparte(); yield 0.3
+    ok = d.debug_scene('prologo_mus')
+    unreal.GameplayStatics.set_global_time_dilation(mundo(), 3.0)
+    yield ('hasta', lambda: P('mus') and P('ask'), 30.0)
+    check('la escena del mus se abre suelta (F1) y se juega con las cartas puestas', ok and P('pro_scene') == 3 and P('mus') and str(d.mus_hand_text(d.mus_seat_hand(0))) == 'REY REY CABALLO AS', '%s %s' % (ok, d.mus_hand_text(d.mus_seat_hand(0))))
+    quieto0 = jugador().get_actor_location()
+    ops = [str(x) for x in P('ask_options')]
+    check('grande, y hablas tú: pasar, envidar o echar un órdago', P('mus_lance') == 0 and len(ops) == 3 and ops[0].startswith('Paso') and 'Ordago' in ops[2], ops)
+    # grande: órdago (no lo quieren: una piedra de deje). chica: te envidan, subes dos más y te las quieren.
+    # pares y juego: envidas tú y te quieren
+    def partida(mano, lance, clase):
+        if clase == 'otra':
+            return 0     # no se contesta: la prueba sigue desde ahí
+        if clase == 'abre':
+            return 3 if lance == 0 else 1 if lance == 1 else 2
+        return 3
+    yield from _mus_jugar(partida, None, lambda: P('ask') and str(P('ask_options')[0]).startswith('Otra'))
+    log = [str(x) for x in P('mus_log')]
+    check('un órdago que no te quieren vale una piedra de deje', 'GRANDE: echas un ordago' in log and 'GRANDE: no quieren el ordago' in log and 'GRANDE: deje, 1 para nosotros' in log, log[:6])
+    check('te envidan a chica, subes dos más y te las quieren: cuatro piedras en juego', 'CHICA: ellos envidan' in log and 'CHICA: subes a 4' in log and 'CHICA: quieren 4' in log, [x for x in log if x.startswith('CHICA')])
+    check('la cuenta: la chica (4) y los pares con medias (2 + 2) son suyos; tu treinta y una vale tres y lo envidado', P('mus_us') == 6 and P('mus_them') == 8, '%s a %s  %s' % (P('mus_us'), P('mus_them'), log[-3:]))
+    check('el que gana cada lance: grande y juego, tú; chica y pares, Carmona', [d.mus_winner_seat(l) for l in range(4)] == [0, 3, 3, 0], [d.mus_winner_seat(l) for l in range(5)])
+    check('en la mesa no te levantas: el mus te tiene sentado', dist2d(jugador().get_actor_location(), quieto0) < 30.0 and unreal.GameplayStatics.get_player_controller(mundo(), 0).is_move_input_ignored())
+    # ---- otra mano: ellos envidan a grande con tres reyes y les echas el órdago con cuatro
+    check('acabada la mano, te preguntan si otra', P('ask') and str(P('ask_options')[0]).startswith('Otra') and '6 a 8' in str(P('ask_question')), P('ask_question'))
+    d.mus_set_deal(_naipes((12, 12, 3, 3), (12, 12, 3, 11), (4, 5, 6, 7), (1, 4, 5, 6)))
+    d.answer_ask(1)
+    yield ('hasta', lambda: P('ask') and P('mus_hand') == 2, 20.0)
+    check('segunda mano: es mano Moya, lleva tres reyes y envida', P('mus_mano') == 1 and P('mus_lance') == 0 and P('mus_pending') == 2 and len(P('ask_options')) == 4 and d.mus_strength(0, 1) > 0.9, '%s %s %.2f' % (P('mus_mano'), P('mus_pending'), d.mus_strength(0, 1)))
+    d.answer_ask(4)
+    yield ('hasta', lambda: not P('mus'), 30.0)
+    log = [str(x) for x in P('mus_log')]
+    check('órdago querido: la partida entera a ese lance, y es tuya', 'GRANDE: quieren el ordago' in log and 'ordago a GRANDE: gana nosotros' in log and P('mus_us') >= 46 and d.prologue_has('mus_gana') and not P('mus'), log[-4:])
+    check('al acabar te puedes levantar', not unreal.GameplayStatics.get_player_controller(mundo(), 0).is_move_input_ignored())
+    yield ('hasta', lambda: d.prologue_has('carmona_vende'), 20.0)
+    check('y lo que importaba esa noche: Moya le compra a Carmona el puesto 4', d.prologue_has('carmona_vende'))
+    unreal.GameplayStatics.set_global_time_dilation(mundo(), 1.0)
+    d.set_editor_property('mus_no_script', False)
+    d.skip_prologue(); yield 0.3
+    check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
+    if hueco():
+        unreal.GameplayStatics.delete_game_in_slot('TarsisPrologo', 0)
+
+
+def prueba_bulto():
+    """Tanda «El prólogo completo»: la escena 8, por los caminos torcidos. Ibarra te pilla si enciendes la linterna a
+    su vista o si te alumbra cuando se vuelve; y si no estás en tu litera cuando acaba, faltas al recuento."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    tiene = lambda k: bool(director().prologue_has(k))
+    def sitio(k):
+        for a, b in P('pro_spots').items():
+            if str(a) == k:
+                return b
+        return None
+    rapido = lambda k: unreal.GameplayStatics.set_global_time_dilation(mundo(), k)
+    hueco = lambda: unreal.GameplayStatics.does_save_game_exist('TarsisPrologo', 0)
+    d.set_editor_property('prologue_reload', False)
+    d.set_editor_property('codec_calls', False)
+    aparte(); yield 0.3
+    ok = d.debug_scene('prologo_bulto')
+    yield ('hasta', lambda: P('pro_scene') == 8 and not P('pro_card'), 8.0)
+    moya, iba = guardia('Moya'), guardia('Ibarra')
+    tram, lit = sitio('trampilla'), sitio('litera')
+    check('la escena del bulto se abre suelta (F1): a oscuras y en tu litera', ok and P('power_off') and lit is not None and dist2d(jugador().get_actor_location(), lit) < 240 and 'MANTA' in str(d.interact_prompt()), '%s %s %s' % (ok, P('power_off'), d.interact_prompt()))
+    check('el bulto, entre los dos: Moya delante y a oscuras, Ibarra detrás con la linterna', moya.has_flashlight_on() is False and iba.has_flashlight_on() and dist2d(moya.get_actor_location(), iba.get_actor_location()) < 420
+          and moya.get_editor_property('walk_speed') < 150, '%s %s %d' % (moya.has_flashlight_on(), iba.has_flashlight_on(), dist2d(moya.get_actor_location(), iba.get_actor_location())))
+    d0 = dist2d(moya.get_actor_location(), tram)
+    rapido(3.0); yield 2.5
+    check('andan cargados y despacio hacia la trampilla, sin separarse', 150 < d0 - dist2d(moya.get_actor_location(), tram) < 1400 and dist2d(moya.get_actor_location(), iba.get_actor_location()) < 480,
+          '%d -> %d, entre ellos %d' % (d0, dist2d(moya.get_actor_location(), tram), dist2d(moya.get_actor_location(), iba.get_actor_location())))
+    # ---- tu linterna, a su vista: te ha visto aunque su haz no te llegue
+    li, fi = iba.get_actor_location(), iba.get_actor_forward_vector()
+    jugador().set_actor_location(V(li.x + fi.x * 1500.0, li.y + fi.y * 1500.0, li.z + 20.0), False, True); yield 0.3
+    lejos = not tiene('ibarra_te_vio')
+    if not P('torch'):
+        d.toggle_torch()
+    yield 0.4
+    log = [str(x) for x in P('pro_log')]
+    check('a quince metros por delante no te alumbra; pero si enciendes tu linterna, te ve', lejos and tiene('ibarra_te_vio') and '[tu linterna]' in log and any('Tu estabas en tu litera' in x for x in log) and 'Ibarra te ha visto' in str(d.objective()),
+          '%s %s %s' % (lejos, log[-2:], d.objective()))
+    if P('torch'):
+        d.toggle_torch()
+    rapido(1.0)
+    d.skip_prologue(); yield 0.4
+    # ---- se vuelve a mirar: si su haz te da, lo mismo
+    aparte()
+    ok = d.prologue_jump(8)
+    yield ('hasta', lambda: P('pro_scene') == 8 and not P('pro_card'), 8.0)
+    check('otra vez desde el principio, sin nada apuntado', ok and not tiene('ibarra_te_vio') and not list(P('pro_flags')), list(P('pro_flags')))
+    aparte()
+    rapido(3.0)
+    yield ('hasta', lambda: any('pasos se paran' in str(x) for x in P('pro_log')), 30.0)
+    rapido(1.0)
+    y0 = iba.get_actor_rotation().yaw
+    yield 3.2
+    giro = abs((iba.get_actor_rotation().yaw - y0 + 180.0) % 360.0 - 180.0)
+    check('cada tanto los pasos se paran, e Ibarra se vuelve a mirar por donde han venido', any('pasos se paran' in str(x) for x in P('pro_log')) and giro > 120.0 and moya.get_velocity().length() < 20.0, 'giro %d' % giro)
+    li, fi = iba.get_actor_location(), iba.get_actor_forward_vector()
+    jugador().set_actor_location(V(li.x + fi.x * 550.0, li.y + fi.y * 550.0, li.z + 20.0), False, True); yield 0.4
+    log = [str(x) for x in P('pro_log')]
+    check('si al volverse te alumbra: «Ramos. Tú estabas en tu litera.»', tiene('ibarra_te_vio') and '[Ibarra te alumbra]' in log and any('Tu estabas en tu litera' in x for x in log), log[-3:])
+    # ---- y si no vuelves a tiempo, faltas al recuento (y te lo dice delante de todos... si estás)
+    d.set_editor_property('prologue_bulk_seconds', 40.0)
+    aparte(); rapido(4.0)
+    yield ('hasta', lambda: P('pro_scene') == 9, 40.0)
+    check('si no estás en tu litera a las 03:38, faltas al recuento', P('pro_scene') == 9 and tiene('falto_recuento') and str(d.hud_clock()) == '03:38', d.hud_clock())
+    yield ('hasta', lambda: any('Falta Ramos' in str(x) for x in P('pro_log')), 6.0)
+    check('Ibarra lo apunta, y de la escena no queda nada: ni bulto, ni Sordo, ni paso lento', any('Falta Ramos' in str(x) for x in P('pro_log')) and sitio('Sordo') is None and moya.get_editor_property('walk_speed') > 150 and iba.get_editor_property('walk_speed') > 150,
+          '%s %s' % (sitio('Sordo'), moya.get_editor_property('walk_speed')))
+    rapido(1.0)
+    d.set_editor_property('prologue_bulk_seconds', 170.0)
+    d.skip_prologue(); yield 0.3
+    check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
     if hueco():
         unreal.GameplayStatics.delete_game_in_slot('TarsisPrologo', 0)
 
@@ -7938,6 +8181,16 @@ def prueba_prologo_mision():
     d.prologue_carry_test(['carta_leida', 'teletipo', 'papel_carbon', 'carmona_vende', 'falto_recuento']); yield 1.5
     check('las banderas del prólogo llegan a la misión', all(d.has_flag('pro_' + k) for k in ('carta_leida', 'teletipo', 'papel_carbon', 'carmona_vende', 'falto_recuento')) and len(P('pro_carried')) == 5, list(P('pro_carried')))
     check('faltó al recuento: Ramos está arrestado a cocina', dist2d(ram.get_actor_location(), olla) < 500 and d0 > 1500, '%d (antes %d)' % (dist2d(ram.get_actor_location(), olla), d0))
+    # Ibarra te pilló detrás del bulto: su ronda se desvía a pasar por la de Ramos (que ahora es la cocina)
+    iba = guardia('Ibarra')
+    n0 = len(iba.get_editor_property('patrol_points'))
+    cerca0 = min(dist2d(a, b) for a in iba.get_editor_property('patrol_points') for b in ram.get_editor_property('patrol_points'))
+    d.prologue_carry_test(['ibarra_te_vio']); yield 1.0
+    ronda = list(iba.get_editor_property('patrol_points'))
+    w = P('pro_watch_spot')
+    cerca = min(dist2d(a, b) for a in ronda for b in ram.get_editor_property('patrol_points'))
+    check('Ibarra te pilló detrás del bulto: en la misión vigila a Ramos (su ronda pasa junto a la de él)', d.has_flag('pro_ibarra_te_vio') and len(ronda) == n0 + 1 and cerca < 260 and cerca < cerca0 and any(dist2d(a, w) < 5 for a in ronda),
+          '%d puntos (antes %d), a %d de la ronda de Ramos (antes %d)' % (len(ronda), n0, cerca, cerca0))
     # al aliarse
     d.set_editor_property('codec_calls', True)
     d.codec_reset()
@@ -7974,7 +8227,7 @@ FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_g
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas], [prueba_fisicas],
             [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles], [prueba_jefatura], [prueba_final_mar], [prueba_final_incendio], [prueba_final_seneca], [prueba_final_ninive], [prueba_final_rota],
-            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor], [prueba_humano], [prueba_interfaz], [prueba_prologo], [prueba_prologo_mision], [prueba_variedad]]
+            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor], [prueba_humano], [prueba_interfaz], [prueba_prologo], [prueba_prologo_mision], [prueba_variedad], [prueba_mus], [prueba_bulto]]
 PRUEBAS = []
 
 

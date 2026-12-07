@@ -134,6 +134,7 @@ void ATarsisHUD::DrawHUD()
 	DrawCodecLive(D);
 	DrawMindMap(D);
 	DrawCodecMenu(D);
+	DrawMus(D);      // prologo, escena 3: la mesa del mus (arriba; la pregunta del lance va abajo)
 	DrawAsk(D);      // tanda «Que tus actos cuenten»: Alarcon y la emisora
 	DrawPaper(D);    // el expediente abierto
 	DrawEnding(D);   // la tarjeta del final

@@ -59,7 +59,8 @@ void ATarsisDirector::SetTorch(bool bOn)
 
 void ATarsisDirector::TorchTick(float DeltaSeconds)
 {
-	ATarsisGuard::SetContextTorch(bContextTorch);
+	// en el prologo, hasta el apagon, nadie anda con la linterna por los cuartos (son las diez de la noche y hay luz)
+	ATarsisGuard::SetContextTorch(bContextTorch && !(bPrologue && ProScene < 7));
 	// el cristal de cada proyector se apaga con su luz (apagon)
 	for (UStaticMeshComponent* G : BeamGlows)
 	{

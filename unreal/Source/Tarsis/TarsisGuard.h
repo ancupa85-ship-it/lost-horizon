@@ -296,6 +296,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Cuerpo")
 	void PlayGesture(FName Name, float Seconds, FVector Toward = FVector::ZeroVector);
 
+	/** Tanda «El prologo completo»: vuelve la cabeza hacia un sitio durante Seconds (el cuerpo no gira). Es como se ve
+	 *  en alguien sin cara que mira a otro lado: en el mus, el que miente no mira a la mesa. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Cuerpo")
+	void Glance(FVector At, float Seconds) { GlanceAt = At; GlanceT = Seconds; }
+	/** Hacia donde tiene vuelta la cabeza ahora, en grados respecto al cuerpo (pruebas). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Cuerpo")
+	float HeadTurn() const { return LookYaw; }
+	FVector GlanceAt = FVector::ZeroVector;
+	float GlanceT = 0.0f;
+
 	// ---- tanda E2: al cruzarse no se atraviesan (TarsisCruce.cpp) ----
 	// La cápsula del GASP venía ignorando a las personas: ahora bloquea (salvo tumbado, en ragdoll o en una escena).
 	// En ancho se esquivan con el RVO del motor; en un sitio estrecho, de frente, uno se arrima a la pared, espera y da
@@ -1078,6 +1088,8 @@ public:
 
 	/** Linterna en la mano (durante el apagón): el cono se ve en la niebla y cuenta como luz para verte. */
 	void SetFlashlight(bool bOn);
+	/** Lleva las dos manos ocupadas (el que carga el bulto del prologo): no saca la linterna ni en el apagon. */
+	bool bHandsFull = false;
 	UFUNCTION(BlueprintPure, Category = "Tarsis")
 	bool HasFlashlightOn() const;
 	/** La linterna se queda encendida aunque vuelva a su ronda (el que encontró una farola rota). */

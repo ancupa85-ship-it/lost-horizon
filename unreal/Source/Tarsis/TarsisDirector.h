@@ -5698,7 +5698,17 @@ public:
 	/** El prologo ha acabado (hecho o saltado) y, si bPrologueReload esta apagado, no se ha cargado la mision. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
 	bool bPrologueOver = false;
-	/** Escena del guion (1 a 11; la 8 no esta montada) y paso dentro de ella. */
+	/** Segundos que dura la escena del bulto (03:20 a 03:38): lo que tardan Moya e Ibarra en ir del portillo a la
+	 *  trampilla del hangar, bajarlo y volver, y lo que tienes tu para estar en tu litera cuando empiece el recuento. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo")
+	float PrologueBulkSeconds = 170.0f;
+	/** Cada cuantos segundos se para Ibarra y se vuelve a mirar con la linterna mientras llevan el bulto. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo")
+	float PrologueBulkLook = 11.0f;
+	/** A que paso (cm/s) andan los dos cargados con el bulto. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo")
+	float PrologueBulkSpeed = 120.0f;
+	/** Escena del guion (1 a 11) y paso dentro de ella. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
 	int32 ProScene = 0;
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
@@ -5725,7 +5735,8 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
 	int32 ProCardFrames = 0;
 	/** Lo que Julian ha hecho esta noche (sin el «pro_» delante): carta_leida, carta_vista, mintio_lobato, mus_bien,
-	 *  carmona_vende, teletipo, santo_bien, santo_mal, prometio, destellos, moya_te_vio, falto_recuento, papel_carbon, medalla. */
+	 *  mus_farol, mus_gana, carmona_vende, teletipo, santo_bien, santo_mal, prometio, destellos, moya_te_vio, vio_bulto,
+	 *  vio_sordo, ibarra_te_vio, falto_recuento, papel_carbon, medalla. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
 	TArray<FName> ProFlags;
 	/** A quien le has dado ya su carta, y a que torres les has subido el cafe. */
@@ -5744,6 +5755,93 @@ public:
 	/** Lo que pasa a la mision 1 desde el hueco «TarsisPrologo» (banderas pro_*), ya aplicado en esta partida. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
 	TArray<FName> ProCarried;
+	/** Ibarra te pillo detras del bulto: el punto de la ronda de Ramos por el que ahora pasa Ibarra en la mision 1. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	FVector ProWatchSpot = FVector::ZeroVector;
+	/** Las voces dobladas que el prologo ha pedido (voz_<quien>_pro_<clave>, tools/sonido/voces_prologo.py), en orden,
+	 *  y de ellas las que no estan en el contenido (se quedan en subtitulo). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TArray<FString> ProVoiceLog;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TArray<FString> ProVoiceMissing;
+	/** Las piezas (formas basicas) que lleva encima cada cuerpo del prologo: la venda de J. Vidal, los cascos del
+	 *  radiotelegrafista, la manta del Sordo. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TMap<FName, int32> ProKitPieces;
+
+	// ---- el mus del cuerpo de guardia (TarsisMus.cpp): escena 3
+	/** Semilla de las manos que se reparten al azar (de la cuarta en adelante) y manos que se juegan como mucho. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo|Mus")
+	int32 MusSeed = 1983;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo|Mus")
+	int32 MusHandsMax = 5;
+	/** En las manos al azar, cuantas veces envidan de farol cuando no llevan nada (0 a 1). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo|Mus")
+	float MusBluff = 0.15f;
+	/** El paso de la partida: 1, el de jugar; menos, mas deprisa (las pruebas). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo|Mus")
+	float MusPace = 1.0f;
+	/** Sin las tres manos preparadas de la leccion: todas al azar (o las que ponga MusSetDeal). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo|Mus")
+	bool bMusNoScript = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	bool bMus = false;
+	/** Mano que se juega (1...), quien es mano (0 tu, 1 Moya, 2 Peris, 3 Carmona) y el lance que se habla
+	 *  (0 grande, 1 chica, 2 pares, 3 juego, 4 punto; -1 se reparte, 5 se cuenta). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	int32 MusHand = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	int32 MusMano = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	int32 MusLance = -1;
+	/** Las piedras de cada pareja: la tuya con Peris, y la de Moya con Carmona. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	int32 MusUs = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	int32 MusThem = 0;
+	/** Lo envidado que espera respuesta. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	int32 MusPending = 0;
+	/** Las dieciseis cartas repartidas, cuatro por asiento (0 a 39: palo * 10 + numero). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	TArray<int32> MusCards;
+	/** Lo que ha pasado en la partida, renglon a renglon (para las pruebas). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	TArray<FString> MusLog;
+	/** La sena que te ha hecho Peris en esta mano, si era falsa (la hizo mirando a otro lado) y si el ultimo envite de
+	 *  ellos es un farol (lo dicen sin mirar la mesa). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	FString MusSena;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	bool bMusSenaFalse = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	bool bMusTell = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	int32 MusFrames = 0;
+	/** Compara dos manos de cuatro cartas en un lance: 1 si gana A, -1 si gana B, 0 si empatan (gana el mas cercano a la mano). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	int32 MusCompare(int32 Lance, const TArray<int32>& A, const TArray<int32>& B) const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	FString MusHandText(const TArray<int32>& Hand) const;
+	/** La sena verdadera que toca a esa mano: duples, 31, medias, reyes, ases, juego, 30, ciego o nada. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	FString MusSenaOf(const TArray<int32>& Hand) const;
+	/** Las dieciseis cartas de la proxima mano (tu, Moya, Peris, Carmona). Para las pruebas. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo|Mus")
+	void MusSetDeal(const TArray<int32>& Sixteen);
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	TArray<int32> MusSeatHand(int32 Seat) const;
+	/** El asiento que gana ese lance con las cartas repartidas (-1 si nadie tiene). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	int32 MusWinnerSeat(int32 Lance) const;
+	/** La fuerza (0 a 1) de la mejor mano de esa pareja (0 la tuya, 1 la de Moya) en ese lance. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	float MusStrength(int32 Lance, int32 Side) const;
+	/** Empieza la partida (la escena 3 lo hace sola) y la corta. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo|Mus")
+	void MusBegin();
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo|Mus")
+	void MusStop();
 
 	/** Empieza el prologo ahora (escena 1). */
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")
@@ -5751,7 +5849,7 @@ public:
 	/** Lo salta: se apunta como saltado y empieza la mision. */
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")
 	void SkipPrologue();
-	/** Salta a esa escena del guion (1, 2, 3, 4, 5, 6, 7, 9, 10 u 11). Para el F1, las pruebas y la ruta. */
+	/** Salta a esa escena del guion (1 a 11). Para el F1, las pruebas y la ruta. */
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")
 	bool PrologueJump(int32 Scene);
 	/** La E del prologo. Devuelve si ha hecho algo. */
@@ -5798,6 +5896,7 @@ private:
 	FName ProAsk;
 	int32 ProAskTower = -1;
 	float ProCardAuto = 0.0f;
+	FString ProCardVoice;   // la frase de Julian que suena en la tarjeta de 2026, a los dos segundos
 	float ProAshT = 0.0f, ProMoyaT = 0.0f, ProSeenT = 0.0f, ProFireT = 0.0f;
 	bool bProCardSkip = false, bProTorchWas = false, bProMoyaOut = false, bProCarryDone = false, bProLobatoAsked = false, bProDayWas = false;
 	void ProGo(int32 Scene, int32 Step = 0);
@@ -5807,6 +5906,40 @@ private:
 	void ProTitle(const TCHAR* Key, const TCHAR* Default);
 	void ProAt(float T, TFunction<void()> F) { ProCues.Add({ T, MoveTemp(F) }); }
 	void ProSay(const FString& Who, const FString& Text, float Seconds = 4.0f);
+	/** Lo dice con su voz doblada (si esta) y con subtitulo. La clave va sin el «pro_» (texto pro_<clave>). */
+	void ProSayK(const FString& Who, const FString& Key, const TCHAR* Default, float Seconds = 4.0f);
+	void ProVoice(const FString& Who, const FString& Key);
+	bool ProHears(const FVector& At, float Radius) const;
+	void ProKit(FName Id, const TCHAR* Kit);
+	void ProBulkEnd();
+	UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> ProKits;          // las piezas de los cuerpos (se van con ellos)
+	TMultiMap<FName, TWeakObjectPtr<class UStaticMeshComponent>> ProKitOf;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> ProBulk;                 // el bulto
+	float ProFollowT = 0.0f;   // cada cuanto Ibarra vuelve a apuntar a la espalda de Moya (el bulto)
+	float ProLookT = 0.0f, ProDragT = 0.0f, ProWalkMoya = 0.0f, ProWalkIbarra = 0.0f;
+	bool bProLooking = false, bProSeeBulk = false;
+	// el mus
+	TArray<int32> MusNextDeal;
+	int32 MusAccepted = 0, MusRaises = 0, MusBettor = -1;
+	bool bMusFooled = false, bMusCaught = false, bMusBluffDone = false, bMusOrdago = false, bMusOrdagoUp = false;
+	bool bMusUsPassed = false, bMusThemPassed = false, bMusFrozen = false;
+	FRandomStream MusRng;
+	int32 MusState[5] = { 0, 0, 0, 0, 0 }, MusStake[5] = { 0, 0, 0, 0, 0 }, MusForced[5] = { -1, -1, -1, -1, -1 };
+	void MusAt(float Delay, TFunction<void()> F);
+	void MusDeal();
+	void MusSenaStep();
+	void MusNext();
+	void MusOpen(int32 Lance);
+	class ATarsisGuard* MusSpeaker(int32 Lance, bool bBluff) const;
+	void MusSay(class ATarsisGuard* G, const TCHAR* K, const TCHAR* Default, bool bAway);
+	void MusAiOpens();
+	void MusAsk();
+	void MusAnswer(FName Q, int32 Option);
+	void MusAiAnswers();
+	void MusClose(int32 State, int32 Stake, int32 ForcedSide);
+	void MusOrdago();
+	void MusCount();
+	void MusFinish();
 	void ProNote(const FString& Text, float Seconds = 6.0f);
 	void ProFlag(const TCHAR* Flag) { ProFlags.AddUnique(FName(Flag)); }
 	void ProSetGoal(const FString& Goal, const FVector& Target = FVector::ZeroVector, const FString& Name = FString());

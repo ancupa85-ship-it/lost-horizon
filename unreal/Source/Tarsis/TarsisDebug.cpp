@@ -63,7 +63,9 @@ namespace
 		{ TEXT("final_rota"), TEXT("FINAL LA CARRETERA DE ROTA: ante el control, con el expediente sin abrir") },
 		{ TEXT("clamor"), TEXT("EL CLAMOR: en mitad de la base, mirando al hangar (empieza al cerrar)") },
 		{ TEXT("latido"), TEXT("EL LATIDO: el aviso de al poco de entrar, aqui mismo") },
-		{ TEXT("prologo"), TEXT("PROLOGO: El cuartelero (noche del 7 de noviembre de 1983), desde el principio") } };
+		{ TEXT("prologo"), TEXT("PROLOGO: El cuartelero (noche del 7 de noviembre de 1983), desde el principio") },
+		{ TEXT("prologo_mus"), TEXT("PROLOGO, 22:40: el mus del cuerpo de guardia") },
+		{ TEXT("prologo_bulto"), TEXT("PROLOGO, 03:20: el bulto, de tu litera a la trampilla del hangar") } };
 
 	ATarsisGuard* DbgGuard(UWorld* W, const TCHAR* Name)
 	{
@@ -597,6 +599,13 @@ bool ATarsisDirector::DebugScene(FName Scene)
 	{
 		// el prologo entero, desde la tarjeta de 2026; al acabar (o saltarlo) se carga la mision
 		if (StartPrologue()) return true;
+		ShowMessage(TEXT("PRUEBAS: el prologo no puede empezar ahora"), 3.0f);
+		return false;
+	}
+	if (S == TEXT("prologo_mus") || S == TEXT("prologo_bulto"))
+	{
+		// una escena suelta del prologo; al acabarlo (o saltarlo) se carga la mision
+		if (PrologueJump(S == TEXT("prologo_mus") ? 3 : 8)) return true;
 		ShowMessage(TEXT("PRUEBAS: el prologo no puede empezar ahora"), 3.0f);
 		return false;
 	}

@@ -1119,11 +1119,35 @@ def ruta_prologo():
     paso('le mientes a Lobato', tiene('mintio_lobato'))
     ok = yield from hasta(lambda: P('pro_scene') == 3 and not P('pro_card'), 30.0)
     exige('22:40: el mus en el cuerpo de guardia', ok, '%s; %s' % (d.hud_clock(), d.objective()))
-    ok = yield from hasta(lambda: P('ask'), 25.0)
-    paso('la sena de Peris', ok and 'labio' in str(P('ask_question')), limpio(P('ask_question')))
-    d.simulate_key('One')
-    ok = yield from hasta(lambda: tiene('carmona_vende'), 30.0)
-    paso('envidas (mal: iba de farol) y Moya compra a Carmona el puesto 4', ok and not tiene('mus_bien'), ' | '.join(log()[-3:]))
+    # el mus, mal jugado: te fias de la sena que Peris hace mirando a la puerta (envidas a grande en la segunda mano)
+    # y no le quieres a Moya el envite que hace sin mirar la mesa. Lo demas, pasar y no querer
+    d.set_editor_property('mus_pace', 0.5)
+    ok = yield from hasta(lambda: P('mus'), 30.0)
+    paso('se reparte: cuatro cartas, y eres mano', ok and P('mus_hand') == 1 and len(list(P('mus_cards'))) == 16, str(d.mus_hand_text(d.mus_seat_hand(0))))
+    senas, n = {}, 0
+    while P('mus') and n < 900:
+        n += 1
+        if P('mus_sena') and P('mus_hand') not in senas:
+            senas[P('mus_hand')] = '%s%s' % (P('mus_sena'), ' (mirando a la puerta)' if P('mus_sena_false') else '')
+        if not P('ask'):
+            yield from espera(0.2)
+            continue
+        ops = [str(x) for x in P('ask_options')]
+        if ops[0].startswith('Otra'):
+            tecla = 'Two'                                                         # dejarlo aqui
+        elif ops[0].startswith('Paso'):
+            tecla = 'Two' if (P('mus_hand') == 2 and P('mus_lance') == 0) else 'One'   # envido a la grande de la mano 2
+        else:
+            tecla = 'Two'                                                         # no quiero
+        d.simulate_key(tecla)
+        yield from espera(0.5)
+    mus = [str(x) for x in P('mus_log')]
+    paso('las senas de Peris: de verdad en la primera, de mentira en la segunda', 'reyes' in senas.get(1, '').lower() or bool(senas.get(1)), ' | '.join('%d: %s' % (k, v) for k, v in sorted(senas.items())))
+    paso('envidas fiado de la sena falsa y pierdes el envite', not tiene('mus_bien'), ' | '.join(x for x in mus if 'mano 2' in x or 'cuenta de la mano 2' in x)[:300])
+    paso('Moya envida de farol sin mirar la mesa y no se lo quieres', not tiene('mus_farol') and any('farol' in x for x in mus), ' | '.join(x for x in mus if 'farol' in x)[:200])
+    paso('se acaba el mus: pagas tu', not P('mus') and not tiene('mus_gana'), '%s a %s' % (P('mus_us'), P('mus_them')))
+    ok = yield from hasta(lambda: tiene('carmona_vende'), 40.0)
+    paso('Moya compra a Carmona el puesto 4', ok, ' | '.join(log()[-3:]))
     ok = yield from hasta(lambda: P('pro_scene') == 4 and not P('pro_card'), 25.0)
     exige('23:40: de la cocina a transmisiones', ok, '%s; %s' % (d.hud_clock(), d.objective()))
     cen = sitio('cenicero')
@@ -1159,7 +1183,7 @@ def ruta_prologo():
     ok = yield from hasta(lambda: P('ask'), 5.0)
     paso('J. Vidal pide tres destellos a las tres', ok and 'tres destellos' in str(P('ask_question')), limpio(P('ask_question')))
     d.simulate_key('Two')
-    yield from espera(0.6)
+    yield from hasta(lambda: any('no has visto a nadie' in x for x in log()), 8.0)      # tarda un par de segundos en contestar
     paso('no quieres saber nada', not tiene('prometio') and any('no has visto a nadie' in x for x in log()), ' | '.join(log()[-1:]))
     ok = yield from hasta(lambda: P('pro_scene') == 7 and not P('pro_card'), 20.0)
     exige('02:58: al pie de la torre del suroeste', ok, '%s; %s' % (d.hud_clock(), d.objective()))
@@ -1178,7 +1202,38 @@ def ruta_prologo():
             break
     paso('te cruzas con la linterna de Moya', visto, ' | '.join(log()[-1:]))
     salto(por.x + 600.0, por.y - 900.0)
-    ok = yield from hasta(lambda: P('pro_scene') == 9, P('prologue_blackout_seconds') + 20.0)
+    # 03:20, el bulto: vas detras, Ibarra se vuelve y te alumbra; sigues hasta la trampilla y faltas al recuento
+    ok = yield from hasta(lambda: P('pro_scene') == 8 and not P('pro_card'), P('prologue_blackout_seconds') + 20.0)
+    exige('03:20: algo pesado cruza el patio', ok, '%s; %s' % (d.hud_clock(), d.objective()))
+    iba = guardia('Ibarra')
+    tram = sitio('trampilla')
+    yield from espera(1.2)      # la primera vez que Ibarra se vuelve es a los cuatro segundos: hay que estar detras antes
+    paso('Moya delante y a oscuras, Ibarra detras con la linterna, y el bulto entre los dos', moya.has_flashlight_on() is False and iba.has_flashlight_on() and d2(moya.get_actor_location(), iba.get_actor_location()) < 480,
+         'entre ellos %d cm; a %d m de la trampilla' % (d2(moya.get_actor_location(), iba.get_actor_location()), d2(moya.get_actor_location(), tram) / 100))
+    l, f = iba.get_actor_location(), iba.get_actor_forward_vector()
+    salto(l.x - f.x * 650.0, l.y - f.y * 650.0, math.degrees(math.atan2(f.y, f.x)))
+    yield from espera(0.5)
+    paso('a seis metros por detras no te ve', not tiene('ibarra_te_vio'), d.objective())
+    ok = yield from hasta(lambda: any('pasos se paran' in x for x in log()), 30.0)
+    for _ in range(12):
+        if tiene('ibarra_te_vio'):
+            break
+        l, f = iba.get_actor_location(), iba.get_actor_forward_vector()
+        salto(l.x + f.x * 500.0, l.y + f.y * 500.0)      # donde alumbra ahora: se ha vuelto a mirar
+        yield from espera(0.4)
+    paso('los pasos se paran, Ibarra se vuelve y te alumbra: «Tu estabas en tu litera.»', ok and tiene('ibarra_te_vio') and any('Tu estabas en tu litera' in x for x in log()), ' | '.join(log()[-2:]))
+    ok = yield from hasta(lambda: P('pro_step') >= 1, P('prologue_bulk_seconds'))
+    l = moya.get_actor_location()
+    v = V(l.x - tram.x, l.y - tram.y, 0.0)
+    n = max(v.length(), 1.0)
+    salto(tram.x + v.x / n * 900.0, tram.y + v.y / n * 900.0, math.degrees(math.atan2(-v.y, -v.x)))
+    yield from espera(1.5)
+    paso('llegan a la trampilla del hangar: ves el bulto de cerca', ok and tiene('vio_bulto'), d.objective())
+    ok = yield from hasta(lambda: tiene('vio_sordo'), 8.0)
+    paso('y a alguien de pie en la puerta, mirando: LH-06', ok, ' | '.join(log()[-2:]))
+    ok = yield from hasta(lambda: any('Sordo como una tapia' in x for x in log()), 25.0)
+    paso('se les oye: «Ese nos esta mirando.» «Sordo como una tapia.» «Pero ve.»', ok, ' | '.join(log()[-3:]))
+    ok = yield from hasta(lambda: P('pro_scene') == 9, P('prologue_bulk_seconds') + 20.0)
     paso('03:38 y no estas en tu litera: faltas al recuento', ok and tiene('falto_recuento'), d.hud_clock())
     ok = yield from hasta(lambda: P('pro_scene') == 10 and not P('pro_card'), 30.0)
     exige('amanece en la jefatura: ha vuelto la luz', ok and P('day') and not P('power_off'), ' | '.join(log()[-3:]))

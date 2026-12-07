@@ -46,10 +46,11 @@ Santo y seña de la noche: «Jonás» / «Tarsis».
 
 Ramos jugable, minijuego de mus, escena del apagón, Sorolla en 2026, el radiotelegrafista.
 
-## Estado (06-12-2026, tanda «La noche antes»)
+## Estado (07-12-2026, tanda «El prólogo completo»)
 
-Montado en Unreal **un recorte jugable**: diez de las once escenas, de la tarjeta de 2026 a la tarjeta de 2026. Todo
-está en `unreal/Source/Tarsis/TarsisPrologo.cpp`; los textos, en `assets/unreal/mision1.json` (claves `pro_*`).
+Montadas en Unreal **las once escenas**, de la tarjeta de 2026 a la tarjeta de 2026. La escena está en
+`unreal/Source/Tarsis/TarsisPrologo.cpp` y el mus en `TarsisMus.cpp`; los textos, en `assets/unreal/mision1.json`
+(claves `pro_*`; `tools/unreal/textos_pro.py --poner` los saca de las fuentes).
 
 **Cómo se entra.** En el juego empaquetado, la primera vez que se arranca (mientras no exista la partida
 `TarsisPrologo`) se empieza por el prólogo; al acabarlo o saltarlo se carga la misión 1 como siempre. Para volver a
@@ -62,15 +63,15 @@ la rosa de rumbos, adónde toca ir.
 
 | Escena | Estado | Lo que hay |
 |---|---|---|
-| 1. 2026, Sorolla | montada (borrador de imagen) | Tarjeta de texto a pantalla completa. **Sin voz**: la voz provisional de Sorolla y Julián queda para la tanda de sonido. |
+| 1. 2026, Sorolla | montada (borrador de imagen) | Tarjeta de texto a pantalla completa. Sorolla se lee; la frase de Julián se oye, con su voz de viejo. |
 | 2. 22:00, el correo | montada | Siete cartas en mano en el barracón oeste; cada uno contesta con su gesto y su frase. Lobato pregunta por la suya (retenida) y hay que mentirle. El sobre sin remite del cabo Vidal se puede leer con la T: si alguien te tiene delante a menos de 12 m, queda apuntado que te vieron. |
-| 3. 22:40, el mus | **en corto** | Escena con diálogo, gestos y una sola decisión (la seña de Peris: envidar o pasar). Moya paga a Carmona el puesto 4 (`carmona_vende`). **Falta el minijuego completo.** |
-| 4. 23:40, transmisiones | montada | El télex «PUESTO 4. 03:00», Moya lo quema (una luz que tiembla en el cenicero). Si te quedas diez segundos a solas, rescatas «...QUE NO VUELVA NADIE». El radiotelegrafista es un cuerpo sin nombre (borrador). |
+| 3. 22:40, el mus | montada | **El minijuego entero**, ver «El mus» más abajo: tres manos con Peris de pareja contra Moya y Carmona, con sus señas. Al acabar, Moya paga a Carmona el puesto 4 (`carmona_vende`). |
+| 4. 23:40, transmisiones | montada | El télex «PUESTO 4. 03:00», Moya lo quema (una luz que tiembla en el cenicero). Si te quedas diez segundos a solas, rescatas «...QUE NO VUELVA NADIE». El radiotelegrafista lleva los cascos puestos. |
 | 5. 01:00, el relevo | montada | Café al pie de las cuatro torres: «Alto. ¿Santo?» → «Jonás»; el centinela devuelve «Tarsis». La tercera que sirvas devuelve «Tarifa»: si pasas, te lo afea. Vega, en la NE, comenta lo del puesto 4. |
 | 6. 01:30, J. Vidal | montada | En el portillo; te lee los labios. Prometes los destellos o no. |
-| 7. 03:02, el apagón | montada | Tres destellos con la linterna (o ninguno: pasa lo mismo). Se va la luz de toda la base y lo del portillo **solo se oye** (subtítulos y sonidos de serie; los chapuzones son provisionales). Moya vuelve con la linterna: si su haz te da fuera de tu litera, lo sabe. 36 minutos en dos y medio. |
-| 8. 03:20, el bulto | **sin montar** | El seguimiento de Moya e Ibarra hasta la trampilla, LH-06 y el «tú estabas en tu litera» de Ibarra. |
-| 9. 03:38, el recuento | montada | Si no estás en la litera cuando acaba el apagón, faltas. |
+| 7. 03:02, el apagón | montada | Tres destellos con la linterna (o ninguno: pasa lo mismo). Se va la luz de toda la base y lo del portillo **solo se oye** (subtítulos y sonidos de serie; los chapuzones son provisionales). Moya vuelve con la linterna: si su haz te da fuera de tu litera, lo sabe. Dieciocho minutos de reloj en dos y medio. |
+| 8. 03:20, el bulto | montada | Ver «El bulto» más abajo: el seguimiento de Moya e Ibarra hasta la trampilla del hangar, LH-06 mirando y el «tú estabas en tu litera» de Ibarra. |
+| 9. 03:38, el recuento | montada | Si no estás en la litera cuando Ibarra llega a contar, faltas. Si te pilló con el bulto y estás, te lo recuerda: «En su litera, Ramos. Toda la noche.» |
 | 10. Amanecer, el parte | montada | Alarcón dicta el parte de deserción; el papel carbón (quedártelo o quemarlo); la medalla en el barro del portillo (o irte a la litera). Es de día. |
 | 11. 2026 | montada | Tarjeta con el resumen de lo que hiciste. |
 
@@ -83,13 +84,77 @@ la rosa de rumbos, adónde toca ir.
 | Te quedaste el papel carbón | Al aliarse, Ramos te lo da: llevas encima un modelo de la firma de Ibarra para falsificar | hecho |
 | Viste a Moya comprar el puesto 4 | Al aliarse, Ramos te lo cuenta (dato `carmona_vende`) | hecho |
 | Faltaste al recuento | Ramos está arrestado a cocina: su ronda es la cocina | hecho |
-| Ibarra te pilló siguiendo el bulto | Ibarra vigila a Ramos | **pendiente** (va con la escena 8) |
+| Ibarra te pilló siguiendo el bulto | Ibarra vigila a Ramos: su ronda se desvía para pasar junto a la de Ramos y se para allí cinco segundos | hecho; es mi lectura de «vigila» |
 
 Los dos datos nuevos cuentan en el total del cuaderno: quien salte el prólogo no puede llegar al cien por cien.
 
-**Borrador / pendiente:** el minijuego del mus; la escena 8; las voces (Sorolla, Julián y todas las frases del prólogo
-van solo con subtítulo); el agua de los chapuzones; un cuerpo propio para el radiotelegrafista, el cabo Vidal y
-J. Vidal (ahora llevan el de otros soldados); que los soldados estén sentados o en la litera en vez de de pie.
+### El mus (escena 3)
 
-**Pruebas:** `prueba_prologo` (el prólogo entero por el camino derecho) y `prueba_prologo_mision` (los traspasos) en
-`tools/unreal/pruebas.py`; la ruta `prologo` de `tools/unreal/recorrido.py` lo juega por el camino torcido.
+Mus de ocho reyes a tres manos, tú con Peris contra Moya y Carmona. No hay descartes: se reparte y se juegan los
+cuatro lances (grande, chica, pares, juego o punto). En cada lance te toca hablar: **paso, envido u órdago**, y si
+envidan ellos, **quiero, no quiero o dos más**. Las cartas de los demás no se ven hasta el recuento.
+
+Lo que enseña es a **leer a la gente**. Los soldados no tienen cara: lo que se ve es hacia dónde vuelven la cabeza.
+Por eso Peris, tu pareja, está enfrente (Moya a tu derecha y Carmona a tu izquierda).
+Antes de cada mano Peris te hace su seña (las del mus de siempre: morderse el labio, dos reyes; guiñar un ojo,
+treinta y una; asomar la lengua, dos ases; el rótulo dice cuál hace) y **es verdad si te mira a ti mientras la
+hace**. Las tres primeras manos están escritas para enseñarlo:
+
+1. Peris lleva dos reyes y te lo dice mirándote: su grande es vuestra.
+2. Peris no lleva nada y hace la seña de los reyes **mirando a la puerta**, para que la vea Moya. Si no picas,
+   `mus_bien`; si envidas fiado de la seña, la nota de después te lo explica: el que miente mira a otro lado.
+3. Peris lleva treinta y una, y Moya envida a grande **de farol, sin mirar la mesa**: si se lo quieres, le has visto
+   el farol (`mus_farol`). Es la lección que luego vale en los interrogatorios de la misión 1.
+
+Por el camino derecho quedáis 11 a 8 (`mus_gana`). Después se puede pedir «otra mano» (hasta dos más, repartidas al
+azar) o dejarlo. Ganar o perder cambia quién paga los dos duros y una línea de la tarjeta final; `carmona_vende` se
+consigue igual, porque el trato del puesto 4 se hace al recoger las cartas. El motor juega manos al azar con las
+reglas de verdad (comparar grande y chica, pares, juego y punto, envite, deje y órdago) y una IA de umbrales con un
+poco de farol; las manos escritas son para que la lección salga siempre. Para verlo suelto: F1 → ESCENAS →
+«PRÓLOGO, 22:40». No se ha copiado código de nadie: se miraron tres proyectos libres (licencia MIT) para ver cómo
+resuelven la comparación de manos, el orden de los lances y el recuento; están citados en la cabecera de
+`TarsisMus.cpp`.
+
+### El bulto (escena 8)
+
+Empiezas en tu litera, a oscuras. Moya (delante, sin linterna: lleva las dos manos ocupadas) e Ibarra (detrás, con la
+suya) cruzan el patio del portillo a la trampilla del hangar con un bulto del largo de un hombre. Puedes **taparte
+con la manta** (E en la litera: pasa al recuento) o **ir detrás**.
+
+- Ibarra se vuelve a mirar cada once segundos: los pasos se paran («[LOS PASOS SE PARAN]») y barre con la linterna
+  hacia atrás. Si su haz te da, si te echas encima (a menos de tres metros) o si enciendes **tu** linterna a su vista,
+  te ha visto: «Ramos. Tú estabas en tu litera.» (`ibarra_te_vio`).
+- Si llegas a ver el bulto de cerca queda apuntado (`vio_bulto`). En la puerta del hangar hay alguien de pie, con
+  una manta por los hombros y las orejas vendadas, mirando: LH-06 (`vio_sordo`). Si estás lo bastante cerca de la trampilla oyes a
+  los dos: «Mi sargento. Ese nos está mirando.» / «El seis. Sordo como una tapia: no ha oído nada.» / «Pero ve.»
+- Después Ibarra va a tu barracón a pasar el recuento: si llega antes que tú, faltas (`falto_recuento`).
+
+Para verlo suelto: F1 → ESCENAS → «PRÓLOGO, 03:20». Lo de LH-06 (la manta, la venda, que le llamen «el seis») es mi
+lectura del guion: está por contrastar con el GDD.
+
+### Las voces
+
+Todas las frases del prólogo menos las de Sorolla (66, de catorce personajes) están dobladas a partir de la voz de
+Andres, con el mismo sistema que las de los guardias: `tools/sonido/voces_prologo.py` (la tabla con quién dice qué,
+y `comprobar`, que mira que la tabla y las fuentes piden lo mismo). El juego pide cada una como
+`voz_<quien>_pro_<clave>`; suena donde está el que habla (las tuyas y las de Julián, sin sitio) y si falta alguna
+la frase se queda en subtítulo. **Los audios no están en el repositorio ni en Drive**: se generan en el PC y se
+quedan en el proyecto de Unreal.
+
+### Los cuerpos
+
+El cabo Vidal (brazalete rojo de cuartel, en el hombro por fuera del capote), J. Vidal (un apósito claro en cada
+oreja atado por debajo de la barbilla, y el petate), el radiotelegrafista (cascos) y LH-06 (los mismos apósitos y una
+manta gris por los hombros) llevan piezas propias encima del cuerpo de soldado, todas sin cara. Son piezas hechas
+con formas básicas: un borrador que se distingue de noche y a media distancia, no un modelo. De cerca y con la
+linterna se nota que son cilindros (se probó una bata para LH-06 y era un hombre metido en un bidón: se quitó).
+Las fotos se sacan con `tools/unreal/fotos_prologo.py`.
+
+**Borrador / pendiente:** el agua de los chapuzones; modelos de verdad para esos cuatro cuerpos; que los soldados
+estén sentados (también en la mesa del mus) o en la litera en vez de de pie; en tercera persona Julián sigue
+llevando el cuerpo de Cuttlas.
+
+**Pruebas:** en `tools/unreal/pruebas.py`, `prueba_prologo` (el prólogo entero por el camino derecho, con el mus y el
+bulto), `prueba_mus` (las reglas y una partida sin guion), `prueba_bulto` (las tres maneras de que salga mal) y
+`prueba_prologo_mision` (los traspasos); la ruta `prologo` de `tools/unreal/recorrido.py` lo juega por el camino
+torcido.

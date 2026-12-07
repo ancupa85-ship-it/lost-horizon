@@ -24,6 +24,7 @@ private:
 	void DrawObjective(class ATarsisDirector* D);
 	void DrawPrompt(class ATarsisDirector* D);
 	void DrawPrologueCard(class ATarsisDirector* D);   // TarsisPrologo.cpp
+	void DrawMus(class ATarsisDirector* D);            // TarsisMus.cpp: la mesa, tus cartas y las piedras
 	void DrawKeypad(class ATarsisDirector* D);
 	void DrawBinoculars(class ATarsisDirector* D);
 	void DrawAim(class ATarsisDirector* D);

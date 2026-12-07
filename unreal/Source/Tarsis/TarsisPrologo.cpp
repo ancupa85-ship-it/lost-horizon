@@ -6,15 +6,18 @@
 //   1  2026: la tarjeta de entrada (y la opcion de saltarlo)
 //   2  22:00  el correo: siete cartas en mano en el barracon oeste, la mentira a Lobato y el sobre sin remite de Vidal
 //             (leerlo a escondidas: si alguien te mira, cuenta en contra)
-//   3  22:40  el mus, en corto: la sena de Peris y el dinero de Moya a Carmona (carmona_vende)
+//   3  22:40  el mus (TarsisMus.cpp): las senas de Peris, el farol de Moya y el dinero de Moya a Carmona (carmona_vende)
 //   4  23:40  el cafe de transmisiones: el telex que se quema; si esperas, rescatas un trozo (teletipo)
 //   5  01:00  el relevo: cafe a las cuatro torres con santo y sena; la tercera te pone a prueba
 //   6  01:30  J. Vidal en el portillo: tres destellos a las tres
 //   7  03:02  el apagon: solo sonido; a tu litera sin que te alumbre la linterna de Moya
+//   8  03:20  el bulto: Moya e Ibarra lo llevan a la trampilla del hangar; seguirlos sin que Ibarra te alumbre, y
+//             LH-06 que lo ve todo (vio_bulto, vio_sordo, ibarra_te_vio)
 //   9  03:38  el recuento
 //   10 amanecer: el parte de Alarcon, el papel carbon y la medalla en el barro
 //   11 2026: la tarjeta del final. Se guarda «TarsisPrologo» y se carga la mision.
-// Sin montar: el minijuego completo del mus (3) y el seguimiento del bulto hasta la trampilla (8).
+// Las frases llevan la voz doblada si esta en el contenido (ProSayK: voz_<quien>_pro_<clave>) y siempre subtitulo.
+// Los cuerpos que no son de la mision (los dos Vidal, el radiotelegrafista, el Sordo) llevan sus piezas (ProKit).
 //
 // Como funciona: bPrologue corta el Tick del director antes de todo lo que es de la mision (deteccion, codec, camion,
 // relevos, perro, Clamor...) y deja lo del mundo (pasos, luz, puertas, lluvia, musica). Los guardias siguen en su
@@ -33,14 +36,18 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
+#include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
 // Textos solo en ASCII: MSVC lee los .cpp sin BOM como si no fueran UTF-8 (y la fuente del HUD no lleva tildes).
@@ -204,6 +211,13 @@ void ATarsisDirector::ProBodyRemove(FName Id)
 {
 	if (TObjectPtr<USkeletalMeshComponent>* M = ProBodies.Find(Id)) { if (*M) (*M)->DestroyComponent(); }
 	if (TObjectPtr<UStaticMeshComponent>* B = ProBlocks.Find(Id)) { if (*B) (*B)->DestroyComponent(); }
+	{
+		TArray<TWeakObjectPtr<UStaticMeshComponent>> Pieces;
+		ProKitOf.MultiFind(Id, Pieces);
+		for (const TWeakObjectPtr<UStaticMeshComponent>& P : Pieces) { if (P.IsValid()) { ProKits.Remove(P.Get()); P->DestroyComponent(); } }
+		ProKitOf.Remove(Id);
+		ProKitPieces.Remove(Id);
+	}
 	ProBodies.Remove(Id);
 	ProBlocks.Remove(Id);
 	ProBodyYaw.Remove(Id);
@@ -250,6 +264,136 @@ void ATarsisDirector::ProSay(const FString& Who, const FString& Text, float Seco
 	SaySubtitle(Who.ToUpper(), Text, Seconds);
 }
 
+void ATarsisDirector::ProSayK(const FString& Who, const FString& Key, const TCHAR* Default, float Seconds)
+{
+	ProVoice(Who, Key);
+	ProSay(Who, Tx(ProKey(*Key), Default), Seconds);
+}
+
+void ATarsisDirector::ProVoice(const FString& Who, const FString& Key)
+{
+	// la voz doblada de esa frase: voz_<quien>_pro_<clave> (tools/sonido/voces_prologo.py). Suena donde esta el que
+	// habla; si no esta en el contenido, la frase se queda en subtitulo y queda apuntada en ProVoiceMissing
+	FString Id = Who.ToLower();
+	FVector At = FVector::ZeroVector;
+	bool bAt = false;
+	FName Spot;
+	float Up = 160.0f;
+	if (Id.StartsWith(TEXT("centinela"))) { Id = TEXT("centinela"); Spot = TowerSpot(FMath::Clamp(ProAskTower, 0, 3)); Up = 500.0f; }
+	else if (Id == TEXT("cabo vidal")) { Id = TEXT("vidal"); Spot = TEXT("Vidal"); }
+	else if (Id == TEXT("j. vidal")) { Id = TEXT("jvidal"); Spot = TEXT("JVidal"); }
+	else if (Id.StartsWith(TEXT("una voz"))) { Id = TEXT("jvidal"); Spot = TEXT("portillo"); }
+	else if (Id == TEXT("radiotelegrafista")) { Id = TEXT("radio"); Spot = TEXT("Radio"); }
+	else if (Id == TEXT("ramos")) { }   // tu: suena en tu cabeza
+	else if (const ATarsisGuard* G = FindGuard(*Who)) { At = G->GetActorLocation() + FVector(0.0f, 0.0f, 150.0f); bAt = true; }
+	if (!Spot.IsNone()) { if (const FVector* S = ProSpots.Find(Spot)) { At = *S + FVector(0.0f, 0.0f, Up); bAt = true; } }
+	const FString Name = FString::Printf(TEXT("voz_%s_pro_%s"), *Id, *Key);
+	ProVoiceLog.Add(Name);
+	USoundBase* S = Sfx(Name);
+	if (!S) { ProVoiceMissing.AddUnique(Name); return; }
+	if (bAt) UGameplayStatics::PlaySoundAtLocation(this, S, At, 1.25f, 1.0f, 0.0f, Atten);
+	else UGameplayStatics::PlaySound2D(this, S, 0.9f);
+}
+
+void ATarsisDirector::ProBulkEnd()
+{
+	// lo de la escena 8 que no debe quedar: el bulto, el Sordo y el paso lento de los dos que lo llevan
+	if (ProBulk) { ProBulk->DestroyComponent(); ProBulk = nullptr; }
+	ProBodyRemove(TEXT("Sordo"));
+	if (ATarsisGuard* M = FindGuard(TEXT("Moya"))) M->bHandsFull = false;
+	if (ProWalkMoya > 0.0f) { if (ATarsisGuard* M = FindGuard(TEXT("Moya"))) M->WalkSpeed = ProWalkMoya; ProWalkMoya = 0.0f; }
+	if (ProWalkIbarra > 0.0f) { if (ATarsisGuard* I = FindGuard(TEXT("Ibarra"))) I->WalkSpeed = ProWalkIbarra; ProWalkIbarra = 0.0f; }
+	bProLooking = false;
+}
+
+bool ATarsisDirector::ProHears(const FVector& At, float Radius) const
+{
+	const APawn* Pl = UGameplayStatics::GetPlayerPawn(this, 0);
+	return Pl && FVector::Dist2D(Pl->GetActorLocation(), At) < Radius;
+}
+
+void ATarsisDirector::ProKit(FName Id, const TCHAR* Kit)
+{
+	// Lo que distingue a un cuerpo del prologo de los soldados de la mision: piezas de formas basicas colgadas de el.
+	// Sin cara, como todos: lo que se lee de lejos y de noche es la silueta (una venda clara, unos cascos, una manta).
+	// Las piezas se colocan en el espacio del cuerpo (delante, derecha, arriba, en cm, desde la cabeza o desde el
+	// pecho) y luego se cuelgan del hueso, asi que no dependen de como tenga los ejes el esqueleto.
+	TObjectPtr<USkeletalMeshComponent>* Found = ProBodies.Find(Id);
+	USkeletalMeshComponent* M = Found ? Found->Get() : nullptr;
+	const float* YawP = ProBodyYaw.Find(Id);
+	if (!M || !YawP) return;
+	M->RefreshBoneTransforms();
+	const FName HeadB(TEXT("head"));
+	const bool bHead = M->GetBoneIndex(HeadB) != INDEX_NONE;
+	const FVector Feet = ProSpots.FindRef(Id);
+	const FVector Head = bHead ? M->GetBoneLocation(HeadB, EBoneSpaces::WorldSpace) : Feet + FVector(0.0f, 0.0f, 165.0f);
+	const FRotator Yaw(0.0f, *YawP, 0.0f);
+	const FVector Fw = Yaw.Vector(), Rt = FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Up = FVector::UpVector;
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	int32 N = 0;
+	// Shape: 0 cubo, 1 cilindro. Off: delante, derecha, arriba (cm). Rot: giro propio, sobre el del cuerpo. Scale: en metros.
+	auto Piece = [&](int32 Shape, bool bOnHead, const FVector& Off, const FRotator& Rot, const FVector& Scale, const FLinearColor& Color)
+	{
+		UStaticMesh* Mesh = Shape == 1 ? Cyl : Cube;
+		if (!Mesh) return;
+		UStaticMeshComponent* P = NewObject<UStaticMeshComponent>(this);
+		P->SetStaticMesh(Mesh);
+		P->SetMobility(EComponentMobility::Movable);
+		P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		P->SetCanEverAffectNavigation(false);
+		if (Base) P->SetMaterial(0, Base);
+		const FVector From = bOnHead ? Head : FVector(Feet.X, Feet.Y, Feet.Z);
+		P->SetWorldLocation(From + Fw * Off.X + Rt * Off.Y + Up * Off.Z);
+		P->SetWorldRotation((Yaw.Quaternion() * Rot.Quaternion()).Rotator());
+		P->SetWorldScale3D(Scale);
+		P->RegisterComponent();
+		if (bOnHead && bHead) P->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, HeadB);
+		else P->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform);
+		if (UMaterialInstanceDynamic* D = P->CreateDynamicMaterialInstance(0)) D->SetVectorParameterValue(TEXT("Color"), Color);
+		ProKits.Add(P);
+		ProKitOf.Add(Id, P);
+		++N;
+	};
+	const FString K(Kit);
+	const FLinearColor Venda(0.78f, 0.76f, 0.7f), Negro(0.03f, 0.03f, 0.035f), Lona(0.13f, 0.14f, 0.09f), Manta(0.045f, 0.048f, 0.05f);
+	if (K == TEXT("jvidal"))
+	{
+		// J. Vidal volvio sordo de abajo: un aposito claro en cada oreja atado por debajo de la barbilla (la venda no
+		// puede cruzar la cara: le taparia los ojos, que es lo unico que se le ve), y el petate para irse
+		Piece(1, true, FVector(0.5f, 10.8f, 5.5f), FRotator(0.0f, 0.0f, 90.0f), FVector(0.115f, 0.115f, 0.045f), Venda);
+		Piece(1, true, FVector(0.5f, -10.8f, 5.5f), FRotator(0.0f, 0.0f, 90.0f), FVector(0.115f, 0.115f, 0.045f), Venda);
+		Piece(0, true, FVector(5.0f, 0.0f, -3.5f), FRotator::ZeroRotator, FVector(0.07f, 0.225f, 0.028f), Venda);
+		Piece(1, false, FVector(-26.0f, 6.0f, 128.0f), FRotator(0.0f, 0.0f, 62.0f), FVector(0.27f, 0.27f, 0.62f), Lona);
+	}
+	else if (K == TEXT("radio"))
+	{
+		// el radiotelegrafista: los cascos (dos auriculares y el aro por encima) y el manipulador colgado del cuello
+		Piece(1, true, FVector(0.0f, 11.5f, 5.0f), FRotator(0.0f, 0.0f, 90.0f), FVector(0.1f, 0.1f, 0.045f), Negro);
+		Piece(1, true, FVector(0.0f, -11.5f, 5.0f), FRotator(0.0f, 0.0f, 90.0f), FVector(0.1f, 0.1f, 0.045f), Negro);
+		Piece(0, true, FVector(0.0f, 0.0f, 16.5f), FRotator::ZeroRotator, FVector(0.035f, 0.25f, 0.02f), Negro);
+		Piece(0, true, FVector(0.0f, 11.5f, 11.0f), FRotator::ZeroRotator, FVector(0.03f, 0.02f, 0.11f), Negro);
+		Piece(0, true, FVector(0.0f, -11.5f, 11.0f), FRotator::ZeroRotator, FVector(0.03f, 0.02f, 0.11f), Negro);
+	}
+	else if (K == TEXT("sordo"))
+	{
+		// LH-06: una manta gris de enfermeria por los hombros y la misma venda en las orejas. (Una bata hecha con un
+		// cilindro era un hombre metido en un bidon: de formas basicas, lo que se lee es la manta.)
+		Piece(1, false, FVector(0.0f, 0.0f, 126.0f), FRotator::ZeroRotator, FVector(0.3f, 0.52f, 0.24f), Manta);
+		Piece(1, true, FVector(0.5f, 10.8f, 5.5f), FRotator(0.0f, 0.0f, 90.0f), FVector(0.115f, 0.115f, 0.045f), Venda);
+		Piece(1, true, FVector(0.5f, -10.8f, 5.5f), FRotator(0.0f, 0.0f, 90.0f), FVector(0.115f, 0.115f, 0.045f), Venda);
+		Piece(0, true, FVector(5.0f, 0.0f, -3.5f), FRotator::ZeroRotator, FVector(0.07f, 0.225f, 0.028f), Venda);
+	}
+	else if (K == TEXT("vidal"))
+	{
+		// el cabo Vidal, de cuartel: sin correaje, con el brazalete de cabo de cuartel (una banda clara en el brazo)
+		// (el capote tapa los brazos: va por fuera, en el hombro derecho, ancho y rojo)
+		Piece(1, false, FVector(1.0f, 24.0f, 131.0f), FRotator(0.0f, 0.0f, 18.0f), FVector(0.2f, 0.2f, 0.085f), FLinearColor(0.6f, 0.07f, 0.05f));
+	}
+	ProKitPieces.Add(Id, N);
+}
+
 void ATarsisDirector::ProNote(const FString& Text, float Seconds)
 {
 	ProLog.Add(Text);
@@ -268,6 +412,7 @@ void ATarsisDirector::ProCard(const TArray<FString>& Lines, float Auto, bool bSk
 {
 	bProCard = true;
 	ProCardLines = Lines;
+	ProCardVoice.Reset();
 	ProCardT = 0.0f;
 	ProCardAuto = Auto;
 	bProCardSkip = bSkip;
@@ -288,6 +433,7 @@ void ATarsisDirector::ProCardNext()
 	if (!bProCard) return;
 	bProCard = false;
 	ProCardLines.Reset();
+	ProCardVoice.Reset();
 	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) { PC->ResetIgnoreMoveInput(); PC->ResetIgnoreLookInput(); }
 	if (ProScene == 1) ProGo(2);
 	else if (ProScene == 11) ProFinish(false);
@@ -355,6 +501,8 @@ void ATarsisDirector::ProFinish(bool bSkipped)
 	}
 	ProCues.Reset();
 	if (bAsk && AskId == AskPrologo) AskClose();
+	if (bMus) MusStop();
+	ProBulkEnd();
 	if (bProCard) { bProCard = false; if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) { PC->ResetIgnoreMoveInput(); PC->ResetIgnoreLookInput(); } }
 	ProReleaseAll();
 	{
@@ -390,6 +538,9 @@ void ATarsisDirector::ProGo(int32 Scene, int32 Step)
 	ProT = 0.0f;
 	ProCues.Reset();
 	if (bAsk && AskId == AskPrologo) AskClose();
+	if (bMus) MusStop();
+	if (Scene != 8) ProBulkEnd();
+	Hint.Reset();   // los consejos de sigilo de la mision no pintan nada aqui
 	ProAsk = NAME_None;
 	ProAskLoc = FVector::ZeroVector;   // la pregunta de la escena anterior ya no ata a ningun sitio
 	ProEnter();
@@ -398,7 +549,7 @@ void ATarsisDirector::ProGo(int32 Scene, int32 Step)
 bool ATarsisDirector::PrologueJump(int32 Scene)
 {
 	if (!bPrologue && !StartPrologue()) return false;
-	if (Scene < 1 || Scene > 11 || Scene == 8) return false;
+	if (Scene < 1 || Scene > 11) return false;
 	if (bProCard) { bProCard = false; if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) { PC->ResetIgnoreMoveInput(); PC->ResetIgnoreLookInput(); } }
 	bProJumped = true;
 	ProGo(Scene);
@@ -426,6 +577,7 @@ void ATarsisDirector::ProEnter()
 			Tx(TEXT("pro_c1_julian"), TEXT("JULIAN: Repartia todo. El correo, el cafe, las mentiras.")),
 			FString(),
 			Tx(TEXT("pro_c1_teclas"), TEXT("{0}   LA NOCHE DEL 7 DE NOVIEMBRE DE 1983          {1}   SALTAR EL PROLOGO"), { K(1), K(10) }) }, 0.0f, true);
+		ProCardVoice = TEXT("c1_julian");
 		break;
 	}
 	case 2:
@@ -441,6 +593,7 @@ void ATarsisDirector::ProEnter()
 		const TCHAR* Names[7] = { TEXT("Peris"), TEXT("Vega"), TEXT("Carmona"), TEXT("Sanz"), TEXT("Moya"), TEXT("Ibarra"), TEXT("Lobato") };
 		for (int32 i = 0; i < 7; ++i) ProPlace(Names[i], Ring[i], Start);
 		ProBody(TEXT("Vidal"), *VidalLooksLike, Ring[7], Start);
+		ProKit(TEXT("Vidal"), TEXT("vidal"));
 		ProSetGoal(Tx(TEXT("pro_g2"), TEXT("Reparte el correo: {0} de 7"), { TEXT("0") }));
 		ProTitle(TEXT("t2"), TEXT("22:00\nBARRACON OESTE. EL CORREO"));
 		ProAt(0.6f, [this, K]() { ProNote(Tx(TEXT("pro_n2"), TEXT("LA SACA DEL CORREO\nOcho cartas. Cada una a su dueno: acercate y pulsa {0}.\nEres de la casa: nadie te da el alto. Y vas sin arma."), { K(1) }), 8.0f); });
@@ -454,23 +607,33 @@ void ATarsisDirector::ProEnter()
 		FVector Start;
 		ProNav(GearSpot, 300.0f, Start);
 		const TArray<FVector> Ring = ProRing(Start, 3, 170.0f, Start);
-		ProTeleport(Start, YawTo(Start, Ring[1]));
-		ProPlace(TEXT("Peris"), Ring[0], Start);
-		ProPlace(TEXT("Moya"), Ring[1], Start);
-		ProPlace(TEXT("Carmona"), Ring[2], Start);
+		// la mesa: tu pareja enfrente (a Peris se le tienen que ver las senas), Moya a tu derecha y Carmona a tu izquierda,
+		// que es el orden en que se habla. El de enfrente es el sitio del medio de los tres
+		int32 Mid = 1;
+		{
+			float Best = TNumericLimits<float>::Max();
+			for (int32 i = 0; i < 3; ++i)
+			{
+				const float S = FVector::Dist2D(Ring[i], Ring[(i + 1) % 3]) + FVector::Dist2D(Ring[i], Ring[(i + 2) % 3]);
+				if (S < Best) { Best = S; Mid = i; }
+			}
+		}
+		int32 SeatR = (Mid + 1) % 3, SeatL = (Mid + 2) % 3;
+		{
+			const FVector Fwd = (Ring[Mid] - Start).GetSafeNormal2D();
+			const FVector RightV(-Fwd.Y, Fwd.X, 0.0f);
+			if (FVector::DotProduct(Ring[SeatR] - Start, RightV) < FVector::DotProduct(Ring[SeatL] - Start, RightV)) Swap(SeatR, SeatL);
+		}
+		ProTeleport(Start, YawTo(Start, Ring[Mid]));
+		ProPlace(TEXT("Peris"), Ring[Mid], Start);
+		ProPlace(TEXT("Moya"), Ring[SeatR], Start);
+		ProPlace(TEXT("Carmona"), Ring[SeatL], Start);
 		ProSetGoal(Tx(TEXT("pro_g3"), TEXT("El mus: vas de pareja con Peris")));
 		ProTitle(TEXT("t3"), TEXT("22:40\nCUERPO DE GUARDIA. EL MUS"));
-		ProAt(1.0f, [this]() { ProSay(TEXT("Moya"), Tx(TEXT("pro_3_moya1"), TEXT("Corta, cuartelero. Y no le mires las cartas a Peris, que se te nota."))); });
-		ProAt(5.0f, [this]() { ProNote(Tx(TEXT("pro_n3"), TEXT("EL MUS\nVas de pareja con Peris contra Moya y Carmona. En el mus se habla con senas:\nmorderse el labio, dos reyes. Y el que miente mira a otro lado mientras lo hace.")), 7.0f); });
-		ProAt(12.5f, [this]()
-		{
-			if (ATarsisGuard* P = FindGuard(TEXT("Peris"))) P->PlayGesture(FName(TEXT("radio")), 3.0f);
-			ProAsk = TEXT("mus");
-			ProAskLoc = FVector::ZeroVector;   // a la mesa: no se cierra por moverse
-			AskOpen(AskPrologo, Tx(TEXT("pro_3_quien"), TEXT("PERIS, TU PAREJA")),
-				Tx(TEXT("pro_3_q"), TEXT("Peris se muerde el labio. Y mientras lo hace, mira a la puerta.")),
-				{ Tx(TEXT("pro_3_a1"), TEXT("Envidar: la sena dice que lleva dos reyes.")), Tx(TEXT("pro_3_a2"), TEXT("Pasar: ha mirado a otro lado. Va de farol.")) });
-		});
+		ProAt(1.0f, [this]() { ProSayK(TEXT("Moya"), TEXT("3_moya1"), TEXT("Corta, cuartelero. Y no le mires las cartas a Peris, que se te nota.")); });
+		ProAt(5.0f, [this]() { ProNote(Tx(TEXT("pro_n3"), TEXT("EL MUS\nVas de pareja con Peris contra Moya y Carmona. Cuatro lances: grande, chica, pares y juego.\nLos treses valen de rey y los doses de as. En esta mesa no hay descarte: se juega con lo que te dan.")), 7.0f); });
+		// el minijuego (TarsisMus.cpp): tres manos preparadas y, si quieres, dos mas. Al acabar pasa a la escena 4
+		ProAt(12.5f, [this]() { MusBegin(); });
 		break;
 	}
 	case 4:
@@ -486,6 +649,7 @@ void ATarsisDirector::ProEnter()
 		const TArray<FVector> Ring = ProRing(Desk, 2, 170.0f, Desk);
 		ProPlace(TEXT("Moya"), Ring[0], Desk);
 		ProBody(TEXT("Radio"), TEXT("Sanz"), Ring[1], Desk);
+		ProKit(TEXT("Radio"), TEXT("radio"));
 		ProSpots.Add(TEXT("cenicero"), Desk);
 		ProSpots.Add(TEXT("cocina"), Start);
 		ProSetGoal(Tx(TEXT("pro_g4"), TEXT("Lleva el cafe a transmisiones")), Desk, Tx(TEXT("pro_s_transmisiones"), TEXT("TRANSMISIONES")));
@@ -529,6 +693,7 @@ void ATarsisDirector::ProEnter()
 		FVector Spot;
 		ProNav(WicketLoc + FVector(0.0f, -260.0f, 0.0f), 400.0f, Spot);
 		ProBody(TEXT("JVidal"), *VidalLooksLike, Spot, Spot + FVector(300.0f, -600.0f, 0.0f));
+		ProKit(TEXT("JVidal"), TEXT("jvidal"));
 		ProSpots.Add(TEXT("portillo"), Spot);
 		if (bProJumped)
 		{
@@ -537,7 +702,7 @@ void ATarsisDirector::ProEnter()
 			ProTeleport(Near, YawTo(Near, Spot));
 		}
 		ProSetGoal(Tx(TEXT("pro_g6"), TEXT("Alguien te chista desde el portillo de la marisma")), Spot, Tx(TEXT("pro_s_portillo"), TEXT("EL PORTILLO")));
-		ProSay(TEXT("Una voz, en el portillo"), Tx(TEXT("pro_6_chist"), TEXT("Chsss. Cuartelero. Aqui.")), 3.5f);
+		ProSayK(TEXT("Una voz, en el portillo"), TEXT("6_chist"), TEXT("Chsss. Cuartelero. Aqui."), 3.5f);
 		break;
 	}
 	case 7:
@@ -572,7 +737,7 @@ void ATarsisDirector::ProEnter()
 			ProAt(5.0f, [this]() { ShowSubtitleLine(PrologueHas(TEXT("destellos")) ? Tx(TEXT("pro_7_luz_si"), TEXT("[EN EL AGUA, UNA LUZ CONTESTA: UNA, DOS, TRES]")) : Tx(TEXT("pro_7_luz_no"), TEXT("[TRES DESTELLOS EN EL AGUA. DESDE LA TORRE NO CONTESTA NADIE]")), 4.0f); ProLog.Add(TEXT("[destellos en el agua]")); });
 			for (int32 i = 0; i < 4; ++i) ProAt(10.0f + 0.55f * i, [this, W, i]() { PlaySfx(FString::Printf(TEXT("paso_grava_%d"), 1 + i % 3), W, 1.0f, true); });
 			ProAt(10.2f, [this]() { ShowSubtitleLine(Tx(TEXT("pro_7_pasos"), TEXT("[PASOS EN LA GRAVILLA, JUNTO AL PORTILLO]")), 3.5f); ProLog.Add(TEXT("[pasos]")); });
-			ProAt(15.0f, [this]() { ProSay(TEXT("Una voz, en el portillo"), Tx(TEXT("pro_7_voz"), TEXT("Hermano? Eres t...")), 2.6f); });
+			ProAt(15.0f, [this]() { ProSayK(TEXT("Una voz, en el portillo"), TEXT("7_voz"), TEXT("Hermano? Eres t..."), 2.6f); });
 			ProAt(16.4f, [this, W]() { PlaySfx(TEXT("golpe_seco_1"), W, 1.0f, true); });
 			ProAt(19.0f, [this, W]() { PlaySfx(TEXT("impacto_tierra_1"), W, 1.0f, true); ShowSubtitleLine(Tx(TEXT("pro_7_agua1"), TEXT("[UN CHAPUZON]")), 2.4f); ProLog.Add(TEXT("[chapuzon]")); });
 			ProAt(21.6f, [this, W]() { PlaySfx(TEXT("impacto_tierra_2"), W, 0.8f, true); ShowSubtitleLine(Tx(TEXT("pro_7_agua2"), TEXT("[OTRO, MAS PEQUENO: UNAS BOTAS, QUIZA. LUEGO, NADA]")), 4.0f); ProLog.Add(TEXT("[chapuzon]")); });
@@ -593,10 +758,87 @@ void ATarsisDirector::ProEnter()
 		});
 		break;
 	}
+	case 8:
+	{
+		// 03:20: Moya e Ibarra llevan el bulto del portillo a la trampilla del hangar. Tu, en tu litera o detras de ellos
+		ProReleaseAll();
+		ProBulkEnd();
+		ProClock = 3.0f * 3600.0f + 20.0f * 60.0f;
+		bHasTorch = true;
+		FVector Bunk, W, Hatch, Count;
+		if (const FVector* B = ProSpots.Find(TEXT("litera"))) Bunk = *B; else { ProNav(BunkLoc, 250.0f, Bunk); ProSpots.Add(TEXT("litera"), Bunk); }
+		if (const FVector* Wk = ProSpots.Find(TEXT("portillo"))) W = *Wk; else { ProNav(WicketLoc + FVector(0.0f, -260.0f, 0.0f), 400.0f, W); ProSpots.Add(TEXT("portillo"), W); }
+		ProNav(HatchLoc, 500.0f, Hatch);
+		ProSpots.Add(TEXT("trampilla"), Hatch);
+		{
+			const TArray<FVector> Ring = ProRing(Bunk, 1, 200.0f, Bunk);
+			Count = Ring[0];
+			ProSpots.Add(TEXT("recuento"), Count);
+		}
+		if (bProJumped)
+		{
+			ProTeleport(Bunk, YawTo(Bunk, W));
+			if (!bPowerOff) { CutPower(); Repairer = nullptr; }
+		}
+		ATarsisGuard* M = FindGuard(TEXT("Moya"));
+		ATarsisGuard* I = FindGuard(TEXT("Ibarra"));
+		if (M && I)
+		{
+			// salen del portillo, Moya delante y a oscuras; Ibarra detras, con la linterna
+			const FVector Dir = (Hatch - W).GetSafeNormal2D();
+			FVector Wm, Wi;
+			ProNav(W + Dir * 130.0f, 300.0f, Wm);
+			ProNav(W - Dir * 110.0f, 300.0f, Wi);
+			ATarsisGuard* Two[2] = { M, I };
+			const FVector At[2] = { Wm, Wi };
+			for (int32 k = 0; k < 2; ++k)
+			{
+				ATarsisGuard* G = Two[k];
+				const float Half = G->GetCapsuleComponent() ? G->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
+				G->EndErrand();
+				G->Hold(0.0f);
+				G->TeleportTo(At[k] + FVector(0.0f, 0.0f, Half + 5.0f), Dir.Rotation(), false, true);
+			}
+			ProWalkMoya = M->WalkSpeed;
+			ProWalkIbarra = I->WalkSpeed;
+			M->WalkSpeed = I->WalkSpeed = PrologueBulkSpeed;
+			M->bHandsFull = true;
+			M->SetFlashlight(false);
+			I->KeepFlashlight();
+			M->GoTo(Hatch);
+			I->GoTo(Hatch);
+			// el bulto: lona oscura, del largo de un hombre
+			ProBulk = AddBlock((Wm + Wi) * 0.5f + FVector(0.0f, 0.0f, 72.0f), FVector(0.36f, 0.4f, 1.78f), FLinearColor(0.3f, 0.3f, 0.25f), false);
+			if (ProBulk)
+			{
+				// un fardo de lona clara, redondo y del largo de un hombre: tumbado (el eje del cilindro, de uno a otro)
+				if (UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"))) ProBulk->SetStaticMesh(Cyl);
+				if (UMaterialInstanceDynamic* Dm = ProBulk->CreateDynamicMaterialInstance(0)) Dm->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.3f, 0.3f, 0.25f));
+				ProBulk->ComponentTags.Add(FName(TEXT("decorado")));
+			}
+		}
+		// LH-06, «el Sordo»: en la puerta del hangar, mirando a la trampilla
+		{
+			const TArray<FVector> Ring = ProRing(Hatch + (Hatch - W).GetSafeNormal2D() * 420.0f, 1, 150.0f, Hatch);
+			ProBody(TEXT("Sordo"), TEXT("Peris"), Ring[0], Hatch);
+			ProKit(TEXT("Sordo"), TEXT("sordo"));
+			// no es un obstaculo: nadie tiene que rodearle
+			if (TObjectPtr<UStaticMeshComponent>* Blk = ProBlocks.Find(TEXT("Sordo"))) { if (*Blk) (*Blk)->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+		}
+		ProLookT = FMath::Max(PrologueBulkLook, 5.0f) * 0.7f;
+		ProDragT = 0.0f;
+		bProLooking = false;
+		ProSetGoal(Tx(TEXT("pro_g8"), TEXT("Algo pesado cruza el patio. Tu litera, o detras de ellos")), Bunk, Tx(TEXT("pro_s_litera"), TEXT("TU LITERA")));
+		ProTitle(TEXT("t8"), TEXT("03:20\nALGO PESADO CRUZA EL PATIO"));
+		ProAt(0.8f, [this, K]() { ProNote(Tx(TEXT("pro_n8"), TEXT("EL BULTO\nMoya e Ibarra llevan algo entre los dos, del portillo al hangar. Puedes taparte en tu litera ({0}) o ir detras.\nIbarra lleva la linterna y se vuelve a mirar: cuando los pasos se paren, que no te alumbre. Y la tuya, apagada."), { K(1) }), 9.0f); });
+		break;
+	}
 	case 9:
 	{
+		ProBulkEnd();
+		ProBodyRemove(TEXT("Sordo"));
 		ProClock = 3.0f * 3600.0f + 38.0f * 60.0f;
-		const bool bMissing = PrologueHas(TEXT("falto_recuento"));
+		const bool bMissing = PrologueHas(TEXT("falto_recuento")), bSeen = PrologueHas(TEXT("ibarra_te_vio"));
 		const FVector Bunk = ProSpots.Contains(TEXT("litera")) ? ProSpots[TEXT("litera")] : ProGround(BunkLoc);
 		if (bProJumped) { ProSpots.Add(TEXT("litera"), Bunk); ProTeleport(Bunk, 0.0f); }
 		{
@@ -606,12 +848,14 @@ void ATarsisDirector::ProEnter()
 		ProSetGoal(Tx(TEXT("pro_g9"), TEXT("03:38. El recuento")));
 		ProAt(1.0f, [this, bMissing]()
 		{
-			ProSay(TEXT("Ibarra"), bMissing ? Tx(TEXT("pro_9_falta"), TEXT("Barracon oeste. Seis, siete... Falta Ramos. Apuntado."))
-				: Tx(TEXT("pro_9_esta"), TEXT("Barracon oeste. Seis, siete... y Ramos, en su litera. Ocho.")), 4.5f);
+			if (bMissing) ProSayK(TEXT("Ibarra"), TEXT("9_falta"), TEXT("Barracon oeste. Seis, siete... Falta Ramos. Apuntado."), 4.5f);
+			else ProSayK(TEXT("Ibarra"), TEXT("9_esta"), TEXT("Barracon oeste. Seis, siete... y Ramos, en su litera. Ocho."), 4.5f);
 		});
-		ProAt(6.0f, [this]() { ProSay(TEXT("Ibarra"), Tx(TEXT("pro_9_vidal"), TEXT("Y falta Vidal, J. Que nadie se mueva de su litera hasta la diana.")), 4.5f); });
-		ProAt(10.0f, [this]() { if (bPowerOff) RestorePower(false); });
-		ProAt(13.0f, [this]() { ProGo(10); });
+		ProAt(6.0f, [this]() { ProSayK(TEXT("Ibarra"), TEXT("9_vidal"), TEXT("Y falta Vidal, J. Que nadie se mueva de su litera hasta la diana."), 4.5f); });
+		// si te pillo detras del bulto, te lo deja dicho delante de todos
+		if (bSeen && !bMissing) ProAt(11.0f, [this]() { if (ATarsisGuard* I = FindGuard(TEXT("Ibarra"))) I->Glance(ProSpots.FindRef(TEXT("litera")) + FVector(0.0f, 0.0f, 120.0f), 4.0f); ProSayK(TEXT("Ibarra"), TEXT("9_visto"), TEXT("En su litera, Ramos. Toda la noche. Que no se le olvide."), 4.5f); });
+		ProAt(bSeen && !bMissing ? 15.0f : 10.0f, [this]() { if (bPowerOff) RestorePower(false); });
+		ProAt(bSeen && !bMissing ? 18.0f : 13.0f, [this]() { ProGo(10); });
 		break;
 	}
 	case 10:
@@ -634,10 +878,10 @@ void ATarsisDirector::ProEnter()
 		ProSpots.Add(TEXT("litera"), Bunk);
 		ProSetGoal(Tx(TEXT("pro_g10"), TEXT("Alarcon dicta el parte")));
 		ProTitle(TEXT("t10"), TEXT("07:10\nJEFATURA. EL PARTE"));
-		ProAt(1.0f, [this]() { ProSay(TEXT("Alarcon"), Tx(TEXT("pro_10_a1"), TEXT("Parte del dia ocho. El soldado Vidal, J., no se presento al recuento de las tres treinta y ocho.")), 5.0f); });
-		ProAt(6.5f, [this]() { ProSay(TEXT("Alarcon"), Tx(TEXT("pro_10_a2"), TEXT("Se le da por desertor. Original a Capitania; la copia, al archivo. Firme, Ibarra.")), 5.0f); });
-		ProAt(12.0f, [this]() { if (ATarsisGuard* I = FindGuard(TEXT("Ibarra"))) I->PlayGesture(FName(TEXT("leer")), 3.0f); ProSay(TEXT("Ibarra"), Tx(TEXT("pro_10_i1"), TEXT("A la orden, mi teniente coronel.")), 3.0f); });
-		ProAt(15.5f, [this]() { ProSay(TEXT("Alarcon"), Tx(TEXT("pro_10_a3"), TEXT("Ramos. El papel carbon, a la estufa. Y tu esta noche dormias.")), 4.5f); });
+		ProAt(1.0f, [this]() { ProSayK(TEXT("Alarcon"), TEXT("10_a1"), TEXT("Parte del dia ocho. El soldado Vidal, J., no se presento al recuento de las tres treinta y ocho."), 5.0f); });
+		ProAt(6.5f, [this]() { ProSayK(TEXT("Alarcon"), TEXT("10_a2"), TEXT("Se le da por desertor. Original a Capitania; la copia, al archivo. Firme, Ibarra."), 5.0f); });
+		ProAt(12.0f, [this]() { if (ATarsisGuard* I = FindGuard(TEXT("Ibarra"))) I->PlayGesture(FName(TEXT("leer")), 3.0f); ProSayK(TEXT("Ibarra"), TEXT("10_i1"), TEXT("A la orden, mi teniente coronel."), 3.0f); });
+		ProAt(15.5f, [this]() { ProSayK(TEXT("Alarcon"), TEXT("10_a3"), TEXT("Ramos. El papel carbon, a la estufa. Y tu esta noche dormias."), 4.5f); });
 		ProAt(17.0f, [this]()
 		{
 			ProStep = 1;
@@ -660,6 +904,9 @@ void ATarsisDirector::ProEnter()
 		if (PrologueHas(TEXT("carmona_vende"))) L.Add(Tx(TEXT("pro_r_carmona"), TEXT("- Sabe que Carmona vendio a Moya la guardia del puesto 4.")));
 		if (PrologueHas(TEXT("teletipo"))) L.Add(Tx(TEXT("pro_r_telex"), TEXT("- Guarda un trozo de telex: \"...QUE NO VUELVA NADIE\".")));
 		if (PrologueHas(TEXT("moya_te_vio"))) L.Add(Tx(TEXT("pro_r_moya"), TEXT("- Moya sabe que no estaba en su litera.")));
+		if (PrologueHas(TEXT("vio_bulto"))) L.Add(PrologueHas(TEXT("vio_sordo")) ? Tx(TEXT("pro_r_bulto_sordo"), TEXT("- Vio bajar un bulto por la trampilla del hangar. Y vio quien mas lo vio: LH-06."))
+			: Tx(TEXT("pro_r_bulto"), TEXT("- Vio bajar un bulto por la trampilla del hangar.")));
+		if (PrologueHas(TEXT("ibarra_te_vio"))) L.Add(Tx(TEXT("pro_r_ibarra"), TEXT("- Ibarra lo pillo detras del bulto: \"Tu estabas en tu litera.\"")));
 		if (PrologueHas(TEXT("falto_recuento"))) L.Add(Tx(TEXT("pro_r_recuento"), TEXT("- Falto al recuento: arrestado a cocina.")));
 		if (PrologueHas(TEXT("papel_carbon"))) L.Add(Tx(TEXT("pro_r_carbon"), TEXT("- Se quedo el papel carbon, con la firma de Ibarra.")));
 		if (PrologueHas(TEXT("medalla"))) L.Add(Tx(TEXT("pro_r_medalla"), TEXT("- Encontro una medalla en el barro: VIDAL, J.")));
@@ -667,6 +914,7 @@ void ATarsisDirector::ProEnter()
 		L.Add(Tx(TEXT("pro_c11_teclas"), TEXT("{0}   29 DE NOVIEMBRE DE 1983. TARSIS, DE NOCHE"), { K(1) }));
 		ProLog.Add(TEXT("tarjeta del final"));
 		ProCard(L, 0.0f);
+		ProCardVoice = TEXT("c11_julian");
 		break;
 	}
 	default: break;
@@ -698,6 +946,7 @@ void ATarsisDirector::PrologueTick(ACharacter* C, float DeltaSeconds)
 	if (bProCard)
 	{
 		ProCardT += DeltaSeconds;
+		if (!ProCardVoice.IsEmpty() && ProCardT >= 2.2f) { ProVoice(TEXT("Julian"), ProCardVoice); ProCardVoice.Reset(); }
 		if (ProCardAuto > 0.0f && ProCardT >= ProCardAuto) ProCardNext();
 		return;
 	}
@@ -744,6 +993,7 @@ void ATarsisDirector::PrologueTick(ACharacter* C, float DeltaSeconds)
 			{
 				ProAsk = TEXT("lobato");
 				ProAskLoc = Lo->GetActorLocation();
+				ProVoice(TEXT("Lobato"), TEXT("2_lobato_q"));
 				AskOpen(AskPrologo, TEXT("LOBATO"), Tx(TEXT("pro_2_lobato_q"), TEXT("\"Y la mia, Ramos? Mi novia escribe los lunes.\"\nEn la saca hay una carta para Lobato. Lleva el sello de la jefatura: RETENIDA.")),
 					{ Tx(TEXT("pro_2_lobato_a1"), TEXT("\"No ha llegado nada. El tren de Cadiz, ya sabes.\"")), Tx(TEXT("pro_2_lobato_a2"), TEXT("\"Se habra cruzado con la tuya. El lunes, seguro.\"")) });
 			}
@@ -762,7 +1012,7 @@ void ATarsisDirector::PrologueTick(ACharacter* C, float DeltaSeconds)
 		break;
 	}
 	case 3:
-		ProClock = 22.0f * 3600.0f + 40.0f * 60.0f + ProT * 6.0f;
+		ProClock = FMath::Min(22.0f * 3600.0f + 40.0f * 60.0f + ProT * 8.0f, 23.0f * 3600.0f + 28.0f * 60.0f);
 		break;
 	case 4:
 	{
@@ -774,8 +1024,8 @@ void ATarsisDirector::PrologueTick(ACharacter* C, float DeltaSeconds)
 			ProStep = 1;
 			ProT = 0.0f;
 			ProSetGoal(Tx(TEXT("pro_g4b"), TEXT("Deja el cafe y espera")));
-			ProAt(0.6f, [this]() { PlaySfx(TEXT("tecla"), ProSpots.FindRef(TEXT("cenicero")), 0.8f, true); ProSay(TEXT("Radiotelegrafista"), Tx(TEXT("pro_4_r1"), TEXT("Telex de Capitania, mi sargento. Dos lineas. La primera: PUESTO 4. 03:00.")), 4.5f); });
-			ProAt(5.4f, [this]() { if (ATarsisGuard* M = FindGuard(TEXT("Moya"))) M->PlayGesture(FName(TEXT("papeles")), 2.5f, ProSpots.FindRef(TEXT("Radio"))); ProSay(TEXT("Moya"), Tx(TEXT("pro_4_m1"), TEXT("Eso no ha llegado nunca. Trae.")), 3.2f); });
+			ProAt(0.6f, [this]() { PlaySfx(TEXT("tecla"), ProSpots.FindRef(TEXT("cenicero")), 0.8f, true); ProSayK(TEXT("Radiotelegrafista"), TEXT("4_r1"), TEXT("Telex de Capitania, mi sargento. Dos lineas. La primera: PUESTO 4. 03:00."), 4.5f); });
+			ProAt(5.4f, [this]() { if (ATarsisGuard* M = FindGuard(TEXT("Moya"))) M->PlayGesture(FName(TEXT("papeles")), 2.5f, ProSpots.FindRef(TEXT("Radio"))); ProSayK(TEXT("Moya"), TEXT("4_m1"), TEXT("Eso no ha llegado nunca. Trae."), 3.2f); });
 			ProAt(9.0f, [this]()
 			{
 				// el telex arde en el cenicero: una luz chica que tiembla
@@ -795,7 +1045,7 @@ void ATarsisDirector::PrologueTick(ACharacter* C, float DeltaSeconds)
 				ShowSubtitleLine(Tx(TEXT("pro_4_arde"), TEXT("[EL TELEX ARDE EN EL CENICERO]")), 3.5f);
 				ProLog.Add(TEXT("[el telex arde]"));
 			});
-			ProAt(13.0f, [this]() { ProSay(TEXT("Moya"), Tx(TEXT("pro_4_m2"), TEXT("El cafe, ahi. Y tu no has entrado aqui, cuartelero.")), 4.0f); });
+			ProAt(13.0f, [this]() { ProSayK(TEXT("Moya"), TEXT("4_m2"), TEXT("El cafe, ahi. Y tu no has entrado aqui, cuartelero."), 4.0f); });
 			ProAt(17.0f, [this]()
 			{
 				if (ATarsisGuard* M = FindGuard(TEXT("Moya"))) { M->EndErrand(); M->Hold(0.0f); M->GoTo(FVector(GeneratorLoc.X, GeneratorLoc.Y, M->GetActorLocation().Z)); }
@@ -803,7 +1053,7 @@ void ATarsisDirector::PrologueTick(ACharacter* C, float DeltaSeconds)
 				ProAshT = 0.0f;
 				ProSetGoal(Tx(TEXT("pro_g4c"), TEXT("Vuelve a la cocina a por los termos del relevo")), ProSpots.FindRef(TEXT("cocina")), Tx(TEXT("pro_s_cocina"), TEXT("LA COCINA")));
 			});
-			ProAt(19.5f, [this]() { ProSay(TEXT("Radiotelegrafista"), Tx(TEXT("pro_4_r2"), TEXT("Yo no miro. Yo salgo a por tabaco.")), 3.5f); });
+			ProAt(19.5f, [this]() { ProSayK(TEXT("Radiotelegrafista"), TEXT("4_r2"), TEXT("Yo no miro. Yo salgo a por tabaco."), 3.5f); });
 			break;
 		}
 		if (ProFireT > 0.0f)
@@ -841,6 +1091,7 @@ void ATarsisDirector::PrologueTick(ACharacter* C, float DeltaSeconds)
 		{
 			ProAsk = TEXT("jvidal");
 			ProAskLoc = Spot;
+			ProVoice(TEXT("J. Vidal"), TEXT("6_q"));
 			AskOpen(AskPrologo, TEXT("J. VIDAL"), Tx(TEXT("pro_6_q"), TEXT("Se toca la oreja y niega con la cabeza: no te oye. Te mira la boca.\n\"A las tres, tres destellos desde la torre del suroeste. Para el barquero. Tres, y te vas a tu litera.\"")),
 				{ Tx(TEXT("pro_6_a1"), TEXT("(Despacio, para que te lea los labios.) \"Tres destellos. A las tres.\"")), Tx(TEXT("pro_6_a2"), TEXT("\"Yo no quiero saber nada.\"")) });
 		}
@@ -861,8 +1112,8 @@ void ATarsisDirector::PrologueTick(ACharacter* C, float DeltaSeconds)
 		}
 		bProTorchWas = bTorch;
 		if (ProStep == 0) { ProClock = 2.0f * 3600.0f + 58.0f * 60.0f + ProT * 24.0f; break; }
-		// treinta y seis minutos de aquella noche en lo que dura el apagon
-		ProClock = 3.0f * 3600.0f + 2.0f * 60.0f + ProT * 2160.0f / FMath::Max(PrologueBlackoutSeconds, 30.0f);
+		// dieciocho minutos de aquella noche en lo que dura esta parte del apagon (los otros dieciocho son del bulto)
+		ProClock = 3.0f * 3600.0f + 2.0f * 60.0f + FMath::Min(ProT / FMath::Max(PrologueBlackoutSeconds, 30.0f), 1.0f) * 1080.0f;
 		PowerT = FMath::Max(PowerT, 30.0f);   // la luz no vuelve hasta el recuento
 		Repairer = nullptr;
 		const bool bInBunk = FVector::Dist2D(P, Bunk) < 240.0f;
@@ -874,13 +1125,179 @@ void ATarsisDirector::PrologueTick(ACharacter* C, float DeltaSeconds)
 				{
 					ProFlag(TEXT("moya_te_vio"));
 					M->Hold(3.0f);
-					ProSay(TEXT("Moya"), Tx(TEXT("pro_7_moya"), TEXT("Ramos. Tu estabas en tu litera. A que si?")), 4.0f);
+					ProSayK(TEXT("Moya"), TEXT("7_moya"), TEXT("Ramos. Tu estabas en tu litera. A que si?"), 4.0f);
 				}
 			}
 		}
 		if (bInBunk && ProT < 30.0f) ProSetGoal(Tx(TEXT("pro_g7d"), TEXT("En tu litera. Escucha")));
-		if (bInBunk && ProT >= 30.0f) { ProGo(9); break; }
-		if (ProT >= PrologueBlackoutSeconds) { ProFlag(TEXT("falto_recuento")); ProGo(9); }
+		// a las 03:20, estes en la litera o no, empieza lo del bulto (escena 8): el recuento es despues
+		if (bInBunk && ProT >= 30.0f) { ProGo(8); break; }
+		if (ProT >= PrologueBlackoutSeconds) ProGo(8);
+		break;
+	}
+	case 8:
+	{
+		const float Dur = FMath::Max(PrologueBulkSeconds, 40.0f);
+		ProClock = 3.0f * 3600.0f + 20.0f * 60.0f + FMath::Min(ProT / Dur, 1.0f) * 1080.0f;
+		PowerT = FMath::Max(PowerT, 30.0f);   // la luz no vuelve hasta el recuento
+		Repairer = nullptr;
+		const FVector Bunk = ProSpots.FindRef(TEXT("litera")), Hatch = ProSpots.FindRef(TEXT("trampilla"));
+		const bool bInBunk = FVector::Dist2D(P, Bunk) < 240.0f;
+		ATarsisGuard* M = FindGuard(TEXT("Moya"));
+		ATarsisGuard* I = FindGuard(TEXT("Ibarra"));
+		if (!M || !I) { ProGo(9); break; }
+		const FVector Mid = (M->GetActorLocation() + I->GetActorLocation()) * 0.5f;
+		// el bulto va entre los dos, a la altura de las manos
+		if (ProBulk && ProStep == 0)
+		{
+			const float Half = M->GetCapsuleComponent() ? M->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
+			ProBulk->SetWorldLocationAndRotation(FVector(Mid.X, Mid.Y, Mid.Z - Half + 78.0f), FRotator(90.0f, (M->GetActorLocation() - I->GetActorLocation()).GetSafeNormal2D().Rotation().Yaw, 0.0f));
+		}
+		if (ProStep == 0)
+		{
+			// andan cargados; cada tanto Ibarra se para y se vuelve a mirar con la linterna (se avisa: los pasos se paran)
+			const bool bWalking = M->GetVelocity().Size2D() > 20.0f;
+			ProDragT -= DeltaSeconds;
+			if (bWalking && ProDragT <= 0.0f) { ProDragT = 0.75f; PlaySfx(FString::Printf(TEXT("paso_grava_%d"), 1 + FMath::RandRange(0, 2)), Mid, 0.9f, true); }
+			// Ibarra va detras, a tres pasos de Moya: si se queda, Moya le espera; si se echa encima, se frena el
+			const float Gap = FVector::Dist2D(M->GetActorLocation(), I->GetActorLocation());
+			if (!bProLooking)
+			{
+				// el fardo mide lo que mide: van a dos metros y medio uno de otro. Si Ibarra se queda, Moya afloja y el aprieta
+				if (Gap > 340.0f && FVector::Dist2D(M->GetActorLocation(), Hatch) < FVector::Dist2D(I->GetActorLocation(), Hatch)) M->Hold(0.3f);
+				M->WalkSpeed = PrologueBulkSpeed * (Gap > 280.0f ? 0.6f : 1.0f);
+				I->WalkSpeed = PrologueBulkSpeed * (Gap < 215.0f ? 0.55f : Gap > 255.0f ? 1.6f : 1.0f);
+				// en fila: Ibarra pisa donde ha pisado Moya (cada medio segundo va al sitio que Moya deja atras)
+				ProFollowT -= DeltaSeconds;
+				if (ProFollowT <= 0.0f)
+				{
+					ProFollowT = 0.8f;
+					const FVector Vm = M->GetVelocity().GetSafeNormal2D();
+					const FVector Back = Vm.IsNearlyZero() ? M->GetActorForwardVector() : Vm;
+					I->GoTo(Gap > 150.0f ? M->GetActorLocation() - Back * 60.0f : Hatch);
+				}
+			}
+			ProLookT -= DeltaSeconds;
+			if (!bProLooking && ProLookT <= 0.0f && FVector::Dist2D(I->GetActorLocation(), Hatch) > 600.0f && ProT > 4.0f)
+			{
+				bProLooking = true;
+				ProLookT = 4.6f;
+				M->Hold(4.6f);
+				I->Hold(1.3f);
+				ShowSubtitleLine(Tx(TEXT("pro_8_paran"), TEXT("[LOS PASOS SE PARAN]")), 2.2f);
+				ProLog.Add(TEXT("[los pasos se paran]"));
+				ProAt(ProT + 1.3f, [this]()
+				{
+					// se vuelve: la linterna barre el camino por donde han venido
+					if (ATarsisGuard* Ib = FindGuard(TEXT("Ibarra")))
+					{
+						Ib->Hold(0.0f);
+						Ib->Errand(Ib->GetActorLocation(), Ib->GetActorLocation() - Ib->GetActorForwardVector() * 600.0f, 3.0f);
+					}
+				});
+			}
+			else if (bProLooking && ProLookT <= 0.0f)
+			{
+				bProLooking = false;
+				ProLookT = FMath::Max(PrologueBulkLook, 5.0f);
+				I->EndErrand();
+			}
+			// han llegado a la trampilla (o se les ha ido el tiempo: la abren donde esten)
+			if ((FVector::Dist2D(M->GetActorLocation(), Hatch) < 380.0f && Gap < 420.0f) || ProT > Dur * 0.6f)
+			{
+				ProStep = 1;
+				bProLooking = false;
+				I->EndErrand();
+				{
+					// uno a cada lado de la trampilla, mirandola: Moya sigue hasta pasarla e Ibarra se queda antes
+					FVector Dir = (M->GetActorLocation() - I->GetActorLocation()).GetSafeNormal2D();
+					if (Dir.IsNearlyZero()) Dir = M->GetActorForwardVector();
+					FVector Sm, Si;
+					if (!ProNav(Hatch + Dir * 135.0f, 200.0f, Sm)) Sm = M->GetActorLocation();
+					if (!ProNav(Hatch - Dir * 135.0f, 200.0f, Si)) Si = I->GetActorLocation();
+					if (!M->Errand(Sm, Hatch, 40.0f)) M->Hold(40.0f);
+					if (!I->Errand(Si, Hatch, 40.0f)) I->Hold(40.0f);
+					// el fardo, en el suelo y al borde, hasta que lo sueltan
+					if (ProBulk) ProBulk->SetWorldLocation(FVector(Hatch.X, Hatch.Y, Hatch.Z + 24.0f));
+				}
+				const float T0 = ProT;
+				ProAt(T0 + 0.8f, [this, Hatch]() { PlaySfx(TEXT("puerta"), Hatch, 1.0f, true); if (ProHears(Hatch, 3200.0f)) ShowSubtitleLine(Tx(TEXT("pro_8_trampilla"), TEXT("[HIERRO CONTRA HIERRO: UNA TRAMPILLA, EN EL HANGAR]")), 3.5f); ProLog.Add(TEXT("[la trampilla]")); });
+				ProAt(T0 + 4.5f, [this, Hatch]()
+				{
+					if (ProBulk) ProBulk->SetVisibility(false);
+					PlaySfx(TEXT("impacto_tierra_1"), Hatch, 1.0f, true);
+					if (ProHears(Hatch, 3200.0f)) ShowSubtitleLine(Tx(TEXT("pro_8_cae"), TEXT("[LO SUELTAN. TARDA EN SONAR ABAJO]")), 3.5f);
+					ProLog.Add(TEXT("[el bulto cae]"));
+				});
+				// lo que se dicen, si estas lo bastante cerca para oirlo
+				ProAt(T0 + 8.5f, [this, Hatch]() { if (ATarsisGuard* Mo = FindGuard(TEXT("Moya"))) Mo->Glance(ProSpots.FindRef(TEXT("Sordo")), 3.0f); if (ProHears(Hatch, 2600.0f)) ProSayK(TEXT("Moya"), TEXT("8_m1"), TEXT("Mi sargento. Ese nos esta mirando."), 3.2f); });
+				ProAt(T0 + 12.0f, [this, Hatch]() { if (ProHears(Hatch, 2600.0f)) ProSayK(TEXT("Ibarra"), TEXT("8_i1"), TEXT("El seis. Sordo como una tapia: no ha oido nada."), 4.0f); });
+				ProAt(T0 + 16.2f, [this, Hatch]() { if (ProHears(Hatch, 2600.0f)) ProSayK(TEXT("Moya"), TEXT("8_m2"), TEXT("Pero ve."), 2.2f); });
+				ProAt(T0 + 18.8f, [this, Hatch]() { if (ProHears(Hatch, 2600.0f)) ProSayK(TEXT("Ibarra"), TEXT("8_i2"), TEXT("Manana no sabra que noche era. Cierra y a formar: hay recuento."), 4.5f); });
+				ProAt(T0 + 23.5f, [this, Hatch]()
+				{
+					// cierran y se van: Ibarra, al barracon a pasar el recuento; Moya, a volver a dar la luz
+					PlaySfx(TEXT("puerta"), Hatch, 0.9f, true);
+					ProStep = 2;
+					ATarsisGuard* Mo = FindGuard(TEXT("Moya"));
+					ATarsisGuard* Ib = FindGuard(TEXT("Ibarra"));
+					if (Mo) { Mo->bHandsFull = false; Mo->EndErrand(); if (ProWalkMoya > 0.0f) Mo->WalkSpeed = ProWalkMoya; Mo->Hold(0.0f); Mo->GoTo(FVector(GeneratorLoc.X, GeneratorLoc.Y, Mo->GetActorLocation().Z)); }
+					if (Ib) { Ib->EndErrand(); if (ProWalkIbarra > 0.0f) Ib->WalkSpeed = ProWalkIbarra; Ib->Hold(0.0f); Ib->GoTo(ProSpots.FindRef(TEXT("recuento"))); }
+					ProWalkMoya = ProWalkIbarra = 0.0f;
+					ProSetGoal(Tx(TEXT("pro_g8c"), TEXT("A tu litera antes que Ibarra: va a pasar el recuento")), ProSpots.FindRef(TEXT("litera")), Tx(TEXT("pro_s_litera"), TEXT("TU LITERA")));
+				});
+			}
+		}
+		// lo que ves, si has ido detras: el bulto bajando por la trampilla, y el que mira desde la puerta del hangar
+		if (ProStep >= 1 && !bInBunk)
+		{
+			auto Clear = [this, C](const FVector& To)
+			{
+				FHitResult Hit;
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(TarsisPrologoBulto), false, C);
+				for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It) Q.AddIgnoredActor(*It);
+				Q.AddIgnoredActor(this);
+				return !GetWorld()->LineTraceSingleByChannel(Hit, C->GetActorLocation() + FVector(0.0f, 0.0f, 50.0f), To, ECC_Visibility, Q);
+			};
+			if (ProStep == 1 && !PrologueHas(TEXT("vio_bulto")) && FVector::Dist2D(P, Hatch) < 2400.0f && Clear(Hatch + FVector(0.0f, 0.0f, 120.0f)))
+			{
+				ProFlag(TEXT("vio_bulto"));
+				ProNote(Tx(TEXT("pro_n8_bulto"), TEXT("LO HAS VISTO\nEl bulto tiene el largo de un hombre, y lo bajan por una trampilla del hangar que no sale en ningun plano.\nNo llevaba botas.")), 7.0f);
+			}
+			const FVector* So = ProSpots.Find(TEXT("Sordo"));
+			if (So && !PrologueHas(TEXT("vio_sordo")) && FVector::Dist2D(P, *So) < 2400.0f && Clear(*So + FVector(0.0f, 0.0f, 140.0f)))
+			{
+				ProFlag(TEXT("vio_sordo"));
+				ShowSubtitleLine(Tx(TEXT("pro_8_sordo"), TEXT("[EN LA PUERTA DEL HANGAR, UNO EN BATA. LLEVA UN NUMERO COSIDO: LH-06. OS MIRA A LOS TRES]")), 5.0f);
+				ProLog.Add(TEXT("[el Sordo mira]"));
+			}
+		}
+		// que no te alumbre Ibarra, ni te le eches encima, ni enciendas tu linterna a su vista
+		if (!bInBunk && !PrologueHas(TEXT("ibarra_te_vio")))
+		{
+			const FVector Eye = I->GetActorLocation() + FVector(0.0f, 0.0f, 60.0f);
+			const bool bLit = ProSees(Eye, I->GetActorForwardVector(), I, PrologueTorchReach, PrologueTorchCone);
+			const bool bNear = ProSees(Eye, I->GetActorForwardVector(), I, 330.0f, 179.0f) || ProSees(M->GetActorLocation() + FVector(0.0f, 0.0f, 60.0f), M->GetActorForwardVector(), M, 300.0f, 179.0f);
+			const bool bYours = bTorch && ProSees(Eye, I->GetActorForwardVector(), I, 2600.0f, 100.0f);
+			if (bLit || bNear || bYours)
+			{
+				ProFlag(TEXT("ibarra_te_vio"));
+				ProLog.Add(bLit ? TEXT("[Ibarra te alumbra]") : bNear ? TEXT("[te has echado encima]") : TEXT("[tu linterna]"));
+				if (ProStep == 0) { M->Hold(5.0f); bProLooking = true; ProLookT = 5.0f; }
+				I->Hold(0.0f);
+				I->Errand(I->GetActorLocation(), P, 4.5f);
+				I->PlayGesture(FName(TEXT("alto")), 2.0f, P);
+				ProSayK(TEXT("Ibarra"), TEXT("8_ibarra"), TEXT("Ramos. Tu estabas en tu litera."), 4.0f);
+				ProSetGoal(Tx(TEXT("pro_g8d"), TEXT("Ibarra te ha visto. A tu litera")), Bunk, Tx(TEXT("pro_s_litera"), TEXT("TU LITERA")));
+			}
+		}
+		// el recuento empieza cuando Ibarra llega al barracon, o a las 03:38
+		const bool bCount = ProT >= Dur || (ProStep == 2 && FVector::Dist2D(I->GetActorLocation(), ProSpots.FindRef(TEXT("recuento"))) < 260.0f);
+		if (bCount)
+		{
+			if (!bInBunk) ProFlag(TEXT("falto_recuento"));
+			ProGo(9);
+		}
 		break;
 	}
 	case 9:
@@ -927,6 +1344,9 @@ FString ATarsisDirector::ProloguePrompt() const
 	case 7:
 		if (ProStep == 0 || !PrologueHas(TEXT("destellos"))) return Tx(TEXT("pro_p_linterna"), TEXT("{0}   LINTERNA"), { KeyLabel(6) });
 		return FString();
+	case 8:
+		if (Near(ProSpots.FindRef(TEXT("litera")), 240.0f)) return Tx(TEXT("pro_p_manta"), TEXT("{0}   TAPARTE CON LA MANTA Y ESPERAR AL RECUENTO"), { KeyLabel(1) });
+		return FString();
 	case 10:
 		if (ProStep == 1 && Near(AlarconSpot, 330.0f)) return Tx(TEXT("pro_p_carbon"), TEXT("{0}   EL PAPEL CARBON"), { KeyLabel(1) });
 		if (ProStep == 2 && !PrologueHas(TEXT("medalla")) && Near(ProSpots.FindRef(TEXT("barro")), 280.0f)) return Tx(TEXT("pro_p_barro"), TEXT("{0}   COGER LO QUE BRILLA EN EL BARRO"), { KeyLabel(1) });
@@ -963,14 +1383,14 @@ bool ATarsisDirector::PrologueInteract()
 			ProDelivered.Add(M.Name);
 			PlaySfx(TEXT("papel"), G->GetActorLocation(), 0.8f, true);
 			G->PlayGesture(FName(M.Gesture), M.Secs, P);
-			ProSay(M.Name, Tx(FName(*(FString(TEXT("pro_2_")) + FString(M.Name).ToLower())), M.Line), 4.5f);
+			ProSayK(M.Name, FString(TEXT("2_")) + FString(M.Name).ToLower(), M.Line, 4.5f);
 			return true;
 		}
 		if (!ProDelivered.Contains(TEXT("Vidal")) && Near(ProSpots.FindRef(TEXT("Vidal")), 230.0f))
 		{
 			ProDelivered.Add(TEXT("Vidal"));
 			PlaySfx(TEXT("papel"), ProSpots.FindRef(TEXT("Vidal")), 0.8f, true);
-			ProSay(TEXT("Cabo Vidal"), Tx(TEXT("pro_2_vidal"), TEXT("Sin remite... Dejalo ahi, Julian. Y gracias por no preguntar.")), 4.5f);
+			ProSayK(TEXT("Cabo Vidal"), TEXT("2_vidal"), TEXT("Sin remite... Dejalo ahi, Julian. Y gracias por no preguntar."), 4.5f);
 			return true;
 		}
 		return false;
@@ -983,6 +1403,10 @@ bool ATarsisDirector::PrologueInteract()
 			ProNote(Tx(TEXT("pro_n4"), TEXT("LO QUE QUEDA DEL TELEX\nLa primera linea es ceniza. De la segunda se lee el final:\n\"...QUE NO VUELVA NADIE.\"\nTe lo guardas en el forro de la gorra.")), 7.0f);
 			return true;
 		}
+		return false;
+	case 8:
+		// en tu litera, taparte: el recuento te encuentra donde tienes que estar
+		if (Near(ProSpots.FindRef(TEXT("litera")), 240.0f)) { ProGo(9); return true; }
 		return false;
 	case 10:
 		if (ProStep == 1 && Near(AlarconSpot, 330.0f))
@@ -1035,12 +1459,14 @@ void ATarsisDirector::ProTowerAsk(int32 I, int32 Phase)
 	if (Phase == 0)
 	{
 		ProAsk = TEXT("torre");
+		ProVoice(ProTowerName(I), TEXT("5_q"));
 		AskOpen(AskPrologo, ProTowerName(I), Tx(TEXT("pro_5_q"), TEXT("\"Alto. Santo?\"")),
 			{ Tx(TEXT("pro_5_a1"), TEXT("\"Tarsis.\"")), Tx(TEXT("pro_5_a2"), TEXT("\"Jonas.\"")), Tx(TEXT("pro_5_a3"), TEXT("\"Soy Ramos, el del cafe.\"")) });
 	}
 	else
 	{
 		ProAsk = TEXT("torre2");
+		ProVoice(ProTowerName(I), TEXT("5_q2"));
 		AskOpen(AskPrologo, ProTowerName(I), Tx(TEXT("pro_5_q2"), TEXT("\"Tarifa.\"")),
 			{ Tx(TEXT("pro_5_b1"), TEXT("Dejar el termo en el cubo y seguir.")), Tx(TEXT("pro_5_b2"), TEXT("\"Esa no es la sena.\"")) });
 	}
@@ -1055,41 +1481,26 @@ void ATarsisDirector::PrologueAnswer(int32 Option)
 		ProAsk = NAME_None;
 		bProLobatoAsked = true;
 		ProFlag(TEXT("mintio_lobato"));
-		if (ATarsisGuard* Lo = FindGuard(TEXT("Lobato"))) Lo->PlayGesture(FName(TEXT("pase")), 1.8f);
-		ProSay(TEXT("Lobato"), Tx(TEXT("pro_2_lobato_r"), TEXT("Ya. El tren. Como el lunes pasado.")), 4.0f);
-		ProAt(ProT + 4.5f, [this]() { ProNote(Tx(TEXT("pro_n2_mentir"), TEXT("MENTIR\nJulian miente sin parpadear: lleva un ano repartiendo lo que le mandan callar.\nFijate en lo que hacen los demas cuando mienten. Esta noche te va a hacer falta.")), 6.5f); });
+		ProVoice(TEXT("Ramos"), Option == 1 ? TEXT("2_lobato_a1") : TEXT("2_lobato_a2"));
+		ProAt(ProT + 2.8f, [this]() { if (ATarsisGuard* Lo = FindGuard(TEXT("Lobato"))) Lo->PlayGesture(FName(TEXT("pase")), 1.8f); ProSayK(TEXT("Lobato"), TEXT("2_lobato_r"), TEXT("Ya. El tren. Como el lunes pasado."), 4.0f); });
+		ProAt(ProT + 7.3f, [this]() { ProNote(Tx(TEXT("pro_n2_mentir"), TEXT("MENTIR\nJulian miente sin parpadear: lleva un ano repartiendo lo que le mandan callar.\nFijate en lo que hacen los demas cuando mienten. Esta noche te va a hacer falta.")), 6.5f); });
 		return;
 	}
-	if (Q == TEXT("mus"))
-	{
-		AskClose();
-		ProAsk = NAME_None;
-		if (Option == 2)
-		{
-			ProFlag(TEXT("mus_bien"));
-			ProNote(Tx(TEXT("pro_n3_bien"), TEXT("PASAS\nMoya ensena tres caballos y recoge sin ganas. Peris no llevaba nada: la sena era para que Moya la viera.")), 6.0f);
-		}
-		else ProNote(Tx(TEXT("pro_n3_mal"), TEXT("ENVIDAS\nMoya levanta tres caballos. Peris no llevaba nada: miraba a la puerta. Dos duros menos.")), 6.0f);
-		ProAt(ProT + 6.5f, [this]() { if (ATarsisGuard* M = FindGuard(TEXT("Moya"))) { const ATarsisGuard* Ca = FindGuard(TEXT("Carmona")); M->PlayGesture(FName(TEXT("papeles")), 2.5f, Ca ? Ca->GetActorLocation() : FVector::ZeroVector); } ProSay(TEXT("Moya"), Tx(TEXT("pro_3_moya2"), TEXT("Carmona. El puesto 4, esta noche, lo hago yo.")), 4.0f); });
-		ProAt(ProT + 11.0f, [this]() { if (ATarsisGuard* Ca = FindGuard(TEXT("Carmona"))) Ca->PlayGesture(FName(TEXT("leer")), 3.0f); ProSay(TEXT("Carmona"), Tx(TEXT("pro_3_carmona"), TEXT("Cuarenta duros y es tuyo. Yo esta noche duermo, y no he visto nada.")), 4.5f); });
-		ProAt(ProT + 16.0f, [this]() { ProFlag(TEXT("carmona_vende")); ProNote(Tx(TEXT("pro_n3_dato"), TEXT("APUNTADO: CARMONA\nHa vendido a Moya su guardia del puesto 4 por cuarenta duros.")), 5.0f); });
-		ProAt(ProT + 21.5f, [this]() { ProSay(TEXT("Peris"), Tx(TEXT("pro_3_peris"), TEXT("Las once y media, Julian. El cafe de transmisiones.")), 3.5f); });
-		ProAt(ProT + 25.5f, [this]() { ProGo(4); });
-		return;
-	}
+	if (Q == TEXT("mus_abre") || Q == TEXT("mus_resp") || Q == TEXT("mus_otra")) { MusAnswer(Q, Option); return; }
 	if (Q == TEXT("torre"))
 	{
 		const int32 I = ProAskTower;
-		if (Option == 1) { AskQuestion = Tx(TEXT("pro_5_mal1"), TEXT("\"Esa es la sena, cuartelero. La sena la doy yo. Santo?\"")); return; }
-		if (Option == 3) { AskQuestion = Tx(TEXT("pro_5_mal3"), TEXT("\"Ya se quien eres. Santo?\"")); return; }
+		ProVoice(TEXT("Ramos"), Option == 1 ? TEXT("5_a1") : Option == 2 ? TEXT("5_a2") : TEXT("5_a3"));
+		if (Option == 1) { AskQuestion = Tx(TEXT("pro_5_mal1"), TEXT("\"Esa es la sena, cuartelero. La sena la doy yo. Santo?\"")); ProAt(ProT + 1.1f, [this, I]() { ProVoice(ProTowerName(I), TEXT("5_mal1")); }); return; }
+		if (Option == 3) { AskQuestion = Tx(TEXT("pro_5_mal3"), TEXT("\"Ya se quien eres. Santo?\"")); ProAt(ProT + 2.0f, [this, I]() { ProVoice(ProTowerName(I), TEXT("5_mal3")); }); return; }
 		// la tercera torre que sirvas te pone a prueba: devuelve mal la sena
 		if (ProTowersDone.Num() == 2 && !PrologueHas(TEXT("santo_bien")) && !PrologueHas(TEXT("santo_mal"))) { ProTowerAsk(I, 1); return; }
 		AskClose();
 		ProAsk = NAME_None;
 		ProTowersDone.AddUnique(I);
 		PlaySfx(TEXT("recoger"), ProSpots.FindRef(TowerSpot(I)), 0.6f, true);
-		ProSay(ProTowerName(I), Tx(TEXT("pro_5_ok"), TEXT("Tarsis. Deja el termo en el cubo, que lo subo yo.")), 3.5f);
-		if (I == 1) ProAt(ProT + 4.0f, [this]() { if (ATarsisGuard* V = FindGuard(TEXT("Vega"))) V->PlayGesture(FName(TEXT("pase")), 1.5f); ProSay(TEXT("Vega"), Tx(TEXT("pro_5_vega"), TEXT("Moya hace el puesto 4 esta noche. Se lo ha cambiado a Carmona. Y Moya no regala guardias, Julian.")), 5.5f); });
+		ProAt(ProT + 1.0f, [this, I]() { ProAskTower = I; ProSayK(ProTowerName(I), TEXT("5_ok"), TEXT("Tarsis. Deja el termo en el cubo, que lo subo yo."), 3.5f); });
+		if (I == 1) ProAt(ProT + 5.0f, [this]() { if (ATarsisGuard* V = FindGuard(TEXT("Vega"))) V->PlayGesture(FName(TEXT("pase")), 1.5f); ProSayK(TEXT("Vega"), TEXT("5_vega"), TEXT("Moya hace el puesto 4 esta noche. Se lo ha cambiado a Carmona. Y Moya no regala guardias, Julian."), 5.5f); });
 		return;
 	}
 	if (Q == TEXT("torre2"))
@@ -1099,9 +1510,14 @@ void ATarsisDirector::PrologueAnswer(int32 Option)
 		ProAsk = NAME_None;
 		ProTowersDone.AddUnique(I);
 		PlaySfx(TEXT("recoger"), ProSpots.FindRef(TowerSpot(I)), 0.6f, true);
-		if (Option == 2) { ProFlag(TEXT("santo_bien")); ProSay(ProTowerName(I), Tx(TEXT("pro_5_bien"), TEXT("Tarsis. Bien, Ramos. El que pasa con la sena cambiada, manana le abre a cualquiera.")), 5.0f); }
-		else { ProFlag(TEXT("santo_mal")); ProSay(ProTowerName(I), Tx(TEXT("pro_5_malo"), TEXT("Quieto. Te he dicho Tarifa y has pasado. Tarsis, Ramos. Tarsis. Manana le abres a cualquiera.")), 5.5f); }
-		if (I == 1) ProAt(ProT + 5.5f, [this]() { ProSay(TEXT("Vega"), Tx(TEXT("pro_5_vega"), TEXT("Moya hace el puesto 4 esta noche. Se lo ha cambiado a Carmona. Y Moya no regala guardias, Julian.")), 5.5f); });
+		if (Option == 2)
+		{
+			ProFlag(TEXT("santo_bien"));
+			ProVoice(TEXT("Ramos"), TEXT("5_b2"));
+			ProAt(ProT + 1.6f, [this, I]() { ProAskTower = I; ProSayK(ProTowerName(I), TEXT("5_bien"), TEXT("Tarsis. Bien, Ramos. El que pasa con la sena cambiada, manana le abre a cualquiera."), 5.0f); });
+		}
+		else { ProFlag(TEXT("santo_mal")); ProSayK(ProTowerName(I), TEXT("5_malo"), TEXT("Quieto. Te he dicho Tarifa y has pasado. Tarsis, Ramos. Tarsis. Manana le abres a cualquiera."), 5.5f); }
+		if (I == 1) ProAt(ProT + 7.0f, [this]() { ProSayK(TEXT("Vega"), TEXT("5_vega"), TEXT("Moya hace el puesto 4 esta noche. Se lo ha cambiado a Carmona. Y Moya no regala guardias, Julian."), 5.5f); });
 		return;
 	}
 	if (Q == TEXT("jvidal"))
@@ -1109,10 +1525,11 @@ void ATarsisDirector::PrologueAnswer(int32 Option)
 		AskClose();
 		ProAsk = NAME_None;
 		ProStep = 1;
-		if (Option == 1) { ProFlag(TEXT("prometio")); ProSay(TEXT("J. Vidal"), Tx(TEXT("pro_6_r1"), TEXT("Mi hermano dice que eres de fiar. Dile que no firme nada.")), 4.5f); }
-		else ProSay(TEXT("J. Vidal"), Tx(TEXT("pro_6_r2"), TEXT("Entonces no has visto a nadie. Vete a dormir, chaval.")), 4.5f);
+		ProVoice(TEXT("Ramos"), Option == 1 ? TEXT("6_a1") : TEXT("6_a2"));
+		if (Option == 1) { ProFlag(TEXT("prometio")); ProAt(ProT + 2.6f, [this]() { ProSayK(TEXT("J. Vidal"), TEXT("6_r1"), TEXT("Mi hermano dice que eres de fiar. Dile que no firme nada."), 4.5f); }); }
+		else ProAt(ProT + 2.2f, [this]() { ProSayK(TEXT("J. Vidal"), TEXT("6_r2"), TEXT("Entonces no has visto a nadie. Vete a dormir, chaval."), 4.5f); });
 		ProSetGoal(Tx(TEXT("pro_g6b"), TEXT("Faltan noventa minutos para las tres")));
-		ProAt(ProT + 5.5f, [this]() { ProGo(7); });
+		ProAt(ProT + 8.0f, [this]() { ProGo(7); });
 		return;
 	}
 	if (Q == TEXT("carbon"))
@@ -1190,17 +1607,45 @@ void ATarsisDirector::PrologueCarryTick()
 	// falto al recuento: veintidos dias despues sigue arrestado a cocina. Su ronda es la cocina, no el barracon
 	for (const FName& K : ProCarried) { if (!HasFlag(K)) SetFlag(K); }   // un reinicio de la mision borra las banderas: estas son de antes
 	if (bProCarryDone || MissionTime < 0.5f) return;
-	if (!HasFlag(TEXT("pro_falto_recuento"))) return;
+	if (!HasFlag(TEXT("pro_falto_recuento")) && !HasFlag(TEXT("pro_ibarra_te_vio"))) return;
 	bProCarryDone = true;
 	ATarsisGuard* R = FindGuard(TEXT("Ramos"));
 	if (!R || R->State != ETarsisGuardState::Patrol || R->bAlly) return;
-	FVector Pot;
-	ProNav(SleepPotLoc, 300.0f, Pot);
-	const TArray<FVector> Ring = ProRing(Pot, 2, 200.0f, Pot);
-	const float Half = R->GetCapsuleComponent() ? R->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
-	R->TeleportTo(Ring[0] + FVector(0.0f, 0.0f, Half + 5.0f), R->GetActorRotation(), false, true);
-	R->SetPatrolRoute({ Ring[0], Ring[1] });
-	UE_LOG(LogTemp, Log, TEXT("Tarsis: prologo: Ramos, arrestado a cocina"));
+	if (HasFlag(TEXT("pro_falto_recuento")))
+	{
+		FVector Pot;
+		ProNav(SleepPotLoc, 300.0f, Pot);
+		const TArray<FVector> Ring = ProRing(Pot, 2, 200.0f, Pot);
+		const float Half = R->GetCapsuleComponent() ? R->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
+		R->TeleportTo(Ring[0] + FVector(0.0f, 0.0f, Half + 5.0f), R->GetActorRotation(), false, true);
+		R->SetPatrolRoute({ Ring[0], Ring[1] });
+		UE_LOG(LogTemp, Log, TEXT("Tarsis: prologo: Ramos, arrestado a cocina"));
+	}
+	// Ibarra te pillo detras del bulto: veintidos dias despues no le quita ojo a Ramos. Su ronda sigue siendo la suya,
+	// pero se desvia a pasar por donde anda Ramos (el punto de la ronda de Ramos que le queda mas a mano, a dos pasos)
+	if (HasFlag(TEXT("pro_ibarra_te_vio")))
+	{
+		ATarsisGuard* I = FindGuard(TEXT("Ibarra"));
+		if (!I || I->bTowerSentry || I->State != ETarsisGuardState::Patrol || I->PatrolPoints.Num() == 0 || R->PatrolPoints.Num() == 0) return;
+		int32 Bi = 0, Br = 0;
+		float BestD = TNumericLimits<float>::Max();
+		for (int32 a = 0; a < I->PatrolPoints.Num(); ++a)
+		{
+			for (int32 b = 0; b < R->PatrolPoints.Num(); ++b)
+			{
+				const float D = FVector::Dist2D(I->PatrolPoints[a], R->PatrolPoints[b]);
+				if (D < BestD) { BestD = D; Bi = a; Br = b; }
+			}
+		}
+		FVector Watch;
+		if (!ProNav(R->PatrolPoints[Br] + (I->PatrolPoints[Bi] - R->PatrolPoints[Br]).GetSafeNormal2D() * 220.0f, 300.0f, Watch)) return;
+		TArray<FVector> Route = I->PatrolPoints;
+		Route.Insert(Watch, Bi + 1);
+		if (I->PatrolWaits.Num() > Bi) I->PatrolWaits.Insert(5.0f, Bi + 1);   // y se queda un rato mirando
+		I->SetPatrolRoute(Route);
+		ProWatchSpot = Watch;
+		UE_LOG(LogTemp, Log, TEXT("Tarsis: prologo: Ibarra vigila a Ramos (pasa por su ronda)"));
+	}
 }
 
 void ATarsisDirector::PrologueRamosGives()

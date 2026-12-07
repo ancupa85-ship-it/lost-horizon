@@ -1397,7 +1397,7 @@ void ATarsisDirector::HintTick()
 	// consejos del principio, uno tras otro hasta que los usas (o pasados 3 min): agacharse, la piedra y la E
 	ACharacter* C = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (HintStep == 0 && C && C->bIsCrouched) HintStep = 1;
-	if (HintStep >= 3 || MissionTime > 180.0f || bDone) { Hint.Reset(); return; }
+	if (HintStep >= 3 || MissionTime > 180.0f || bDone || bPrologue) { Hint.Reset(); return; }   // en el prologo eres de la casa: no hay consejos de sigilo
 	auto K = [this](int32 I) { return KeyLabel(I); };
 	if (HintStep == 0) Hint = FString::Printf(TEXT("CONSEJO: agachate (%s) y busca la sombra: asi te ven mucho menos."), *K(0));
 	else if (HintStep == 1) Hint = FString::Printf(TEXT("CONSEJO: %s lanza una piedra: el guardia se para, se gira y va a mirar. Pasa por detras."), *K(2));
