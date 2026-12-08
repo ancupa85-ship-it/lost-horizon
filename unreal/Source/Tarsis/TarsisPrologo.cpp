@@ -1024,7 +1024,7 @@ void ATarsisDirector::PrologueTick(ACharacter* C, float DeltaSeconds)
 			ProStep = 1;
 			ProT = 0.0f;
 			ProSetGoal(Tx(TEXT("pro_g4b"), TEXT("Deja el cafe y espera")));
-			ProAt(0.6f, [this]() { PlaySfx(TEXT("tecla"), ProSpots.FindRef(TEXT("cenicero")), 0.8f, true); ProSayK(TEXT("Radiotelegrafista"), TEXT("4_r1"), TEXT("Telex de Capitania, mi sargento. Dos lineas. La primera: PUESTO 4. 03:00."), 4.5f); });
+			ProAt(0.6f, [this]() { PlaySfx(TEXT("tecla"), ProSpots.FindRef(TEXT("cenicero")), 0.8f, true); ProSayK(TEXT("Radiotelegrafista"), TEXT("4_r1"), TEXT("Telex de Capitania, mi cabo. Dos lineas. La primera: PUESTO 4. 03:00."), 4.5f); });
 			ProAt(5.4f, [this]() { if (ATarsisGuard* M = FindGuard(TEXT("Moya"))) M->PlayGesture(FName(TEXT("papeles")), 2.5f, ProSpots.FindRef(TEXT("Radio"))); ProSayK(TEXT("Moya"), TEXT("4_m1"), TEXT("Eso no ha llegado nunca. Trae."), 3.2f); });
 			ProAt(9.0f, [this]()
 			{

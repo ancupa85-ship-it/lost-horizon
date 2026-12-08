@@ -74,7 +74,7 @@ FRASES_PRO = {
     '3_carmona':   ('carmona', 'Cuarenta duros y es tuyo. Yo esta noche duermo, y no he visto nada.'),
     '3_peris':     ('peris', 'Las once y media, Julián. El café de transmisiones.'),
     # 4: transmisiones
-    '4_r1':        ('radio', 'Télex de Capitanía, mi sargento. Dos líneas. La primera: puesto cuatro, cero tres cero cero.'),
+    '4_r1':        ('radio', 'Télex de Capitanía, mi cabo. Dos líneas. La primera: puesto cuatro, cero tres cero cero.'),
     '4_m1':        ('moya', 'Eso no ha llegado nunca. Trae.'),
     '4_m2':        ('moya', 'El café, ahí. Y tú no has entrado aquí, cuartelero.'),
     '4_r2':        ('radio', 'Yo no miro. Yo salgo a por tabaco.'),
