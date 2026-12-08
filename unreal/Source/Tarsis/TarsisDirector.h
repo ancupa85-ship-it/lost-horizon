@@ -2807,6 +2807,18 @@ public:
 	FVector ThirdCamOffset() const { return ThirdAdded; }
 	void SetupHero(class ACharacter* C);
 	void ThirdTick(float DeltaSeconds);
+	/** Tanda «Pendientes del prologo»: en el prologo no eres Cuttlas, eres Julian Ramos. El cuerpo de tercera persona
+	 *  pasa a ser el suyo (la malla del guardia Ramos y su IK Retargeter) y vuelve a ser el de Cuttlas al acabar. */
+	void HeroWearTick();
+	/** De quien es el cuerpo de tercera persona ahora (el nombre de la malla, en minusculas). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Tercera")
+	FString HeroLooks() const;
+	UPROPERTY()
+	TObjectPtr<class USkeletalMesh> HeroOwnMesh;
+	UPROPERTY()
+	TObjectPtr<UObject> HeroOwnRetargeter;
+	bool bHeroAsRamos = false;
+	bool bHeroWearFailed = false;
 	UPROPERTY()
 	TObjectPtr<class USkeletalMeshComponent> HeroBody;
 	UPROPERTY()

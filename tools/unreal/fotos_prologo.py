@@ -3,8 +3,8 @@ piezas (el cabo Vidal, el radiotelegrafista, J. Vidal, LH-06) y la escena del bu
 
 uso (en el editor con ventana, sin PIE):
     py tools/unreal/remoto/guion.py _fotos_prologo 600 C:/LostHorizon/lh-gasp/tools/unreal/fotos_prologo.py
-    --set _fotos_prologo_solo=["mus","bulto"]   solo esas (vidal, mus, radio, jvidal, bulto)
-Deja ocho capturas como mucho en Saved/Screenshots/WindowsEditor (pro_*.png) y en builtins._fotos_prologo lo que ha
+    --set _fotos_prologo_solo=["mus","bulto"]   solo esas (julian, vidal, mus, radio, jvidal, bulto)
+Deja una docena de capturas como mucho en Saved/Screenshots/WindowsEditor (pro_*.png) y en builtins._fotos_prologo lo que ha
 visto en cada una. guion.py aparta y repone las partidas guardadas.
 """
 import builtins, math, time
@@ -14,7 +14,7 @@ ST = {'estado': 'arrancando', 'gen': None, 'espera': 0.0, 'h': None, 'notas': []
 builtins._fotos_prologo = ST
 V = unreal.Vector
 RES = getattr(builtins, '_fotos_prologo_res', '1600x900')
-SOLO = getattr(builtins, '_fotos_prologo_solo', None) or ['vidal', 'mus', 'radio', 'jvidal', 'bulto']
+SOLO = getattr(builtins, '_fotos_prologo_solo', None) or ['julian', 'vidal', 'mus', 'radio', 'jvidal', 'bulto']
 
 
 def mundo():
@@ -138,6 +138,26 @@ def todo():
         except Exception:
             pass
     piezas = lambda: {str(k): int(v) for k, v in P('pro_kit_pieces').items()}
+
+    if 'julian' in SOLO:
+        # el cuerpo de tercera persona en el prólogo: el de Julián Ramos, por detrás y de frente
+        ST['paso'] = 'julian'
+        if (yield from escena(2)):
+            pc = unreal.GameplayStatics.get_player_controller(mundo(), 0)
+            if not d.third_now():
+                d.toggle_third()
+            d.set_torch(True)
+            yield from espera(2.0)
+            yield from foto('pro_julian_espalda', 'tercera persona en el barracón: cuerpo «%s»' % d.hero_looks())
+            r = pc.get_control_rotation()
+            pc.set_control_rotation(unreal.Rotator(roll=0.0, pitch=-8.0, yaw=r.yaw + 150.0))
+            yield from espera(1.5)
+            yield from foto('pro_julian_frente', 'la cámara girada 150 grados: cuerpo «%s»' % d.hero_looks())
+            pc.set_control_rotation(r)
+            d.set_torch(False)
+            if d.third_now():
+                d.toggle_third()
+            yield from espera(0.5)
 
     if 'vidal' in SOLO:
         ST['paso'] = 'vidal'

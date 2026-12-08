@@ -15,6 +15,7 @@
 //    la vista con el raton y la C de agacharse) y sus eventos de rueda y cruceta (cambian el estilo de camara del GASP).
 // Textos solo en ASCII: MSVC lee los .cpp sin BOM como si no fueran UTF-8.
 #include "TarsisDirector.h"
+#include "TarsisGuard.h"
 
 #include "Animation/AnimInstance.h"
 #include "AssetRegistry/AssetData.h"
@@ -34,6 +35,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/UnrealType.h"
 
 namespace
@@ -277,6 +279,80 @@ void ATarsisDirector::GaspHeroTick(ACharacter* C, bool bOut)
 	HeroGaspTurn.Tick(C, HeroDriver, C->GetVelocity().Size2D(), C->GetWorld() ? C->GetWorld()->GetDeltaSeconds() : 0.0f,
 		HeroGaspTurnFrom, HeroGaspTurnRelease, HeroGaspTurnMaxSeconds);
 	HeroAnimNow = C->bIsCrouched ? 2 : (C->GetVelocity().Size2D() > 20.0f ? 1 : 0);
+}
+
+// ---------------------------------------------------------------- tanda «Pendientes del prologo»: el cuerpo de Julian
+
+FString ATarsisDirector::HeroLooks() const
+{
+	const USkeletalMesh* SK = HeroBody ? HeroBody->GetSkeletalMeshAsset() : nullptr;
+	return SK ? SK->GetName().ToLower() : FString();
+}
+
+void ATarsisDirector::HeroWearTick()
+{
+	// Solo con el GASP (la malla copia la pose del maniqui con un IK Retargeter, y cada persona tiene el suyo). El
+	// guardia Ramos del nivel esta escondido durante el prologo: de el salen la malla, los materiales y el retargeter
+	if (!HeroDriver || !HeroBody || bHeroAsRamos == bPrologue || bSceneHero) return;
+	USkeletalMesh* SK = nullptr;
+	UObject* Rtg = nullptr;
+	ATarsisGuard* Src = nullptr;
+	if (bPrologue)
+	{
+		if (bHeroWearFailed) return;
+		Src = FindGuard(TEXT("Ramos"));
+		if (Src) { SK = Src->BodyMesh; Rtg = Src->GaspRetargeter; }
+		if (!SK || !Rtg)
+		{
+			// sin guardia: la malla de /Game/Tarsis/Personas/ramos_<huella> y RTG_UEFN_ramos
+			TArray<FAssetData> List;
+			IAssetRegistry::GetChecked().GetAssetsByPath(FName(TEXT("/Game/Tarsis/Personas")), List, true);
+			for (const FAssetData& A : List)
+			{
+				if (A.AssetClassPath.GetAssetName() == FName(TEXT("SkeletalMesh")) && A.PackagePath.ToString().ToLower().Contains(TEXT("/ramos_"))) { SK = Cast<USkeletalMesh>(A.GetAsset()); break; }
+			}
+			List.Reset();
+			IAssetRegistry::GetChecked().GetAssetsByPath(FName(TEXT("/Game/Tarsis/Anim")), List, true);
+			for (const FAssetData& A : List)
+			{
+				if (A.AssetClassPath.GetAssetName() == FName(TEXT("IKRetargeter")) && A.AssetName.ToString().ToLower() == TEXT("rtg_uefn_ramos")) { Rtg = A.GetAsset(); break; }
+			}
+		}
+		if (!SK || !Rtg)
+		{
+			bHeroWearFailed = true;
+			UE_LOG(LogTemp, Warning, TEXT("Tarsis: no hay cuerpo de Ramos para el prologo en tercera persona; sigue el de Cuttlas"));
+			return;
+		}
+		if (!HeroOwnMesh) { HeroOwnMesh = HeroBody->GetSkeletalMeshAsset(); HeroOwnRetargeter = HeroRetargeter; }
+	}
+	else
+	{
+		SK = HeroOwnMesh;
+		Rtg = HeroOwnRetargeter;
+		if (!SK || !Rtg) { bHeroAsRamos = false; return; }
+	}
+	HeroBody->ClearAnimScriptInstance();   // otra malla, otro esqueleto: instancia nueva del ABP, con su retargeter
+	HeroBody->EmptyOverrideMaterials();
+	HeroBody->SetSkeletalMesh(SK);
+	if (USkeletalMeshComponent* From = (bPrologue && Src) ? Src->AnimBody() : nullptr)
+	{
+		for (int32 i = 0; i < From->GetNumMaterials() && i < HeroBody->GetNumMaterials(); ++i) { if (UMaterialInterface* Mat = From->GetMaterial(i)) HeroBody->SetMaterial(i, Mat); }
+	}
+	HeroBody->ComponentTags.Reset();
+	HeroBody->ComponentTags.Add(Rtg->GetFName());   // sin entrada en IKRetargeter_Map: no pisa la variable
+	HeroRetargeter = Rtg;
+	bHeroRetargetSet = false;
+	HeroBody->InitAnim(true);
+	HeroFacing(SK, HeroBodyYawGasp, HeroBodyBallZ);
+	if (HeroFeet)
+	{
+		HeroFeet->SetSkinnedAssetAndUpdate(SK);
+		HeroFeet->SetVisibility(false);
+		if (bHeroFeetOn) { HeroBody->SetHiddenInGame(false); bHeroFeetOn = false; }
+	}
+	bHeroAsRamos = bPrologue;
+	UE_LOG(LogTemp, Log, TEXT("Tarsis: el cuerpo de tercera persona es ahora %s (retarget %s)"), *SK->GetName(), *Rtg->GetName());
 }
 
 // ---------------------------------------------------------------- tanda T: los pies de Cuttlas en el duelo
