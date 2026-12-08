@@ -12,6 +12,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -149,6 +150,9 @@ void ATarsisDirector::ThirdTick(float DeltaSeconds)
 		TArray<USkeletalMeshComponent*> Ms;
 		C->GetComponents<USkeletalMeshComponent>(Ms);
 		for (USkeletalMeshComponent* M : Ms) { if (M != HeroBody.Get() && M != Arms.Get() && M->bOnlyOwnerSee) M->SetVisibility(!bOut, true); }
+		// lo de arriba arrastra a los hijos, y tu linterna cuelga de la camara: al volver a primera persona se encendia
+		// sola aunque la tuvieras apagada (se vio al sentarte a la mesa del mus viniendo de tercera)
+		if (PlayerTorch) PlayerTorch->SetVisibility(bTorch);
 	}
 	if (HeroDriver) { GaspHeroTick(C, bOut); return; }   // tanda A: anima el GASP
 	if (!HeroBody || !bOut) return;

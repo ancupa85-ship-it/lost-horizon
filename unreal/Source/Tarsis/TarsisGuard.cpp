@@ -1540,6 +1540,8 @@ int32 ATarsisGuard::ShadowsOf(const UObject* WorldContext, const AActor* Who, co
 bool ATarsisGuard::NoticeShadow(const FVector& Tip, const FVector& From, float Amount, float Cap)
 {
 	if (bTowerSentry || bAlly || bRepairing || BodyTarget || HoldT > 0.0f || StunT > 0.0f) return false;
+	// a quien no ven (el prologo: eres de la casa; el «invisible» del F1) tampoco le ven la sombra
+	if (GGhost) return false;
 	if (State == ETarsisGuardState::Alert || State == ETarsisGuardState::Down || State == ETarsisGuardState::Search) return false;
 	if (State == ETarsisGuardState::Suspicious && !bShadow) return false;   // ya va a mirar otra cosa (un ruido, algo que vio)
 	ShadowHoldT = 0.4f;

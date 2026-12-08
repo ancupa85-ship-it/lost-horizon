@@ -96,6 +96,15 @@ envidan ellos, **quiero, no quiero o dos más**. Las cartas de los demás no se 
 
 Lo que enseña es a **leer a la gente**. Los soldados no tienen cara: lo que se ve es hacia dónde vuelven la cabeza.
 Por eso Peris, tu pareja, está enfrente (Moya a tu derecha y Carmona a tu izquierda).
+
+**La mesa.** Al empezar la escena se pone en el cuerpo de guardia una mesa con cuatro taburetes, el mazo y cuatro
+cartas boca abajo delante de cada uno (`MusSeat`, en `TarsisMus.cpp`; busca un sitio libre a escuadra con el cuarto y,
+si no cabe en ningún lado, se juega de pie en corro como antes). Los cuatro estáis sentados: los tres soldados con el
+fusil a la espalda y las manos sobre la mesa, y tú en tu taburete, en primera persona, con la cámara a la altura de un
+hombre sentado y sin poder levantarte hasta que a las once y media se recoge la mesa. No hay animación de sentarse:
+la postura se hace sobre la de reposo (`ATarsisGuard::Sit`: baja la cadera y dobla las piernas), y las señas y los
+giros de cabeza siguen funcionando encima. Las mesas de madera que ya hay en el cuarto no se usan: son parte de la
+malla de la base y tienen los taburetes de dos en dos, y al mus la pareja se sienta enfrente.
 Antes de cada mano Peris te hace su seña (las del mus de siempre: morderse el labio, dos reyes; guiñar un ojo,
 treinta y una; asomar la lengua, dos ases; el rótulo dice cuál hace) y **es verdad si te mira a ti mientras la
 hace**. Las tres primeras manos están escritas para enseñarlo:
@@ -129,8 +138,8 @@ con la manta** (E en la litera: pasa al recuento) o **ir detrás**.
   los dos: «Mi sargento. Ese nos está mirando.» / «El seis. Sordo como una tapia: no ha oído nada.» / «Pero ve.»
 - Después Ibarra va a tu barracón a pasar el recuento: si llega antes que tú, faltas (`falto_recuento`).
 
-Para verlo suelto: F1 → ESCENAS → «PRÓLOGO, 03:20». Lo de LH-06 (la manta, la venda, que le llamen «el seis») es mi
-lectura del guion: está por contrastar con el GDD.
+Para verlo suelto: F1 → ESCENAS → «PRÓLOGO, 03:20». Lo de LH-06 (la manta, la venda, que le llamen «el seis») es
+lectura mía del guion; Andres lo dio por bueno el 8-12-2026, igual que el diálogo de la trampilla.
 
 ### Las voces
 
@@ -144,15 +153,32 @@ quedan en el proyecto de Unreal.
 ### Los cuerpos
 
 El cabo Vidal (brazalete rojo de cuartel, en el hombro por fuera del capote), J. Vidal (un apósito claro en cada
-oreja atado por debajo de la barbilla, y el petate), el radiotelegrafista (cascos) y LH-06 (los mismos apósitos y una
-manta gris por los hombros) llevan piezas propias encima del cuerpo de soldado, todas sin cara. Son piezas hechas
-con formas básicas: un borrador que se distingue de noche y a media distancia, no un modelo. De cerca y con la
-linterna se nota que son cilindros (se probó una bata para LH-06 y era un hombre metido en un bidón: se quitó).
+oreja atado por debajo de la barbilla, y el petate) y el radiotelegrafista (cascos) llevan piezas propias encima del
+cuerpo de soldado, todas sin cara. Son piezas hechas con formas básicas: un borrador que se distingue de noche y a
+media distancia, no un modelo. De cerca y con la linterna se nota que son cilindros.
+
+**LH-06 tiene su propio modelo** (`sordo`, hecho con la herramienta de vestuario: `tools/vestuario/vestir.py sordo`
+y `tools/unreal/personas.py`): la cabeza vendada entera salvo los ojos, un pijama gris de enfermería y una manta de
+lana a rayas por los hombros. Sin cara, como todos. Ya no es un soldado con un aro gris encima (ni el hombre metido
+en un bidón que salió al probar una bata). `ProBody` usa el modelo de `/Game/Tarsis/Personas/<nombre>_<huella>` cuando
+el nombre no es el de un guardia del nivel, así que otro cuerpo con modelo propio solo necesita su entrada en
+`vestir.py`.
+
+**Julián en tercera persona.** Mientras dura el prólogo el cuerpo que se ve con la cámara fuera es el de Julián Ramos
+(la malla del guardia Ramos, que está escondido porque eres tú, con su IK Retargeter), no el de Cuttlas; al acabar el
+prólogo vuelve el de Cuttlas (`HeroWearTick`, en `TarsisGaspHero.cpp`).
+
+**En el prólogo nadie te da el alto, tampoco por la linterna.** Los guardias no veían a Julián, pero su linterna sí
+contaba: al alumbrar a alguien de cara lo deslumbraba, y al rehacerse iba a por él con el fusil (y salía el aviso de
+«te buscan donde te vieron»). Mientras no te ven (el prólogo y el «invisible» del F1) ya no cuentan ni el
+deslumbrar, ni el «le has alumbrado», ni tu sombra (`TorchTick`, `NoticeShadow`). La linterna de la escena del bulto
+va aparte: esa la mira el propio prólogo.
+
 Las fotos se sacan con `tools/unreal/fotos_prologo.py`.
 
-**Borrador / pendiente:** el agua de los chapuzones; modelos de verdad para esos cuatro cuerpos; que los soldados
-estén sentados (también en la mesa del mus) o en la litera en vez de de pie; en tercera persona Julián sigue
-llevando el cuerpo de Cuttlas.
+**Borrador / pendiente:** el agua de los chapuzones; modelos de verdad para el cabo Vidal, J. Vidal y el
+radiotelegrafista; que los soldados del barracón estén sentados o en la litera en vez de de pie; LH-06 lleva zapatos
+de calle (no hay zapatillas en el vestuario).
 
 **Pruebas:** en `tools/unreal/pruebas.py`, `prueba_prologo` (el prólogo entero por el camino derecho, con el mus y el
 bulto), `prueba_mus` (las reglas y una partida sin guion), `prueba_bulto` (las tres maneras de que salga mal) y

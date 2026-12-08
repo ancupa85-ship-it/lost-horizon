@@ -122,6 +122,9 @@ void ATarsisDirector::TorchTick(float DeltaSeconds)
 	}
 	else TorchFlick = 1.0f;
 	PlayerTorch->SetIntensity(TorchNow());
+	// a quien no ven (el prologo: eres de la casa; el «invisible» del F1) no le hacen caso a la linterna: en el prologo,
+	// alumbrar a los del barracon o a los de la mesa del mus los deslumbraba y acababan dandote el alto con el fusil
+	if (ATarsisGuard::GGhost) return;
 	// a bocajarro y de cara: le deslumbras. Se queda unos segundos sin ver ni andar (puedes pasar, huir o derribarle
 	// como tras un empujon) y al rehacerse va a por ti; la segunda vez seguida ya se tapa los ojos
 	if (APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0))
