@@ -93,3 +93,53 @@ Medido con las cinco familias del prólogo de esta tanda (`datos`, `prologo`, `p
 En el repaso típico la ganancia es de algo menos de la mitad del tiempo; lo que de verdad cambia es que no usa la
 gráfica (se puede pasar con Andres jugando) y que la batería entera baja de 49 minutos a 7. Las 4 comprobaciones
 que la sombra no mira (voces y mesa del mus) se pasan con ventana cuando se abre para las fotos.
+
+## Medidas de referencia antes de cambiar la memoria virtual (08-12-2026)
+
+Andres ha puesto el archivo de paginación de Windows a tamaño fijo (C:, de 16384 a 32768 MB); entra en vigor al
+reiniciar. Esto es lo medido **antes**, con la paginación automática, para comparar en la tanda siguiente. El PC
+tiene 32 GB de memoria; el archivo de paginación tenía 13,8 GB asignados, así que Windows dejaba comprometer hasta
+45,8 GB. Con el cambio ese límite pasa a estar entre 48 y 64 GB.
+
+**Tiempos** (tanda «Pulir», registros `ciclo_pulir*.txt`, `repaso_pulir*.txt`, `empaquetar_pulir.txt`):
+
+| Qué | Medida |
+|---|---|
+| Compilar tras tocar `TarsisDirector.h` (lo recompila casi todo) | 31 a 39 s (cinco veces: 39, 32, 31, 34, 32) |
+| Compilar tras tocar un solo `.cpp` | 8 y 11 s |
+| Abrir el editor con ventana hasta que contesta | 21 a 31 s (cinco veces: 21, 21, 23, 31, 25) |
+| Abrir una sombra / tres a la vez | 20 a 24 s / 23 a 27 s |
+| Batería completa, tres sombras | 1831 comprobaciones en 379 s y en 386 s |
+| Comprobaciones con ventana (`repaso.py --ventana`) | 329 en 327 s |
+| Cocinado (4962 paquetes) | 55,8 s |
+| Empaquetado entero (compilar, cocinar, empaquetar y copiar) | 113 s; los cuatro anteriores: 84, 82, 113 y 100 s |
+
+**Memoria** (`tools/unreal/remoto/memoria.py` apunta cada 5 s la memoria física usada y la comprometida):
+
+| Momento | Física usada (pico) | Comprometida (pico) |
+|---|---|---|
+| Sin Unreal abierto (lo demás del PC) | 12,0 GB | 21,0 GB |
+| Editor con ventana jugando una ruta | 24,4 GB | 38,5 GB |
+| Batería completa con tres sombras | 31,0 GB de 32,0 | 41,7 GB de 45,8 (el 91 % del límite) |
+| Empaquetado | 22,0 GB | 38,8 GB |
+
+- El editor con ventana ocupa él solo 15,5 GB (9,4 en memoria física); cada sombra, entre 5,5 y 7 GB. El cocinado
+  dice de sí mismo 7,9 GB de pico (8,8 en el empaquetado anterior).
+- Del archivo de paginación se ha usado como mucho 1,2 GB de los 13,8 desde el último arranque (4-12-2026).
+- La batería con tres sombras es lo único que roza los dos techos a la vez: la memoria física (97 %) y el límite de
+  comprometida (91 %).
+
+**Cuelgues y errores de memoria: ninguno.** Hay siete informes en `Saved/Crashes` del 6 al 8 de diciembre y todos
+son avisos del motor que no paran el editor («Ensure»: seis de `NavigationSystem.h:293` y uno de
+`GPUScene.cpp:706`), ninguno marcado como falta de memoria. En los registros no sale «out of memory». Dos cosas
+sueltas, sin causa conocida: una vez (08-12) el editor con ventana no contestó en 480 s al abrirlo `ciclo.py` tras
+compilar, y relanzado con `abrir_editor.ps1` abrió en 21 s; y una comprobación de la batería (`humano`) falló con las
+tres sombras a la vez y pasó sola.
+
+**Qué mirar después del reinicio** (lo mismo, con las mismas órdenes): los tiempos de la tabla, los dos picos de la
+batería con tres sombras y si se repiten el editor que no contesta o la comprobación inestable. Como del archivo de
+paginación apenas se usaba un gigabyte, lo esperable es que los tiempos no cambien y que la ganancia, si la hay,
+esté en el margen: poder pasar la batería con tres sombras, o con cuatro, sin acercarse al límite. Esto último es
+una suposición, no una medida.
+
+    py tools/unreal/remoto/memoria.py C:/LostHorizon/registros/memoria.csv     (para al crear memoria.csv.fin)
