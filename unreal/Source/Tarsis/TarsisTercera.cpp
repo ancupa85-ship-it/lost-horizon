@@ -110,7 +110,9 @@ void ATarsisDirector::ThirdTick(float DeltaSeconds)
 	HeroWearTick();   // en el prologo, el cuerpo de Julian Ramos (TarsisGaspHero.cpp)
 	// sentado a la mesa del mus, la camara baja a la altura de un hombre sentado (se quita y se pone cada fotograma, como la de tercera)
 	if (!MusSeatRel.IsZero()) { Cam->SetRelativeLocation(Cam->GetRelativeLocation() - MusSeatRel); MusSeatRel = FVector::ZeroVector; }
-	MusSeatAlpha = FMath::FInterpConstantTo(MusSeatAlpha, bMusSeated ? 1.0f : 0.0f, DeltaSeconds, 2.5f);
+	// tanda «Pulir»: tu te sientas un momento despues de que se quite el rotulo, y te levantas con los demas
+	MusSitTick(DeltaSeconds);
+	MusSeatAlpha = FMath::FInterpConstantTo(MusSeatAlpha, (bMusSeated && !bMusRising && MusSitT > 1.2f) ? 1.0f : 0.0f, DeltaSeconds, bMusSeated ? 1.0f : 2.5f);
 	// sentado no andas: el rotulo de la escena, al quitarse, devuelve el control entero, y hay que volver a quitarlo
 	if (bMusSeated && !bProCard && !PC->IsMoveInputIgnored()) { PC->SetIgnoreMoveInput(true); bMusFrozen = true; }
 	if (MusSeatAlpha > 0.001f)

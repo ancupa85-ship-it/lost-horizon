@@ -272,7 +272,12 @@ bool ATarsisDirector::MusSeat(FVector Start, FVector Toward)
 	MusSeatAt[2] = T + Fwd * SeatF;     // Peris, tu pareja, enfrente
 	MusSeatAt[3] = T - Right * SeatR;   // Carmona, a tu izquierda
 	const FVector StoolScale(1.15f, 1.15f, MusStoolCm / FMath::Max(SB.BoxExtent.Z * 2.0f, 1.0f));
-	for (int32 i = 0; i < 4; ++i) Put(StoolM, MusSeatAt[i], ProGround(MusSeatAt[i]).Z, 0.0f, StoolScale);
+	for (int32 i = 0; i < 4; ++i)
+	{
+		Put(StoolM, MusSeatAt[i], ProGround(MusSeatAt[i]).Z, 0.0f, StoolScale);
+		MusStools[i] = MusProps.Last();
+		MusStoolHome[i] = MusStools[i]->GetComponentLocation();
+	}
 	// las cartas: el mazo en medio y cuatro boca abajo delante de cada uno
 	const FLinearColor BackC(0.20f, 0.05f, 0.04f);
 	if (UStaticMeshComponent* B = AddBlock(FVector(T.X, T.Y, Top + 1.2f), FVector(0.06f, 0.09f, 0.024f), BackC, false))
@@ -299,9 +304,30 @@ bool ATarsisDirector::MusSeat(FVector Start, FVector Toward)
 	if (C->bIsCrouched) C->UnCrouch();
 	ProTeleport(MusSeatAt[0], (T - MusSeatAt[0]).GetSafeNormal2D().Rotation().Yaw);
 	static const TCHAR* Who[4] = { nullptr, TEXT("Moya"), TEXT("Peris"), TEXT("Carmona") };
-	for (int32 i = 1; i < 4; ++i) { if (ATarsisGuard* Gd = ProPlace(Who[i], MusSeatAt[i], T)) Gd->Sit(true, true); }
+	// tanda «Pulir»: nadie aparece sentado. Cada uno llega por el lado de su taburete que mejor ves (Moya por su derecha,
+	// Carmona por su izquierda: los dos por el fondo), a su paso, y se sienta cuando se quita el rotulo (MusSitTick)
+	static const int32 Side[4] = { 0, 0, 0, 1 };
+	static const float Rate[4] = { 1.0f, 0.92f, 1.0f, 0.84f };
+	for (int32 i = 1; i < 4; ++i)
+	{
+		ATarsisGuard* Gd = ProPlace(Who[i], MusSeatAt[i], T);
+		if (!Gd) continue;
+		Gd->SitSide = Side[i];
+		Gd->SitRate = Rate[i];
+		Gd->bSitHold = true;
+		Gd->Sit(true, false);
+		if (Gd->SitStage() == 0) Gd->Sit(true, true);   // sin las animaciones: sentado ya, con la pose
+	}
 	MusTableAt = T;
 	bMusSeated = true;
+	bMusSitStarted = bMusRising = false;
+	MusSitT = 0.0f;
+	// los taburetes, apartados ya (MusSitTick los lleva desde el fotograma siguiente, con el rotulo delante)
+	for (int32 i = 1; i < 4; ++i)
+	{
+		const ATarsisGuard* Gd = FindGuard(Who[i]);
+		if (MusStools[i] && Gd) MusStools[i]->SetWorldLocation(MusStoolHome[i] - (T - MusSeatAt[i]).GetSafeNormal2D() * Gd->SitBackNow());
+	}
 	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) { if (!bMusFrozen) { PC->SetIgnoreMoveInput(true); bMusFrozen = true; } }
 	return true;
 }
@@ -311,10 +337,51 @@ void ATarsisDirector::MusUnseat()
 	for (UStaticMeshComponent* M : MusProps) { if (M) M->DestroyComponent(); }
 	MusProps.Reset();
 	MusTableAt = FVector::ZeroVector;
+	for (int32 i = 0; i < 4; ++i) MusStools[i] = nullptr;
+	bMusSitStarted = bMusRising = false;
+	MusSitT = 0.0f;
 	if (!bMusSeated) return;
 	bMusSeated = false;
 	for (const TCHAR* N : { TEXT("Moya"), TEXT("Peris"), TEXT("Carmona") }) { if (ATarsisGuard* Gd = FindGuard(N)) Gd->Sit(false, true); }
 	if (bMusFrozen && !bMus) { if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->ResetIgnoreMoveInput(); bMusFrozen = false; }
+}
+
+void ATarsisDirector::MusRise()
+{
+	if (!bMusSeated || bMusRising) return;
+	bMusRising = true;
+	for (const TCHAR* N : { TEXT("Moya"), TEXT("Peris"), TEXT("Carmona") }) { if (ATarsisGuard* Gd = FindGuard(N)) Gd->Sit(false, false); }
+}
+
+int32 ATarsisDirector::MusSatCount() const
+{
+	int32 N = 0;
+	for (const TCHAR* Nm : { TEXT("Moya"), TEXT("Peris"), TEXT("Carmona") }) { const ATarsisGuard* Gd = FindGuard(Nm); if (Gd && Gd->IsSitting() && (Gd->SitStage() == 2 || (Gd->SitStage() == 0 && Gd->SitDrop() > 20.0f))) ++N; }
+	return N;
+}
+
+void ATarsisDirector::MusSitTick(float DeltaSeconds)
+{
+	if (!bMusSeated) return;
+	static const TCHAR* Who[4] = { nullptr, TEXT("Moya"), TEXT("Peris"), TEXT("Carmona") };
+	// con el rotulo de la hora delante nadie se mueve; al quitarse, se sientan
+	if (!bProCard)
+	{
+		if (!bMusSitStarted)
+		{
+			bMusSitStarted = true;
+			for (int32 i = 1; i < 4; ++i) { if (ATarsisGuard* Gd = FindGuard(Who[i])) Gd->bSitHold = false; }
+		}
+		MusSitT += DeltaSeconds;
+	}
+	// cada taburete, apartado de la mesa mientras su dueno llega; lo arrima al sentarse
+	for (int32 i = 1; i < 4; ++i)
+	{
+		const ATarsisGuard* Gd = FindGuard(Who[i]);
+		if (!MusStools[i] || !Gd) continue;
+		const FVector In = (MusTableAt - MusSeatAt[i]).GetSafeNormal2D();
+		MusStools[i]->SetWorldLocation(MusStoolHome[i] - In * Gd->SitBackNow());
+	}
 }
 
 void ATarsisDirector::MusDeal()
@@ -749,7 +816,9 @@ void ATarsisDirector::MusFinish()
 	ProAt(ProT + 9.0f, [this]() { if (ATarsisGuard* Ca = FindGuard(TEXT("Carmona"))) Ca->PlayGesture(FName(TEXT("leer")), 3.0f); ProSayK(TEXT("Carmona"), TEXT("3_carmona"), TEXT("Cuarenta duros y es tuyo. Yo esta noche duermo, y no he visto nada."), 4.5f); });
 	ProAt(ProT + 14.0f, [this]() { ProFlag(TEXT("carmona_vende")); ProNote(Tx(TEXT("pro_n3_dato"), TEXT("APUNTADO: CARMONA\nHa vendido a Moya su guardia del puesto 4 por cuarenta duros.")), 5.0f); });
 	ProAt(ProT + 19.5f, [this]() { ProSayK(TEXT("Peris"), TEXT("3_peris"), TEXT("Las once y media, Julian. El cafe de transmisiones."), 3.5f); });
-	ProAt(ProT + 23.5f, [this]() { ProGo(4); });
+	// se levantan los cuatro y, ya de pie, funde a la escena siguiente
+	ProAt(ProT + 21.0f, [this]() { MusRise(); });
+	ProAt(ProT + 24.6f, [this]() { ProFadeGo(4); });
 }
 
 // ---------------------------------------------------------------- la mesa, en el HUD

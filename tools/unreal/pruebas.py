@@ -7835,8 +7835,17 @@ def prueba_prologo():
     yield en_escena(3, 30.0)
     # ---- 3: el mus (tanda «El prólogo completo»): tres manos preparadas, por el camino derecho
     check('22:40, el mus en el cuerpo de guardia: Peris, Moya y Carmona a la mesa', P('pro_scene') == 3 and all(dist2d(guardia(n).get_actor_location(), jugador().get_actor_location()) < 900 for n in ('Peris', 'Moya', 'Carmona')), d.hud_clock())
-    yield 1.0
+    yield 0.5
     mesa, sent = d.mus_table(), [guardia(n) for n in ('Moya', 'Peris', 'Carmona')]
+    # tanda «Pulir»: nadie aparece sentado. Al quitarse el rótulo llegan a su taburete, se sientan y lo arriman
+    ojo_de_pie = jugador().get_component_by_class(unreal.CameraComponent).get_world_location().z
+    check('al quitarse el rótulo los tres están de pie junto a su taburete, sentándose (animación de banco del GASP), y tú aún de pie',
+          all(g.is_sitting() and g.sit_stage() == 1 and g.sit_hip_height() > 62.0 and g.sit_back_now() > 5.0 for g in sent) and d.mus_sat_count() == 0 and d.mus_camera_down() < 0.5,
+          '%s; sentados %d, cámara %.2f' % ([(g.sit_stage(), int(g.sit_hip_height()), int(g.sit_back_now())) for g in sent], d.mus_sat_count(), d.mus_camera_down()))
+    yield ('hasta', lambda: d.mus_sat_count() == 3 and d.mus_camera_down() > 0.99 and all(g.sit_back_now() < 0.5 for g in sent), 14.0)
+    check('en unos segundos están los tres sentados con el taburete arrimado, y tú con ellos (la cámara ha bajado)',
+          d.mus_sat_count() == 3 and all(g.sit_stage() in (1, 2) and g.sit_back_now() < 0.5 for g in sent) and ojo_de_pie - jugador().get_component_by_class(unreal.CameraComponent).get_world_location().z > 35.0,
+          '%s; la cámara baja %d cm' % ([(g.sit_stage(), round(g.sit_anim_time(), 1)) for g in sent], ojo_de_pie - jugador().get_component_by_class(unreal.CameraComponent).get_world_location().z))
     pc = unreal.GameplayStatics.get_player_controller(mundo(), 0)
     check('hay mesa, taburetes y cartas, y los tres están sentados a ella con las manos libres', d.mus_seated() and d.mus_prop_count() >= 20
           and all(g.is_sitting() and g.sit_drop() > 25.0 and 36.0 < g.sit_hip_height() < 62.0 and 60.0 < dist2d(g.get_actor_location(), mesa) < 175.0 for g in sent),
@@ -7870,6 +7879,12 @@ def prueba_prologo():
     yield ('hasta', lambda: tiene('carmona_vende'), 30.0)
     check('acabado el mus, Moya compra a Carmona el puesto 4', not P('mus') and tiene('carmona_vende') and any('Cuarenta duros' in str(x) for x in P('pro_log')))
     check('y lo oyes desde tu taburete: nadie se ha levantado todavía', d.mus_seated() and pc.is_move_input_ignored() and all(g.is_sitting() for g in sent))
+    yield ('hasta', lambda: (P('mus_rising') and all(g.sit_stage() == 3 and g.sit_hip_height() > 62.0 for g in sent) and d.mus_camera_down() < 0.05) or P('pro_fade_scene') == 4 or P('pro_scene') != 3, 20.0)
+    check('antes de irse se levantan: apartan el taburete y quedan de pie al lado, sin cambiar aún de escena',
+          P('mus_rising') and P('pro_scene') == 3 and P('pro_fade_scene') == 0 and all(g.sit_stage() == 3 and g.sit_hip_height() > 62.0 for g in sent) and d.mus_camera_down() < 0.05,
+          [(g.sit_stage(), int(g.sit_hip_height())) for g in sent])
+    yield ('hasta', lambda: (P('pro_fade_scene') == 4 and P('pro_fade_a') > 0.2) or P('pro_scene') != 3, 8.0)
+    check('y la escena se va fundiendo a negro (no de un corte)', P('pro_fade_scene') == 4 and 0.2 < P('pro_fade_a') <= 1.0 and P('pro_scene') == 3, '%s %.2f' % (P('pro_fade_scene'), P('pro_fade_a')))
     yield en_escena(4, 25.0)
     yield 0.4
     check('a las once y media la mesa se recoge: todos de pie y vuelves a andar', not d.mus_seated() and d.mus_prop_count() == 0 and not any(g.is_sitting() or g.sit_drop() > 1.0 for g in sent) and not pc.is_move_input_ignored(),

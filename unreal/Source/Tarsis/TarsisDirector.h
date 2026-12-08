@@ -5964,6 +5964,23 @@ public:
 	FVector MusSeatAt[4] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };
 	float MusSeatAlpha = 0.0f;
 	FVector MusSeatRel = FVector::ZeroVector;
+	/** Tanda «Pulir»: nadie aparece sentado. Al quitarse el rotulo de la hora los tres llegan a su taburete, se sientan
+	 *  (ATarsisGuard::Sit, con las animaciones de banco del GASP) y lo arriman; tu te sientas un momento despues (la
+	 *  camara baja). MusRise los levanta antes de cambiar de escena. MusSatCount: cuantos de los tres estan ya sentados. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo|Mus")
+	void MusRise();
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	int32 MusSatCount() const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	float MusCameraDown() const { return MusSeatAlpha; }
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo|Mus")
+	bool bMusRising = false;
+	bool bMusSitStarted = false;
+	float MusSitT = 0.0f;
+	UPROPERTY()
+	TObjectPtr<class UStaticMeshComponent> MusStools[4];
+	FVector MusStoolHome[4] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };
+	void MusSitTick(float DeltaSeconds);
 
 	/** Empieza el prologo ahora (escena 1). */
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")

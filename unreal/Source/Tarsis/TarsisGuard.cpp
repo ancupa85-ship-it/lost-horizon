@@ -1,6 +1,7 @@
 #include "TarsisGuard.h"
 #include "Animation/BlendSpace.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "Animation/AnimSequenceBase.h"
 #include "TarsisDirector.h"
 
 #include "Components/CapsuleComponent.h"
@@ -298,49 +299,228 @@ void ATarsisGuard::LookTick(float DeltaSeconds)
 
 // ---------------------------------------------------------------- sentado (tanda «Pendientes del prologo»)
 
+namespace
+{
+	// Tanda «Pulir»: las de banco del Game Animation Sample. [0] llega por su derecha, [1] por su izquierda. From: el
+	// segundo en que se empieza a ver (a un paso del taburete); Seated: ya sentado; Stand: de pie al lado (al levantarse,
+	// al reves, se para ahi).
+	struct FSitClip { const TCHAR* Name; float From, Seated, Stand; };
+	const FSitClip SitClips[2] = {
+		{ TEXT("M_interaction_bench_into_BL_LFoot"), 2.6f, 4.9f, 2.95f },
+		{ TEXT("M_interaction_bench_into_BR_RFoot"), 2.6f, 4.9f, 2.95f } };
+	const TCHAR* SitIdleName = TEXT("M_interaction_bench_idle_loop");
+	const TCHAR* SitDir = TEXT("/Game/Characters/UEFN_Mannequin/Animations/Interactions/Bench/");
+	const float SitScootSeconds = 0.9f;    // lo que tarda en arrimar el taburete
+	const float SitPelvisAhead = 7.0f;     // sentado, la pelvis queda 7 cm por delante del origen de la animacion
+
+	UAnimSequenceBase* LoadSitAnim(const TCHAR* Name)
+	{
+		return LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("%s%s.%s"), SitDir, Name, Name));
+	}
+}
+
+void ATarsisGuard::Sit(bool bSeated, bool bNow)
+{
+	bSitting = bSeated;
+	if (bSeated)
+	{
+		if (SitPhase == 0 || SitPhase == 3 || bNow)
+		{
+			if (!SitAnimBegin(bNow) && bNow) SitW = 1.0f;   // sin animacion: la pose de antes
+		}
+		return;
+	}
+	if (SitPhase != 0)
+	{
+		if (bNow) SitAnimEnd();
+		else if (SitPhase != 3)
+		{
+			// a levantarse: la de sentarse, al reves, desde donde este
+			USkeletalMeshComponent* M = GetMesh();
+			if (SitPhase == 2 && M && SitInto)
+			{
+				PoseBridge(0.3f);
+				SitAnimT = SitClips[SitSide != 0 ? 1 : 0].Seated;
+				M->PlayAnimation(SitInto, false);
+				M->Stop();
+				M->SetPosition(SitAnimT, false);
+			}
+			SitPhase = 3;
+		}
+	}
+	if (bNow) SitW = 0.0f;
+}
+
+bool ATarsisGuard::SitAnimBegin(bool bNow)
+{
+	USkeletalMeshComponent* M = GetMesh();
+	if (!UsesGasp() || !M || State != ETarsisGuardState::Patrol || bRagdoll) return false;
+	const FSitClip& Cl = SitClips[SitSide != 0 ? 1 : 0];
+	if (!SitInto || SitInto->GetName() != Cl.Name) SitInto = LoadSitAnim(Cl.Name);
+	if (!SitIdle) SitIdle = LoadSitAnim(SitIdleName);
+	if (!SitInto || !SitIdle) return false;
+	if (SitPhase == 0)
+	{
+		GaspTurn.Stop(this);
+		if (!bNow) PoseBridge();
+		if (bGaspSingle) GaspRestore();   // la persona vuelve a copiar al maniqui
+		bSceneLock = true;
+		M->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		SitMeshRel = M->GetRelativeLocation();
+		bSitMeshMoved = true;
+	}
+	if (bNow)
+	{
+		SitPhase = 2;
+		SitAnimT = 0.0f;
+		SitScootW = SitUpperW = 1.0f;
+		M->PlayAnimation(SitIdle, true);
+	}
+	else
+	{
+		SitPhase = 1;
+		SitAnimT = Cl.From;
+		SitScootW = SitUpperW = 0.0f;
+		M->PlayAnimation(SitInto, false);
+		M->Stop();
+		M->SetPosition(SitAnimT, false);
+	}
+	SitW = 1.0f;
+	M->SetRelativeLocation(SitMeshRel - FVector(SitPelvisAhead + SitBackNow(), 0.0f, 0.0f));
+	return true;
+}
+
+void ATarsisGuard::SitAnimEnd()
+{
+	if (SitPhase == 0) return;
+	SitPhase = 0;
+	SitUpperW = SitScootW = 0.0f;
+	SitW = 0.0f;
+	bSitHold = false;
+	USkeletalMeshComponent* M = GetMesh();
+	if (M && bSitMeshMoved) M->SetRelativeLocation(SitMeshRel);
+	bSitMeshMoved = false;
+	SceneEnd();   // el ABP del GASP otra vez
+	bSceneLock = false;
+}
+
+float ATarsisGuard::SitBackNow() const
+{
+	return SitPhase != 0 ? SitStandBack * (1.0f - FMath::SmoothStep(0.0f, 1.0f, SitScootW)) : 0.0f;
+}
+
+void ATarsisGuard::SitAnimTick(float DeltaSeconds)
+{
+	if (SitPhase == 0) return;
+	USkeletalMeshComponent* M = GetMesh();
+	// si deja de estar tranquilo (o le quitan la animacion), se acabo
+	if (!M || !SitInto || !SitIdle || State != ETarsisGuardState::Patrol || StunT > 0.0f || bRagdoll || M->GetAnimationMode() != EAnimationMode::AnimationSingleNode)
+	{
+		SitAnimEnd();
+		bSitting = false;
+		return;
+	}
+	const FSitClip& Cl = SitClips[SitSide != 0 ? 1 : 0];
+	if (SitPhase == 1)
+	{
+		if (!bSitHold) SitAnimT += DeltaSeconds * FMath::Max(SitRate, 0.1f);
+		if (SitAnimT >= SitInto->GetPlayLength() - 0.03f)
+		{
+			// la de sentarse acaba en la primera pose del bucle: no hay salto
+			SitPhase = 2;
+			SitAnimT = 0.0f;
+			M->PlayAnimation(SitIdle, true);
+		}
+		else M->SetPosition(SitAnimT, false);
+		if (SitPhase == 2 || SitAnimT >= Cl.Seated) SitScootW = FMath::Min(1.0f, SitScootW + DeltaSeconds / SitScootSeconds);
+	}
+	else if (SitPhase == 2)
+	{
+		SitAnimT += DeltaSeconds;
+		SitScootW = FMath::Min(1.0f, SitScootW + DeltaSeconds / SitScootSeconds);
+	}
+	else
+	{
+		// primero aparta el taburete; luego se levanta y se queda de pie al lado
+		if (SitScootW > 0.0f) SitScootW = FMath::Max(0.0f, SitScootW - DeltaSeconds / (SitScootSeconds * 0.8f));
+		else
+		{
+			SitAnimT = FMath::Max(Cl.Stand, SitAnimT - DeltaSeconds * 1.1f * FMath::Max(SitRate, 0.1f));
+			M->SetPosition(SitAnimT, false);
+		}
+	}
+	const bool bSettled = SitPhase == 2 || (SitPhase == 1 && SitAnimT >= Cl.Seated + 0.3f);
+	SitUpperW = FMath::FInterpConstantTo(SitUpperW, bSettled ? 1.0f : 0.0f, DeltaSeconds, bSettled ? 1.1f : 2.5f);
+	M->SetRelativeLocation(SitMeshRel - FVector(SitPelvisAhead + SitBackNow(), 0.0f, 0.0f));
+}
+
 void ATarsisGuard::SitTick(float DeltaSeconds)
 {
-	// Sobre la pose recien copiada (de pie, en reposo): la cadera baja lo justo para que, con el muslo tendido al
-	// frente y la pantorrilla a plomo, el pie siga en el suelo. Sale un asiento a la altura de la rodilla, que es la
-	// del taburete. Los huesos hijos van detras (PoseableMesh guarda cada hueso respecto a su padre).
-	const bool bWant = bSitting && State == ETarsisGuardState::Patrol && StunT <= 0.0f && GetVelocity().Size2D() < 30.0f;
-	if (State == ETarsisGuardState::Down) SitW = 0.0f;
-	else SitW = FMath::FInterpConstantTo(SitW, bWant ? 1.0f : 0.0f, DeltaSeconds, 1.5f);
+	SitAnimTick(DeltaSeconds);
+	const bool bAnim = SitPhase != 0;
+	if (!bAnim)
+	{
+		// Sin animacion, sobre la pose recien copiada (de pie, en reposo): la cadera baja lo justo para que, con el muslo
+		// tendido al frente y la pantorrilla a plomo, el pie siga en el suelo. Sale un asiento a la altura de la rodilla,
+		// que es la del taburete. Los huesos hijos van detras (PoseableMesh guarda cada hueso respecto a su padre).
+		const bool bWant = bSitting && State == ETarsisGuardState::Patrol && StunT <= 0.0f && GetVelocity().Size2D() < 30.0f;
+		if (State == ETarsisGuardState::Down) SitW = 0.0f;
+		else SitW = FMath::FInterpConstantTo(SitW, bWant ? 1.0f : 0.0f, DeltaSeconds, 1.5f);
+	}
 	SitDropNow = 0.0f;
 	SitHipNow = 0.0f;
-	if (!Pose || SitW <= 0.001f || PelvisBone.IsNone()) return;
+	if (!Pose || PelvisBone.IsNone() || (!bAnim && SitW <= 0.001f)) return;
 	for (int32 s = 0; s < 2; ++s) { for (int32 k = 0; k < 4; ++k) { if (LegBones[s][k].IsNone()) return; } }
-	const float W = FMath::SmoothStep(0.0f, 1.0f, SitW);
 	const FTransform CT = Pose->GetComponentTransform();
 	const FVector F = GetActorForwardVector(), R = GetActorRightVector(), U = FVector::UpVector;
 	auto CS = [&CT](const FVector& World) { return CT.InverseTransformVectorNoScale(World.GetSafeNormal()); };
-	float Drop = 0.0f, Floor = 0.0f;
+	// las manos, sobre la mesa: el brazo cae un poco adelantado y el antebrazo va al frente, hacia dentro; y el tronco,
+	// echado hacia la mesa
+	auto Upper = [&](float W, float Lean)
+	{
+		if (W <= 0.001f) return;
+		if (!SpineBone.IsNone())
+		{
+			const FQuat Q(CT.InverseTransformVectorNoScale(R), FMath::DegreesToRadians(Lean * W));
+			Pose->SetBoneRotationByName(SpineBone, (Q * Pose->GetBoneRotationByName(SpineBone, EBoneSpaces::ComponentSpace).Quaternion()).Rotator(), EBoneSpaces::ComponentSpace);
+		}
+		for (int32 s = 0; s < 2; ++s)
+		{
+			const float Side = s == 0 ? 1.0f : -1.0f;   // hacia fuera
+			AimBone(ArmBones[s][0], ArmBones[s][1], CS(-U * 0.86f + F * 0.42f + R * (Side * 0.16f)), W);
+			AimBone(ArmBones[s][1], ArmBones[s][2], CS(F * 0.9f - R * (Side * 0.38f) + U * 0.08f), W);
+		}
+	};
+	float Drop = 0.0f, Floor = 0.0f, Leg = 0.0f, HipZ = 0.0f;
 	for (int32 s = 0; s < 2; ++s)
 	{
 		const FVector Hip = Pose->GetBoneLocationByName(LegBones[s][0], EBoneSpaces::WorldSpace);
 		const FVector Knee = Pose->GetBoneLocationByName(LegBones[s][1], EBoneSpaces::WorldSpace);
 		const FVector Ankle = Pose->GetBoneLocationByName(LegBones[s][2], EBoneSpaces::WorldSpace);
 		Drop += 0.5f * ((Hip.Z - Ankle.Z) - FVector::Dist(Knee, Ankle));
+		Leg += 0.5f * (FVector::Dist(Hip, Knee) + FVector::Dist(Knee, Ankle));
+		HipZ += 0.5f * (Hip.Z - Ankle.Z);
 		Floor += 0.5f * Pose->GetBoneLocationByName(LegBones[s][3], EBoneSpaces::WorldSpace).Z;
 	}
+	if (bAnim)
+	{
+		// la animacion trae la cadera y las piernas; encima, ya sentado, el tronco y las manos
+		Upper(FMath::SmoothStep(0.0f, 1.0f, SitUpperW), SitLean);
+		SitDropNow = FMath::Max(Leg - HipZ, 0.0f);
+		SitHipNow = 0.5f * (Pose->GetBoneLocationByName(LegBones[0][0], EBoneSpaces::WorldSpace).Z + Pose->GetBoneLocationByName(LegBones[1][0], EBoneSpaces::WorldSpace).Z) - Floor;
+		return;
+	}
+	const float W = FMath::SmoothStep(0.0f, 1.0f, SitW);
 	Drop = FMath::Max(Drop, 0.0f) * W;
 	Pose->SetBoneLocationByName(PelvisBone, Pose->GetBoneLocationByName(PelvisBone, EBoneSpaces::WorldSpace) - U * Drop, EBoneSpaces::WorldSpace);
 	for (int32 s = 0; s < 2; ++s)
 	{
-		const float Side = s == 0 ? 1.0f : -1.0f;   // hacia fuera
+		const float Side = s == 0 ? 1.0f : -1.0f;
 		AimBone(LegBones[s][0], LegBones[s][1], CS(F + R * (Side * 0.12f) - U * 0.03f), W);
 		AimBone(LegBones[s][1], LegBones[s][2], CS(-U + F * 0.05f), W);
 		AimBone(LegBones[s][2], LegBones[s][3], CS(F + R * (Side * 0.15f) - U * 0.45f), W);
-		// las manos, sobre la mesa: el brazo cae un poco adelantado y el antebrazo va al frente, hacia dentro
-		AimBone(ArmBones[s][0], ArmBones[s][1], CS(-U * 0.86f + F * 0.42f + R * (Side * 0.16f)), W);
-		AimBone(ArmBones[s][1], ArmBones[s][2], CS(F * 0.9f - R * (Side * 0.38f) + U * 0.08f), W);
 	}
-	// y el tronco, un poco echado hacia la mesa
-	if (!SpineBone.IsNone())
-	{
-		const FQuat Q(CT.InverseTransformVectorNoScale(R), FMath::DegreesToRadians(7.0f * W));
-		Pose->SetBoneRotationByName(SpineBone, (Q * Pose->GetBoneRotationByName(SpineBone, EBoneSpaces::ComponentSpace).Quaternion()).Rotator(), EBoneSpaces::ComponentSpace);
-	}
+	Upper(W, 7.0f);
 	SitDropNow = Drop;
 	SitHipNow = 0.5f * (Pose->GetBoneLocationByName(LegBones[0][0], EBoneSpaces::WorldSpace).Z + Pose->GetBoneLocationByName(LegBones[1][0], EBoneSpaces::WorldSpace).Z) - Floor;
 }

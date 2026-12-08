@@ -216,6 +216,45 @@ def todo():
             peris = guardia('Peris')
             yield from foto('pro_mus_sena_falsa', 'la seña de la segunda mano: %s; falsa %s; giro de cabeza %d' % (P('mus_sena'), P('mus_sena_false'), abs(peris.head_turn()) if peris else -1))
 
+    if 'sentarse' in SOLO:
+        # tanda «Pulir»: cómo llegan al taburete, se sientan, lo arriman y, al final, se levantan. No está en la lista
+        # de siempre: se pide con --set _fotos_prologo_solo=["sentarse"]
+        ST['paso'] = 'sentarse'
+        d.prologue_jump(3)
+        if (yield from hasta(lambda: P('pro_scene') == 3 and not P('pro_card'), 25.0)):
+            mesa = d.mus_table()
+            sent = [guardia(n) for n in ('Moya', 'Peris', 'Carmona')]
+            a0, a1, a2, a3 = (d.mus_seat_spot(i) for i in range(4))
+            fx, fy = a2.x - a0.x, a2.y - a0.y
+            n = max(math.hypot(fx, fy), 1.0); fx, fy = fx / n, fy / n
+            rx, ry = a1.x - a3.x, a1.y - a3.y
+            n = max(math.hypot(rx, ry), 1.0); rx, ry = rx / n, ry / n
+            vistas = (('a', -230.0, 260.0), ('b', 250.0, -230.0))
+
+            def fuera(nombre, nota):
+                for letra, kf, kr in vistas:
+                    ponte(V(mesa.x + fx * kf + rx * kr, mesa.y + fy * kf + ry * kr, mesa.z), V(mesa.x, mesa.y, mesa.z + 70.0), mesa.z)
+                    yield from espera(0.25)
+                    yield from foto('%s_%s' % (nombre, letra), nota + '; fase/segundo/cadera/apartado %s' % [(g.sit_stage(), round(g.sit_anim_time(), 2), int(g.sit_hip_height()), int(g.sit_back_now())) for g in sent])
+
+            d.set_torch(True)
+            # para probar otra inclinación sin compilar: --set _fotos_sit_lean=24 (y entonces solo la foto de sentados)
+            lean = getattr(builtins, '_fotos_sit_lean', None)
+            if lean is not None:
+                for g in sent:
+                    g.set_editor_property('sit_lean', float(lean))
+            for i in range(0 if lean is not None else 4):
+                yield from fuera('pro_sit_%d' % i, 'sentándose, foto %d' % i)
+            yield from hasta(lambda: d.mus_sat_count() == 3 and all(g.sit_back_now() < 0.5 for g in sent), 20.0)
+            yield from espera(1.5)
+            yield from fuera('pro_sit_5', 'sentados y arrimados (%d de 3)' % d.mus_sat_count())
+            if lean is None:
+                d.mus_rise()
+                for i in range(3):
+                    yield from espera(0.5)
+                    yield from fuera('pro_sit_%d' % (6 + i), 'levantándose, foto %d' % i)
+            d.set_torch(False)
+
     if 'radio' in SOLO:
         ST['paso'] = 'radio'
         if (yield from escena(4)):

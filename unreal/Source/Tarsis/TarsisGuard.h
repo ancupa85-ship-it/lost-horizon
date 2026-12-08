@@ -310,9 +310,44 @@ public:
 	 *  como los gestos. La cadera baja hasta el taburete, los muslos van al frente, las pantorrillas caen y las manos
 	 *  quedan sobre la mesa; el fusil, a la espalda. Los gestos y la cabeza siguen encima. bNow: sin transicion. */
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Cuerpo")
-	void Sit(bool bSeated, bool bNow = false) { bSitting = bSeated; if (bNow) SitW = bSeated ? 1.0f : 0.0f; }
+	void Sit(bool bSeated, bool bNow = false);
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Cuerpo")
 	bool IsSitting() const { return bSitting; }
+	/** Tanda «Pulir»: sentarse y levantarse con animacion. Son las de banco del Game Animation Sample
+	 *  (Interactions/Bench), puestas en el maniqui del GASP como las de la detencion (ScenePlay): llega por un lado del
+	 *  taburete, da el ultimo paso y se sienta; sentado, el bucle de reposo; al levantarse, la de sentarse al reves, y
+	 *  se queda de pie junto al taburete. Sin esas animaciones (o sin GASP) vale la pose de antes.
+	 *  SitPhase: 0 nada, 1 sentandose, 2 sentado, 3 levantandose (y de pie al lado, quieto). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Cuerpo")
+	int32 SitStage() const { return SitPhase; }
+	/** Por que lado llega (0 por su derecha, 1 por su izquierda) y a que ritmo: asi no se sientan los tres a la vez. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Cuerpo")
+	int32 SitSide = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Cuerpo")
+	float SitRate = 1.0f;
+	/** Parado en el primer fotograma (con la tarjeta de la hora delante): al soltarlo empieza a sentarse. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Cuerpo")
+	bool bSitHold = false;
+	/** Cuanto se echa hacia delante sentado (grados) y cuanto se aparta de la mesa mientras esta de pie (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Cuerpo")
+	float SitLean = 26.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Cuerpo")
+	float SitStandBack = 16.0f;
+	/** Segundo de la animacion por el que va (pruebas). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Cuerpo")
+	float SitAnimTime() const { return SitAnimT; }
+	int32 SitPhase = 0;
+	float SitAnimT = 0.0f, SitUpperW = 0.0f, SitScootW = 0.0f;
+	/** Lo apartado de la mesa que esta ahora (cm): el taburete va con el (TarsisMus.cpp) y se arrima al sentarse. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Cuerpo")
+	float SitBackNow() const;
+	bool bSitMeshMoved = false;
+	FVector SitMeshRel = FVector::ZeroVector;
+	UPROPERTY() TObjectPtr<class UAnimSequenceBase> SitInto;
+	UPROPERTY() TObjectPtr<class UAnimSequenceBase> SitIdle;
+	bool SitAnimBegin(bool bNow);
+	void SitAnimEnd();
+	void SitAnimTick(float DeltaSeconds);
 	/** Cuanto ha bajado la cadera ahora, en cm (0 de pie), y a que altura del suelo le queda (pruebas). */
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Cuerpo")
 	float SitDrop() const { return SitDropNow; }
