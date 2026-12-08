@@ -5834,6 +5834,9 @@ public:
 	 *  radiotelegrafista, la manta del Sordo. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
 	TMap<FName, int32> ProKitPieces;
+	/** Con que malla sale cada cuerpo del prologo (el nombre, en minusculas): la de un guardia o la suya («sordo»). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TMap<FName, FString> ProBodyLooks;
 
 	// ---- el mus del cuerpo de guardia (TarsisMus.cpp): escena 3
 	/** Semilla de las manos que se reparten al azar (de la cuarta en adelante) y manos que se juegan como mucho. */

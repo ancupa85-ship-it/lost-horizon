@@ -31,6 +31,10 @@ EQUIPO = {
     'vega': dict(base='moya', cabeza='casco', braga=True, capote='sin_capucha'),              # portón: casco y capote
     'ramos': dict(base='peris', cabeza='casco', braga=True, faldon=True, cinturon=True),      # el recluta: casco que le viene grande y poco más
     'centinela': dict(base='ibarra', cabeza='casco', braga=True, capote='sin_capucha'),       # los dos de las torres: casco y capote
+    # LH-06, «el Sordo» (prólogo, escena 8): no es un soldado. La cabeza vendada entera (la venda hace de pasamontañas:
+    # tampoco se le ve la cara), pijama claro de enfermería, sin guantes y una manta gris por los hombros hasta la rodilla
+    'sordo': dict(base='ibarra', braga=True, capote='sin_capucha', sin_guantes=True, traje=(104, 110, 112),
+                  telas={'lana': 'venda', 'capote': 'manta', 'pano': 'pijama'}),
 }
 
 
@@ -185,6 +189,7 @@ class Persona:
         self.piel = self._join(piel)
         self.solido = self._join(piel + ropa)
         self.mats = {}
+        self.telas = {}     # una tela por otra (el Sordo: venda por lana, manta por capote)
         self._medidas()
 
     def _join(self, keys):
@@ -316,10 +321,12 @@ class Persona:
 
     # ---- materiales
     def material(self, clave):
+        clave = self.telas.get(clave, clave)
         if clave in self.mats:
             return self.mats[clave]
         g = self.g
         defs = {'capote': (texturas.capote, 0.48, True, 1.0), 'pano': (texturas.pano, 0.86, True, 0.8), 'lana': (texturas.lana, 0.96, False, 1.0),
+                'venda': (texturas.venda, 0.97, False, 0.8), 'manta': (texturas.manta, 0.98, True, 1.0), 'pijama': (texturas.pijama, 0.9, True, 0.6),
                 'casco': (texturas.casco, 0.55, False, 0.6), 'lona': (texturas.lona, 0.9, True, 1.0), 'cuero': (texturas.cuero, 0.6, False, 0.7)}
         fn, rough, doble, ns = defs[clave]
         col, nor = fn()
@@ -876,6 +883,7 @@ for _f in (camiseta, braga, faldon, cinturon, correaje, gorra, capote, cintura):
 def vestir(nombre):
     eq = EQUIPO[nombre]
     p = Persona(nombre, eq.get('base'))
+    p.telas = dict(eq.get('telas') or {})
     print(nombre, eq)
     g = p.g
     if p.quitadas:
@@ -884,7 +892,7 @@ def vestir(nombre):
     for mt in g.j['materials']:
         if 'suit' in mt['name']:
             ti = g.j['textures'][mt['pbrMetallicRoughness']['baseColorTexture']['index']]['source']
-            g.set_image(ti, texturas.retinte(g.image(ti)))
+            g.set_image(ti, texturas.retinte(g.image(ti), eq['traje']) if eq.get('traje') else texturas.retinte(g.image(ti)))
             mt['pbrMetallicRoughness']['roughnessFactor'] = 0.86
     # piel curtida y algo más oscura: lo único que asoma es el contorno de los ojos, y con la piel clara de
     # MakeHuman brillaba como un antifaz
@@ -892,7 +900,8 @@ def vestir(nombre):
         if mt['name'].endswith(('_body', '_ears', '_lips')):
             mt.setdefault('pbrMetallicRoughness', {})['baseColorFactor'] = [0.66, 0.62, 0.60, 1.0]
     p.pasamontanas()
-    p.guantes()
+    if not eq.get('sin_guantes'):
+        p.guantes()
     p.camiseta()
     if eq.get('cabeza') == 'casco':
         p.casco()

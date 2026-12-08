@@ -66,6 +66,34 @@ def lana():
     return color((44, 46, 40), mod), relieve(canale * 0.9 + punto * 0.2 + pelusa * 0.3, 3.0)
 
 
+def venda():
+    """Venda de gasa: vueltas anchas, algo torcidas, amarillenta y con sombra en cada solape."""
+    x, y = _xy()
+    onda = 0.012 * np.sin(2 * np.pi * x * 3 + 0.7)
+    vuelta = (y + onda) * 14.0
+    solape = np.abs((vuelta % 1.0) - 0.5) * 2.0          # 1 en el borde de cada vuelta
+    gasa = np.sin(2 * np.pi * x * 160) * np.sin(2 * np.pi * y * 160)
+    suc = ruido(1.8, 81)
+    mod = 1.0 - 0.22 * np.clip(solape - 0.78, 0, 1) / 0.22 + 0.03 * gasa + 0.20 * (suc - 0.5)
+    return color((158, 154, 140), mod), relieve(np.clip(solape - 0.7, 0, 1) * 1.6 + gasa * 0.08 + suc * 0.5, 2.2)
+
+
+def manta():
+    """Manta gris de enfermería: lana basta, pelusa y dos listas más oscuras."""
+    x, y = _xy()
+    trama = np.sin(2 * np.pi * x * 72) * np.sin(2 * np.pi * y * 72)
+    pelusa = ruido(0.9, 91)
+    desg = ruido(1.9, 92)
+    lista = np.clip(1.0 - np.abs(((y * 3.0) % 1.0) - 0.5) * 14.0, 0, 1)
+    mod = 1.0 + 0.06 * trama + 0.18 * (pelusa - 0.5) + 0.3 * (desg - 0.5) - 0.3 * lista
+    return color((66, 68, 70), mod), relieve(pelusa * 0.8 + trama * 0.15 + desg * 2.0, 2.4)
+
+
+def pijama():
+    """Algodón claro de pijama de hospital, lavado mil veces."""
+    return pano(base=(104, 110, 112))
+
+
 def casco():
     """Acero pintado de verde oliva mate: desconchones, arañazos y piel de naranja."""
     manchas = ruido(1.7, 41)

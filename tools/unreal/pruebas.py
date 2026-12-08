@@ -7784,10 +7784,12 @@ def prueba_prologo():
     yield 0.6
     centro = jugador().get_actor_location()
     gs = [guardia(n) for n in nombres + ('Lobato',)]
-    piezas = {}
+    piezas, aspecto = {}, {}
     def apunta_piezas():
         for a, b in P('pro_kit_pieces').items():
             piezas[str(a)] = max(piezas.get(str(a), 0), int(b))
+        for a, b in P('pro_body_looks').items():
+            aspecto[str(a)] = str(b)
     apunta_piezas()
     check('22:00, barracón oeste: los siete y el cabo Vidal te esperan alrededor', P('pro_scene') == 2 and str(d.hud_clock()).startswith('22:0') and all(g and dist2d(g.get_actor_location(), centro) < 1200 for g in gs)
           and sitio('Vidal') is not None and 'correo' in str(d.objective()), '%s %s %s' % (d.hud_clock(), d.objective(), [int(dist2d(g.get_actor_location(), centro)) if g else None for g in gs]))
@@ -7975,7 +7977,9 @@ def prueba_prologo():
     check('cada frase del prólogo pide su voz doblada (voz_<quien>_pro_<clave>), Ramos incluido', len(pedidas) >= 40 and len({x.split('_')[1] for x in pedidas}) >= 9 and any(x.startswith('voz_ramos_pro_') for x in pedidas)
           and any(x.startswith('voz_alarcon_pro_10_') for x in pedidas) and any(x.startswith('voz_jvidal_pro_6_') for x in pedidas), '%d %s' % (len(pedidas), sorted({x.split('_')[1] for x in pedidas})))
     check('y todas las voces pedidas están en el contenido', not list(P('pro_voice_missing')), [str(x) for x in P('pro_voice_missing')][:8])
-    check('los cuerpos del prólogo llevaron sus piezas: el cabo Vidal, el radiotelegrafista, J. Vidal y el Sordo', piezas.get('Vidal', 0) >= 1 and piezas.get('Radio', 0) >= 3 and piezas.get('JVidal', 0) >= 2 and piezas.get('Sordo', 0) >= 2, piezas)
+    check('los cuerpos del prólogo llevaron sus piezas: el cabo Vidal, el radiotelegrafista y J. Vidal', piezas.get('Vidal', 0) >= 1 and piezas.get('Radio', 0) >= 3 and piezas.get('JVidal', 0) >= 2, piezas)
+    check('LH-06 tiene su propio cuerpo (cabeza vendada, pijama y manta): ya no es un guardia con un aro gris encima', 'sordo' in aspecto.get('Sordo', '') and piezas.get('Sordo', 0) == 0, '%s %s' % (aspecto.get('Sordo'), piezas.get('Sordo')))
+    check('acabado el prólogo, el cuerpo de tercera persona vuelve a ser el de Cuttlas', 'cuttlas' in str(d.hero_looks()), d.hero_looks())
     if hueco():
         unreal.GameplayStatics.delete_game_in_slot('TarsisPrologo', 0)
 

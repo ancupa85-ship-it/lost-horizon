@@ -31,6 +31,9 @@
 #include "TarsisSave.h"
 
 #include "AIController.h"
+#include "Animation/AnimationAsset.h"
+#include "AssetRegistry/AssetData.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -171,12 +174,18 @@ USkeletalMeshComponent* ATarsisDirector::ProBody(FName Id, const TCHAR* LooksLik
 	// como Vidal en el calabozo: no es un guardia (ni ve ni anda), solo la malla y la postura de reposo de uno de ellos
 	ProBodyRemove(Id);
 	ATarsisGuard* Src = nullptr;
+	bool bGuard = false;
 	for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It)
 	{
 		if (!It->BodyMesh) continue;
 		if (!Src) Src = *It;
-		if (It->GuardName.Equals(LooksLike, ESearchCase::IgnoreCase)) { Src = *It; break; }
+		if (It->GuardName.Equals(LooksLike, ESearchCase::IgnoreCase)) { Src = *It; bGuard = true; break; }
 	}
+	// o la de una persona con modelo propio (si no hay guardia que se llame asi): el sitio y la escala salen igual de
+	// un guardia cualquiera, que todos comparten esqueleto
+	USkeletalMesh* OwnSK = nullptr;
+	UAnimationAsset* OwnIdle = nullptr;
+	const bool bOwn = !bGuard && ProPersona(LooksLike, OwnSK, OwnIdle);
 	USkeletalMeshComponent* From = Src ? Src->AnimBody() : nullptr;
 	if (!From) return nullptr;
 	const FVector G = ProGround(At);
@@ -184,7 +193,7 @@ USkeletalMeshComponent* ATarsisDirector::ProBody(FName Id, const TCHAR* LooksLik
 	const FTransform Rel = From->GetComponentTransform().GetRelativeTransform(Src->GetActorTransform());
 	const float Yaw = (Face - At).GetSafeNormal2D().Rotation().Yaw;
 	USkeletalMeshComponent* M = NewObject<USkeletalMeshComponent>(this);
-	M->SetSkeletalMesh(Src->BodyMesh);
+	M->SetSkeletalMesh(bOwn ? OwnSK : Src->BodyMesh.Get());
 	M->SetMobility(EComponentMobility::Movable);
 	M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	M->SetAnimationMode(EAnimationMode::AnimationSingleNode);
@@ -192,8 +201,13 @@ USkeletalMeshComponent* ATarsisDirector::ProBody(FName Id, const TCHAR* LooksLik
 	M->SetWorldLocation(G + FVector(0.0f, 0.0f, HalfH + Rel.GetLocation().Z));
 	M->SetWorldRotation(FRotator(0.0f, Yaw + Rel.Rotator().Yaw, 0.0f));
 	M->RegisterComponent();
-	for (int32 i = 0; i < From->GetNumMaterials(); ++i) M->SetMaterial(i, From->GetMaterial(i));
-	if (Src->IdleAnim) M->PlayAnimation(Src->IdleAnim, true);
+	if (bOwn) { if (OwnIdle) M->PlayAnimation(OwnIdle, true); }   // sus materiales son los de su malla
+	else
+	{
+		for (int32 i = 0; i < From->GetNumMaterials(); ++i) M->SetMaterial(i, From->GetMaterial(i));
+		if (Src->IdleAnim) M->PlayAnimation(Src->IdleAnim, true);
+	}
+	ProBodyLooks.Add(Id, (bOwn ? OwnSK->GetName() : Src->BodyMesh->GetName()).ToLower());
 	ProBodies.Add(Id, M);
 	ProBodyYaw.Add(Id, Yaw);
 	ProSpots.Add(Id, G);
@@ -217,6 +231,7 @@ void ATarsisDirector::ProBodyRemove(FName Id)
 		for (const TWeakObjectPtr<UStaticMeshComponent>& P : Pieces) { if (P.IsValid()) { ProKits.Remove(P.Get()); P->DestroyComponent(); } }
 		ProKitOf.Remove(Id);
 		ProKitPieces.Remove(Id);
+		ProBodyLooks.Remove(Id);
 	}
 	ProBodies.Remove(Id);
 	ProBlocks.Remove(Id);
@@ -357,7 +372,7 @@ void ATarsisDirector::ProKit(FName Id, const TCHAR* Kit)
 		++N;
 	};
 	const FString K(Kit);
-	const FLinearColor Venda(0.78f, 0.76f, 0.7f), Negro(0.03f, 0.03f, 0.035f), Lona(0.13f, 0.14f, 0.09f), Manta(0.045f, 0.048f, 0.05f);
+	const FLinearColor Venda(0.78f, 0.76f, 0.7f), Negro(0.03f, 0.03f, 0.035f), Lona(0.13f, 0.14f, 0.09f);
 	if (K == TEXT("jvidal"))
 	{
 		// J. Vidal volvio sordo de abajo: un aposito claro en cada oreja atado por debajo de la barbilla (la venda no
@@ -376,15 +391,8 @@ void ATarsisDirector::ProKit(FName Id, const TCHAR* Kit)
 		Piece(0, true, FVector(0.0f, 11.5f, 11.0f), FRotator::ZeroRotator, FVector(0.03f, 0.02f, 0.11f), Negro);
 		Piece(0, true, FVector(0.0f, -11.5f, 11.0f), FRotator::ZeroRotator, FVector(0.03f, 0.02f, 0.11f), Negro);
 	}
-	else if (K == TEXT("sordo"))
-	{
-		// LH-06: una manta gris de enfermeria por los hombros y la misma venda en las orejas. (Una bata hecha con un
-		// cilindro era un hombre metido en un bidon: de formas basicas, lo que se lee es la manta.)
-		Piece(1, false, FVector(0.0f, 0.0f, 126.0f), FRotator::ZeroRotator, FVector(0.3f, 0.52f, 0.24f), Manta);
-		Piece(1, true, FVector(0.5f, 10.8f, 5.5f), FRotator(0.0f, 0.0f, 90.0f), FVector(0.115f, 0.115f, 0.045f), Venda);
-		Piece(1, true, FVector(0.5f, -10.8f, 5.5f), FRotator(0.0f, 0.0f, 90.0f), FVector(0.115f, 0.115f, 0.045f), Venda);
-		Piece(0, true, FVector(5.0f, 0.0f, -3.5f), FRotator::ZeroRotator, FVector(0.07f, 0.225f, 0.028f), Venda);
-	}
+	// (LH-06 ya no lleva piezas: tiene su modelo, con la cabeza vendada entera, pijama de enfermeria y una manta por
+	// los hombros: tools/vestuario/vestir.py, «sordo». De formas basicas la manta era un aro gris y la bata un bidon.)
 	else if (K == TEXT("vidal"))
 	{
 		// el cabo Vidal, de cuartel: sin correaje, con el brazalete de cabo de cuartel (una banda clara en el brazo)
@@ -820,8 +828,8 @@ void ATarsisDirector::ProEnter()
 		// LH-06, «el Sordo»: en la puerta del hangar, mirando a la trampilla
 		{
 			const TArray<FVector> Ring = ProRing(Hatch + (Hatch - W).GetSafeNormal2D() * 420.0f, 1, 150.0f, Hatch);
-			ProBody(TEXT("Sordo"), TEXT("Peris"), Ring[0], Hatch);
-			ProKit(TEXT("Sordo"), TEXT("sordo"));
+			// con su modelo (la persona «sordo»); si faltara, el cuerpo de un soldado cualquiera
+			ProBody(TEXT("Sordo"), TEXT("sordo"), Ring[0], Hatch);
 			// no es un obstaculo: nadie tiene que rodearle
 			if (TObjectPtr<UStaticMeshComponent>* Blk = ProBlocks.Find(TEXT("Sordo"))) { if (*Blk) (*Blk)->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
 		}

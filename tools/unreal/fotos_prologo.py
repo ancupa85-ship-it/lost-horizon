@@ -239,7 +239,7 @@ def todo():
                 # de frente (mira a la trampilla) y de tres cuartos, a su altura y a dos metros y medio
                 base = math.atan2(tram.y - s.y, tram.x - s.x)
                 d.set_torch(True)
-                for nombre, giro in (('pro_sordo', 0.0), ('pro_sordo_izq', 50.0), ('pro_sordo_der', -50.0)):
+                for nombre, giro in (('pro_sordo', 25.0), ('pro_sordo_izq', 55.0), ('pro_sordo_der', -50.0)):   # de frente del todo lo tapa el gancho de la grua
                     ang = base + math.radians(giro)
                     ponte(V(s.x + math.cos(ang) * 250.0, s.y + math.sin(ang) * 250.0, s.z), V(s.x, s.y, s.z + 105.0), s.z)
                     yield from espera(1.0)
