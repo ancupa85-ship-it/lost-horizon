@@ -1,0 +1,25 @@
+{
+ "nota": "Qué pieza va en cada tema de música del juego. Todas son de Kevin MacLeod (incompetech.com), con licencia Creative Commons Atribución 4.0: hay que citarle (el juego lo hace en la pausa, con el texto «creditos_musica»). Los MP3 y los wav montados no están en el repositorio: tools/sonido/musica_libre.py los baja y los monta en C:/LostHorizon/audio-libre/musica. «elegida» es la que suena; «candidatas», las que se bajan para escuchar. rms_db es el nivel al que se deja; cruce, los segundos de fundido del bucle; pausa, el silencio antes de repetir (en vez de fundido).",
+ "autor": "Kevin MacLeod",
+ "sitio": "incompetech.com",
+ "licencia": "CC BY 4.0",
+ "licencia_url": "http://creativecommons.org/licenses/by/4.0/",
+ "base_mp3": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/",
+ "base_ficha": "https://incompetech.com/music/royalty-free/index.html?isrc=",
+ "temas": {
+  "noche": {"donde": "la noche entera, en la misión y en el prólogo", "elegida": "Long Note Three", "candidatas": ["Long Note Three", "Lost Time"], "rms_db": -23.0, "cruce": 6.0},
+  "apagon": {"donde": "mientras la base está sin luz", "elegida": "The Dread", "candidatas": ["The Dread", "Stay the Course"], "rms_db": -22.0, "cruce": 6.0},
+  "clamor": {"donde": "mientras ella clama", "elegida": "Land of the Dead", "candidatas": ["Land of the Dead", "Unseen Horrors"], "rms_db": -21.0, "cruce": 5.0},
+  "amanecer": {"donde": "el parte de las 07:10, al final del prólogo", "elegida": "Loss", "candidatas": ["Loss", "Earnest"], "rms_db": -22.0, "pausa": 4.0}
+ },
+ "pistas": [
+  {"titulo": "Long Note Three", "isrc": "USUAN1100424", "nota": "Colchón oscuro de cuerda y sintetizador, pensado para ir debajo de los diálogos. 3:12"},
+  {"titulo": "Lost Time", "isrc": "USUAN1500032", "nota": "Violas, chelos y contrabajos a 55 pulsos: sombría y discreta, más musical. 3:47"},
+  {"titulo": "The Dread", "isrc": "USUAN1100048", "nota": "Lecho electrónico lento, de rumor grave. 3:18"},
+  {"titulo": "Stay the Course", "isrc": "USUAN1900018", "nota": "Rumor grave a 60 pulsos, amenazante; lleva percusión. 4:32"},
+  {"titulo": "Land of the Dead", "isrc": "USUAN1100179", "nota": "Colchón de sintetizador con coros en movimiento contrario: muy inquietante. 4:21"},
+  {"titulo": "Unseen Horrors", "isrc": "USUAN1400043", "nota": "Cuerdas, contrabajos y metal, sin sobresaltos. 4:11"},
+  {"titulo": "Loss", "isrc": "USUAN1100171", "nota": "Piano solo, muy lento y callado. 2:14"},
+  {"titulo": "Earnest", "isrc": "USUAN1100248", "nota": "Arpegios lentos de piano con una melodía aguda y fina. 1:38"}
+ ]
+}

@@ -139,6 +139,17 @@ def todo():
             pass
     piezas = lambda: {str(k): int(v) for k, v in P('pro_kit_pieces').items()}
 
+    if 'pausa' in SOLO:
+        # tanda «Pulir»: el menú de pausa, con el crédito de la música de licencia libre abajo a la izquierda
+        ST['paso'] = 'pausa'
+        yield 2.0
+        d.press_key('P')
+        yield 1.5
+        yield from foto('pro_pausa', 'el menú de pausa; crédito: %r' % str(d.music_credits())[:120])
+        yield 1.5
+        d.press_key('P')
+        yield 0.5
+
     if 'julian' in SOLO:
         # el cuerpo de tercera persona en el prólogo: el de Julián Ramos, por detrás y de frente
         ST['paso'] = 'julian'

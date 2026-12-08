@@ -8,6 +8,10 @@ una encima de otra sigan siendo una sola pieza: 16 compases de 4/4 a 75 ppm (51,
   tensión  latido, ostinato de cuerda grave en corcheas sobre la fundamental, trémolo agudo la-si bemol y un tic de reloj
   alerta   bombo, caja y timbales, bajo en semicorcheas y golpes de metal con el acorde
 
+Y tres temas sueltos de la noche (tanda «Pulir»), que suenan solos cuando toca (ATarsisDirector::MusicTick): «musica_apagon»
+sin luz, «musica_clamor» mientras ella clama y «musica_amanecer» en el parte del final del prólogo. Si está la música de
+licencia libre (tools/sonido/musica_libre.py, «musica_<tema>_cc»), el juego usa esa en su lugar.
+
 Todo sintetizado con numpy (suma de armónicos, filtros y reverberación por FFT, que al ser cíclica deja el bucle sin
 costura): sin bancos de sonidos ni licencias. Estéreo a 32 kHz.
 Uso: python3 tools/sonido/generar_musica.py
@@ -264,6 +268,106 @@ def capa_alerta():
     norm = lambda b: b / (np.max(np.abs(b)) + 1e-9)
     return norm(parches) * 1.0 + norm(caja) * 0.55 + norm(bajo) * 0.6 + norm(metal) * 0.55 + norm(platos) * 0.12
 
+# ---------------------------------------------------------------- los temas de la noche (tanda «Pulir», 08-12-2026)
+# Tres piezas sueltas, de la misma duración que las capas, para cuando no está la música de licencia libre
+# (tools/sonido/musica_libre.py): el juego las busca como «musica_<tema>» y usa «musica_<tema>_cc» si existe.
+# La noche de ambiente no tiene pieza propia aquí: sin la libre, sigue sonando la capa base.
+
+def entero(f):
+    """La frecuencia más cercana que da ciclos enteros en el bucle: una nota que dura todo el bucle no hace costura."""
+    return round(f * N / SR) * SR / N
+
+def tema_apagon():
+    """Sin luz: un pedal muy grave que bate, un latido lento, un semitono que cae en las cuerdas y un pitido lejano."""
+    pedal, latido, cuerdas, alto = nuevo(), nuevo(), nuevo(), nuevo()
+    t = np.arange(N) / SR
+    for f, bate, pan, v in ((hz('D1'), 0.31, -0.2, 1.0), (hz('D2'), 0.23, 0.2, 0.5), (hz('A1'), 0.17, 0.0, 0.25)):
+        a, b = entero(f), entero(f + bate)
+        poner(pedal, 0, np.sin(2 * np.pi * a * t) + np.sin(2 * np.pi * b * t) + 0.25 * np.sin(2 * np.pi * 2 * a * t), pan, v)
+    for compas in range(BARS):
+        for t0, a in ((0.0, 1.0), (0.34, 0.55)):                      # un latido por compás, y cada cuatro, otro a medias
+            poner(latido, s(compas * 4 + t0), golpe_grave(62.0, 36.0, 0.7, 0.16), 0.0, a)
+        if compas % 4 == 3:
+            poner(latido, s(compas * 4 + 2.5), golpe_grave(62.0, 36.0, 0.7, 0.16), 0.0, 0.4)
+    # cada cuatro compases, si bemol que cae a la: entra de la nada y se va
+    for k in range(BARS // 4):
+        for nota, desde, largo in (('Bb2', 0.0, 2.4 * BAR), ('A2', 1.8 * BAR, 2.2 * BAR), ('E3', 2.0 * BAR, 1.8 * BAR)):
+            n = int(largo * SR)
+            c, l, r = cuerda(hz(nota), n, 0.5, 9.0)
+            e = coseno(n, largo * 0.45, largo * 0.45)
+            ini = int((k * 4 * BAR + desde) * SR)
+            v = 0.35 if nota == 'E3' else 0.7
+            poner(cuerdas, ini, c * e, 0.0, v); poner(cuerdas, ini, l * e, -0.9, v * 0.8); poner(cuerdas, ini, r * e, 0.9, v * 0.8)
+    ola = (0.5 - 0.5 * np.cos(2 * np.pi * t / (8 * BAR))) ** 3
+    for nota, pan in (('A6', -0.7), ('Bb6', 0.7)):
+        f = entero(hz(nota))
+        poner(alto, 0, np.sin(2 * np.pi * f * t) * ola * (0.7 + 0.3 * np.sin(2 * np.pi * entero(5.3) * t)), pan, 0.5)
+    aire = filtro(filtro(rng.normal(0, 1, (2, N)), 500.0, 1), 120.0, 1, alto=True)
+    aire *= 0.5 + 0.5 * np.sin(2 * np.pi * t / (4 * BAR) + np.array([[0.0], [2.1]]))
+    cuerdas = reverb(filtro(cuerdas, 700.0, 2), 4.5, 0.6, 1800.0)
+    alto = reverb(alto, 5.0, 0.7)
+    norm = lambda b: b / (np.max(np.abs(b)) + 1e-9)
+    return norm(filtro(pedal, 160.0, 2)) * 0.75 + norm(filtro(latido, 150.0, 2)) * 0.5 + norm(cuerdas) * 0.5 + norm(alto) * 0.04 + norm(aire) * 0.06
+
+def tema_clamor():
+    """Ella clama: un racimo de voces a distancia de semitono que respira, cada una a su aire, sobre un rumor de fondo."""
+    voces, fondo, alto = nuevo(), nuevo(), nuevo()
+    t = np.arange(N) / SR
+    racimo = [('D3', -0.8, 3), ('Eb3', 0.5, 4), ('A3', -0.3, 5), ('Bb3', 0.8, 3), ('E4', 0.2, 7), ('F4', -0.6, 6), ('C#4', 0.0, 5)]
+    for i, (nota, pan, veces) in enumerate(racimo):
+        f = entero(hz(nota))
+        vib = 1.0 + 0.004 * np.sin(2 * np.pi * entero(4.6 + 0.3 * i) * t + i)                # un vibrato de garganta
+        fase = 2 * np.pi * np.cumsum(f * vib) / SR
+        fase *= round(fase[-1] / (2 * np.pi)) * 2 * np.pi / fase[-1]                          # que cierre el bucle
+        x = sum(np.sin(k * fase + i * k) / k ** 1.2 for k in range(1, 14))
+        respira = (0.5 - 0.5 * np.cos(2 * np.pi * veces * t / (N / SR) + 1.7 * i)) ** 2       # cada voz entra y sale a su ritmo
+        poner(voces, 0, x * respira, pan, 1.0)
+    # una «a» oscura: dos bandas, como una boca abierta
+    f = np.fft.rfftfreq(N, 1.0 / SR)
+    boca = 0.9 * np.exp(-((f - 620.0) / 190.0) ** 2) + 0.6 * np.exp(-((f - 1050.0) / 240.0) ** 2) + 0.15 * np.exp(-((f - 2600.0) / 500.0) ** 2) + 0.2 * np.exp(-(f / 260.0) ** 2)
+    voces = np.fft.irfft(np.fft.rfft(voces, axis=-1) * boca, n=N, axis=-1)
+    voces = reverb(voces, 6.0, 0.75, 2800.0)
+    rumor = filtro(rng.normal(0, 1, (2, N)), 55.0, 2)
+    rumor *= 0.6 + 0.4 * np.sin(2 * np.pi * 3 * t / (N / SR) + np.array([[0.0], [1.1]]))
+    for fz, pan in ((entero(hz('D1')), 0.0), (entero(hz('Eb1')), 0.0)):
+        poner(fondo, 0, np.sin(2 * np.pi * fz * t), pan, 0.6)
+    crece = (0.5 - 0.5 * np.cos(2 * np.pi * 2 * t / (N / SR))) ** 2
+    for nota, pan in (('E6', 0.6), ('F6', -0.6)):
+        poner(alto, 0, np.sin(2 * np.pi * entero(hz(nota)) * t) * crece * (0.6 + 0.4 * np.sin(2 * np.pi * entero(9.0) * t)), pan, 0.5)
+    alto = reverb(alto, 6.0, 0.8)
+    norm = lambda b: b / (np.max(np.abs(b)) + 1e-9)
+    return norm(voces) * 0.8 + norm(rumor) * 0.35 + norm(filtro(fondo, 120.0, 2)) * 0.45 + norm(alto) * 0.05
+
+def tema_amanecer():
+    """El parte de las siete: piano solo, despacio, con el tema («De profundis») desnudo y sin resolver."""
+    teclas, cuerdas = nuevo(), nuevo()
+    mano_izq = [(0, 0, 'D2'), (0, 2, 'A2'), (2, 0, 'Bb1'), (2, 2, 'F2'), (4, 0, 'G1'), (4, 2, 'D2'), (6, 0, 'A1'), (6, 2, 'E2'),
+                (8, 0, 'D2'), (8, 2, 'A2'), (10, 0, 'C2'), (10, 2, 'F2'), (12, 0, 'Bb1'), (12, 2, 'G2'), (14, 0, 'A1'), (15, 0, 'A1')]
+    mano_der = [(0, 1, 'F4', 1), (0, 2, 'A4', 2), (1, 0, 'D5', 4),
+                (2, 1, 'D5', 1), (2, 2, 'C5', 1), (2, 3, 'Bb4', 1), (3, 0, 'A4', 4),
+                (4, 1, 'Bb4', 1), (4, 2, 'A4', 1), (4, 3, 'G4', 1), (5, 0, 'F4', 2), (5, 2, 'E4', 2),
+                (6, 0, 'D4', 2), (6, 2, 'E4', 2), (7, 0, 'C#4', 4),
+                (8, 0, 'D4', 1), (8, 1, 'F4', 1), (8, 2, 'E4', 2), (9, 0, 'D4', 1), (9, 1, 'A4', 3),
+                (10, 0, 'G4', 1), (10, 1, 'F4', 1), (10, 2, 'E4', 2), (11, 0, 'C4', 1), (11, 1, 'F4', 3),
+                (12, 0, 'Bb4', 1.5), (12, 1.5, 'A4', 0.5), (12, 2, 'G4', 2), (13, 0, 'E4', 1), (13, 1, 'G4', 3),
+                (14, 0, 'A4', 1), (14, 1, 'Bb4', 1), (14, 2, 'A4', 2), (15, 0, 'E4', 2), (15, 2, 'C#4', 2)]
+    for compas, tiempo, nota in mano_izq:
+        poner(teclas, s(compas * 4 + tiempo), piano(hz(nota), 6.0, 0.7), -0.2, 0.6)
+        poner(teclas, s(compas * 4 + tiempo), piano(hz(nota) * 2, 5.0, 0.6), -0.1, 0.25)
+    for compas, tiempo, nota, dur in mano_der:
+        tarde = rng.uniform(0.0, 0.03)                                   # una mano humana: nunca justo a tiempo
+        poner(teclas, s(compas * 4 + tiempo) + int(tarde * SR), piano(hz(nota), dur * BEAT + 3.5, 0.85), rng.uniform(0.0, 0.3), 0.75 + rng.uniform(-0.1, 0.1))
+    # al final, una cuerda aguda muy lejos, que se queda sola antes de volver a empezar
+    for nota, desde, largo, pan in (('A4', 12 * BAR, 4.2 * BAR, -0.4), ('D5', 13 * BAR, 3.2 * BAR, 0.4)):
+        n = int(largo * SR)
+        c, l, r = cuerda(hz(nota), n, 0.5, 6.0)
+        e = coseno(n, largo * 0.5, largo * 0.3)
+        poner(cuerdas, int(desde * SR), (c + l + r) * e, pan, 0.5)
+    teclas = reverb(filtro(teclas, 3800.0, 1), 3.4, 0.45, 3500.0)
+    cuerdas = reverb(filtro(cuerdas, 1500.0, 2), 4.0, 0.6, 2500.0)
+    norm = lambda b: b / (np.max(np.abs(b)) + 1e-9)
+    return norm(teclas) * 0.9 + norm(cuerdas) * 0.12
+
 # ---------------------------------------------------------------- sonidos del códec (mono)
 
 def codec_llamada():
@@ -292,6 +396,9 @@ if __name__ == '__main__':
     guardar('musica_base', capa_base(), 0.7)
     guardar('musica_tension', capa_tension(), 0.7)
     guardar('musica_alerta', capa_alerta(), 0.8)
+    guardar('musica_apagon', tema_apagon(), 0.7)
+    guardar('musica_clamor', tema_clamor(), 0.7)
+    guardar('musica_amanecer', tema_amanecer(), 0.7)
     guardar('codec_llamada', codec_llamada(), 0.5)
     guardar('codec_abrir', codec_abrir(), 0.5)
     guardar('codec_cerrar', codec_cerrar(), 0.45)

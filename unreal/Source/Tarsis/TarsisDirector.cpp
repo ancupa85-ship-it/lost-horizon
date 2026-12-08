@@ -3,6 +3,7 @@
 #include "TarsisHUD.h"
 
 #include "Camera/CameraComponent.h"
+#include "Misc/PackageName.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerStart.h"
@@ -4347,11 +4348,41 @@ void ATarsisDirector::SetupMusic()
 	MusicAlr = Layer(TEXT("musica_alerta"), 0.001f);
 	// las tres a la vez: duran lo mismo y así van a compás
 	for (UAudioComponent* A : { MusicBase.Get(), MusicTen.Get(), MusicAlr.Get() }) if (A) A->Play();
+	// tanda «Pulir»: los temas de la noche. Cada uno suena solo cuando toca (MusicTick): no van a compas con nada
+	static const TCHAR* Themes[4] = { TEXT("musica_noche"), TEXT("musica_apagon"), TEXT("musica_clamor"), TEXT("musica_amanecer") };
+	for (int32 i = 0; i < 4; ++i)
+	{
+		MusicThemeW[i] = 0.0f;
+		const FString Free = FString(Themes[i]) + TEXT("_cc");
+		bMusicThemeCc[i] = FPackageName::DoesPackageExist(FString(TEXT("/Game/Tarsis/Sonidos/")) + Free);
+		bMusicThemeHas[i] = bMusicThemeCc[i] || FPackageName::DoesPackageExist(FString(TEXT("/Game/Tarsis/Sonidos/")) + Themes[i]);
+		MusicTheme[i] = bMusicThemeHas[i] ? Layer(bMusicThemeCc[i] ? *Free : Themes[i], 0.001f) : nullptr;
+	}
+}
+
+int32 ATarsisDirector::MusicThemeWanted() const
+{
+	if (bPrologue)
+	{
+		// 2026 (las dos tarjetas) va sin musica: habla Julian. El parte, con el amanecer; sin luz, el apagon; lo demas, la noche
+		if (ProScene <= 1) return -1;
+		if (ProScene >= 10) return 3;
+		return bPowerOff ? 1 : 0;
+	}
+	if (bCine || bDone) return 0;    // en las cinematicas y el final, el de la noche (como antes la capa base, a la que sustituye)
+	if (ClamorStage != 0 && ClamorHush() > 0.05f) return 2;   // con el latido solo calla: su tema es del Clamor entero
+	return bPowerOff ? 1 : 0;
+}
+
+FString ATarsisDirector::MusicCredits() const
+{
+	for (int32 i = 0; i < 4; ++i) { if (bMusicThemeCc[i]) return Tx(TEXT("creditos_musica"), TEXT("")); }
+	return FString();
 }
 
 void ATarsisDirector::MusicTick(float DeltaSeconds)
 {
-	if (!MusicBase && !MusicTen && !MusicAlr) return;
+	if (!MusicBase && !MusicTen && !MusicAlr && !bMusicThemeHas[0] && !bMusicThemeHas[1] && !bMusicThemeHas[2] && !bMusicThemeHas[3]) return;
 	float MaxMeter = 0.0f;
 	bool bAlert = false;
 	for (TActorIterator<ATarsisGuard> It(GetWorld()); It; ++It)
@@ -4362,12 +4393,30 @@ void ATarsisDirector::MusicTick(float DeltaSeconds)
 	}
 	// tensión: sube con el guardia más mosqueado y se queda a medias mientras la base está en guardia o sin luz
 	float TenT = FMath::Clamp(MaxMeter * 1.4f, 0.0f, 1.0f);
-	if (TensionT > 0.0f || bPowerOff) TenT = FMath::Max(TenT, 0.45f);
+	// (sin luz, si el apagon tiene su tema, la tension no se fuerza: ya suena el)
+	if (TensionT > 0.0f || (bPowerOff && !bMusicThemeHas[1])) TenT = FMath::Max(TenT, 0.45f);
 	const float AlrT = bAlert ? 1.0f : 0.0f;
 	const bool bQuiet = bCine || bDone;   // en las cinemáticas y el final, solo el ambiente
 	MusicTension = FMath::FInterpTo(MusicTension, bQuiet ? 0.0f : TenT, DeltaSeconds, TenT > MusicTension ? 2.0f : 0.4f);
 	MusicAlert = FMath::FInterpTo(MusicAlert, bQuiet ? 0.0f : AlrT, DeltaSeconds, AlrT > MusicAlert ? 4.0f : 0.3f);
-	const float Base = 0.35f * (1.0f - 0.4f * MusicAlert);
+	// los temas: el que toca sube despacio y los demas se van. El de la noche sustituye a la capa base
+	static const float ThemeVol[4] = { 0.5f, 0.6f, 0.6f, 0.6f };
+	const int32 Want = MusicThemeWanted();
+	const float Soft = (bCodec ? 0.3f : (bCodecTalk ? 0.6f : 1.0f));
+	for (int32 i = 0; i < 4; ++i)
+	{
+		if (!bMusicThemeHas[i]) continue;
+		const bool bOn = i == Want;
+		MusicThemeW[i] = DeltaSeconds > 0.0f ? FMath::FInterpConstantTo(MusicThemeW[i], bOn ? 1.0f : 0.0f, DeltaSeconds, bOn ? 0.45f : 0.35f) : MusicThemeW[i];
+		UAudioComponent* A = MusicTheme[i];
+		if (!A) continue;   // sin audio (las pruebas sin ventana): los niveles se llevan igual
+		if (MusicThemeW[i] > 0.002f && !A->IsPlaying()) A->Play();
+		else if (MusicThemeW[i] <= 0.002f && A->IsPlaying() && !bOn) A->Stop();
+		// con la alarma el tema baja (manda la capa de alerta); el del Clamor no calla con ella: es lo unico que suena
+		const float Hush = i == 2 ? 1.0f : (1.0f - ClamorHush()) * (1.0f - 0.6f * MusicAlert);
+		A->SetVolumeMultiplier(FMath::Max(0.001f, ThemeVol[i] * MusicThemeW[i] * OptMusic * Soft * Hush));
+	}
+	const float Base = (bMusicThemeHas[0] ? 0.0f : 0.35f) * (1.0f - 0.4f * MusicAlert);
 	const float Duck = (bCodec ? 0.3f : (bCodecTalk ? 0.6f : 1.0f)) * (1.0f - ClamorHush());   // con el códec abierto la música se aparta (en vivo, menos); con el Clamor, calla
 	if (MusicBase) MusicBase->SetVolumeMultiplier(FMath::Max(0.001f, Base * OptMusic * Duck));
 	if (MusicTen) MusicTen->SetVolumeMultiplier(FMath::Max(0.001f, 0.5f * MusicTension * (1.0f - 0.5f * MusicAlert) * OptMusic * Duck));

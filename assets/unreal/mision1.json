@@ -842,6 +842,7 @@
   }
  ],
  "textos": {
+  "creditos_musica": "MUSICA: \"Long Note Three\", \"The Dread\", \"Land of the Dead\", \"Loss\"\nKevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
   "intro": "TARSIS, DE NOCHE\nEstas fuera del muro norte, frente a la brecha. En la obra de la brecha hay una cizalla: con ella se cortan las vallas.\nBusca la sombra. Agachado ({0}) te ven menos.\nEl expediente LH-07 esta en el archivo de la jefatura. La llave la lleva el sargento Ibarra.\n{1} lanza una piedra para distraer. {2} prismaticos: marca a los guardias que mires.\nTus pasos se oyen: corriendo ({3}) y sobre la gravilla mas que dentro. Agachado, nada.\nP: pausa, opciones, controles y cargar el ultimo punto de control.",
   "calabozo": "CALABOZO\nDespiertas tras la reja. Al otro lado, el cabo Vidal hace guardia y reza en voz baja.\nHabla con el por la reja: no amenaces ni compres, escuchale.",
   "cogido_punto": "TE HAN COGIDO\nVuelves al ultimo punto de control: {0}.",

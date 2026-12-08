@@ -315,6 +315,14 @@ void ATarsisHUD::DrawMenu(ATarsisDirector* D)
 	Text(D->MenuPage == 1 ? TEXT("Intro: cambiar la tecla (si ya la usa otra accion, se intercambian)    Esc: volver")
 		: TEXT("W/S o flechas: elegir    A/D: cambiar    Intro: aceptar    P: volver al juego"), CX, Y0 + L.Num() * LH + 30.0f * S,
 		FLinearColor(0.7f, 0.7f, 0.7f), 0.7f * S, true);
+	// tanda «Pulir»: el credito de la musica de licencia libre, si esta puesta (CC BY: hay que citar al autor)
+	if (D->MenuPage == 0)
+	{
+		TArray<FString> Cr;
+		D->MusicCredits().ParseIntoArray(Cr, TEXT("\n"), true);
+		// centrado, debajo de la ayuda de teclas: abajo a la izquierda caia encima del panel de la postura
+		for (int32 i = 0; i < Cr.Num(); ++i) Text(Cr[i], CX, Y0 + L.Num() * LH + (60.0f + 19.0f * i) * S, FLinearColor(0.62f, 0.62f, 0.6f), 0.6f * S, true);
+	}
 	if (D->MenuPage == 1)
 	{
 		Text(TEXT("Teclas fijas:   WASD moverse    RATON mirar    CLIC dardo    CLIC DERECHO apuntar    G tercera persona    P pausa    1-4 responder    ESC colgar la radio"), CX, Y0 + L.Num() * LH + 56.0f * S,

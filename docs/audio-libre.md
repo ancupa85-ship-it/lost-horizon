@@ -202,3 +202,56 @@ cada soldado hablaría con dos voces) y las 8 de la central. Una hora de CPU.
   `generar_voces.py`.
 - El repaso dice que se entienden, no que gusten: eso lo juzga Andres en `C:\LostHorizon\audio-libre\doblaje.html`
   (de cada guardia, sus frases propias, al lado de la voz de antes).
+
+## La música de la noche (tanda «Pulir», 08-12-2026)
+
+La música eran tres capas sintetizadas (`musica_base`, `_tension`, `_alerta`). Ahora la noche tiene **cuatro temas**, y
+el que toca entra fundiendo mientras los demás se van:
+
+| Tema | Cuándo suena |
+|---|---|
+| `musica_noche` | la noche entera, en el prólogo y en la misión (sustituye a la capa base) |
+| `musica_apagon` | mientras la base está sin luz |
+| `musica_clamor` | mientras ella clama (con el latido solo calla todo) |
+| `musica_amanecer` | el parte de las 07:10, al final del prólogo |
+
+Las capas de tensión y de alerta siguen encima, como antes. Las dos tarjetas de 2026 van sin música.
+
+**Dos juegos de ficheros.** En el repositorio están los temas sintetizados del apagón, el Clamor y el amanecer
+(`tools/sonido/generar_musica.py`; el de la noche, sin tema propio, es la capa base de siempre). En el PC de Andres
+están además cuatro piezas de **Kevin MacLeod (incompetech.com), licencia Creative Commons Atribución 4.0**, que el
+juego prefiere cuando existen: se llaman `musica_<tema>_cc`. Son música provisional, elegida para escucharla.
+
+| Tema | Suena | Pieza | Autor | Página | Licencia |
+|---|---|---|---|---|---|
+| `musica_noche_cc` | Tensión de ambiente | Long Note Three | Kevin MacLeod | [USUAN1100424](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100424) | CC BY 4.0 |
+| `musica_apagon_cc` | El apagón | The Dread | Kevin MacLeod | [USUAN1100048](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100048) | CC BY 4.0 |
+| `musica_clamor_cc` | El Clamor | Land of the Dead | Kevin MacLeod | [USUAN1100179](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100179) | CC BY 4.0 |
+| `musica_amanecer_cc` | El amanecer del parte | Loss | Kevin MacLeod | [USUAN1100171](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100171) | CC BY 4.0 |
+
+Las otras candidatas bajadas, por si se prefieren: «Lost Time» (noche), «Stay the Course» (apagón), «Unseen Horrors»
+(Clamor) y «Earnest» (amanecer). Se cambia la elegida en `tools/sonido/musica_libre.json` y se vuelve a montar.
+
+**El crédito.** CC BY obliga a citar al autor. El juego lo hace en el menú de pausa, debajo de la ayuda de teclas, con el texto
+`creditos_musica` de `mision1.json` (lo escribe `musica_libre.py creditos`); solo sale si hay puesta alguna pieza
+`_cc`. El texto que pide el autor:
+
+    "Long Note Three", "The Dread", "Land of the Dead", "Loss"
+    Kevin MacLeod (incompetech.com)
+    Licensed under Creative Commons: By Attribution 4.0 License
+    http://creativecommons.org/licenses/by/4.0/
+
+**Antes de publicar.** MacLeod pide a quien saque un juego que se vaya a emitir en YouTube que le escriba, para que
+su música no dispare reclamaciones automáticas a quien lo emita. Está pendiente; no hace falta para probar.
+
+**Dónde están y cómo se hacen.** Los MP3 (56 MB) y los wav montados (130 MB) están solo en
+`C:\LostHorizon\audio-libre\musica`: no van a git por tamaño, aunque la licencia dejaría repartirlos citando.
+Quien clone el repositorio oye los temas sintetizados.
+
+    python tools/sonido/musica_libre.py descargar      (baja los ocho MP3 de incompetech.com)
+    python tools/sonido/musica_libre.py montar         (recorta silencios, hace el bucle y nivela: musica_<tema>_cc.wav)
+    python tools/sonido/musica_libre.py escucha        (página para oírlas: C:\LostHorizon\audio-libre\musica\escucha.html)
+    python tools/sonido/musica_libre.py creditos       (escribe el crédito en mision1.json y saca la tabla de arriba)
+
+`tools/unreal/sonidos.py` importa también los wav de `musica\montadas` cuando la carpeta existe. MusicGen se miró y se
+descartó: sus pesos son de licencia no comercial.

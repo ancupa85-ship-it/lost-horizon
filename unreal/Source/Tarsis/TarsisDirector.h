@@ -3750,6 +3750,27 @@ public:
 	float MusicTension = 0.0f;
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Musica")
 	float MusicAlert = 0.0f;
+	/** Tanda «Pulir»: los temas de la noche. 0 noche (la tension de ambiente: sustituye a la capa base), 1 apagon (sin
+	 *  luz), 2 clamor (mientras ella clama; lo demas calla), 3 amanecer (el parte, al final del prologo). Cada uno es un
+	 *  sonido «musica_<tema>»; si esta la pieza de licencia libre («musica_<tema>_cc», tools/sonido/musica_libre.py), va
+	 *  esa, y entonces la pausa ensena el credito (MusicCredits). Sin ninguno de los dos, la musica de antes. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Musica")
+	float MusicThemeLevel(int32 Theme) const { return (Theme >= 0 && Theme < 4) ? MusicThemeW[Theme] : 0.0f; }
+	/** El tema que toca ahora (-1 ninguno) y si su sonido esta cargado. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Musica")
+	int32 MusicThemeWanted() const;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Musica")
+	bool MusicThemeLoaded(int32 Theme) const { return Theme >= 0 && Theme < 4 && bMusicThemeHas[Theme]; }
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Musica")
+	bool MusicThemeFree(int32 Theme) const { return Theme >= 0 && Theme < 4 && bMusicThemeCc[Theme]; }
+	/** Los creditos de la musica de licencia libre que esta puesta (vacio si no hay ninguna). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Musica")
+	FString MusicCredits() const;
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> MusicTheme[4];
+	float MusicThemeW[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	bool bMusicThemeCc[4] = { false, false, false, false };
+	bool bMusicThemeHas[4] = { false, false, false, false };   // el sonido existe (aunque no haya audio, como en las pruebas sin ventana)
 
 	/** Último punto de control («la llave de Ibarra»...) y segundos que queda el aviso en pantalla. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Menu")

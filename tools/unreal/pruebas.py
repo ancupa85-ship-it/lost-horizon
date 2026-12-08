@@ -159,6 +159,7 @@ _FINAL = ['la tarjeta se dibuja en pantalla', 'el parte se dibuja']
 SOLO_VENTANA = {
     'zona': ['la gotera suena'],
     'musica': ['suenan las tres capas', 'la tensión sube', 'la alerta entra'],
+    'musica_temas': ['el tema de la noche suena'],
     'final': ['el parte se dibuja', 'la música sigue en bucle'],
     'calabozo': ['tanda 36: la pregunta sale en su caja'],
     'mira': ['sin apuntar, el dardo va al centro', 'apuntando, el dardo sigue al centro'],     # el centro de la pantalla
@@ -2282,8 +2283,22 @@ def prueba_viaje():
     check('el parte cuenta que saliste en el camión', any('camion de suministros' in x for x in rl) and any('registran todos los camiones' in x for x in rl), ' | '.join(rl[3:5]))
 
 
+CAPAS_MUSICA = ('musica_base', 'musica_tension', 'musica_alerta')
+
+
 def capas_musica():
-    """Componentes de audio de la música (musica_base, _tension y _alerta), estén donde estén."""
+    """Componentes de audio de las tres capas de la música (musica_base, _tension y _alerta)."""
+    return {k: c for k, c in _musica().items() if k in CAPAS_MUSICA}
+
+
+def temas_musica():
+    """Los de los temas de la noche, por su nombre corto (noche, apagon, clamor, amanecer), sean los sintetizados o los
+    de licencia libre (musica_<tema>_cc)."""
+    return {k[len('musica_'):].replace('_cc', ''): c for k, c in _musica().items() if k not in CAPAS_MUSICA}
+
+
+def _musica():
+    """Componentes de audio de la música, estén donde estén."""
     # CreateSound2D no los cuelga de ningún actor: se buscan entre todos los objetos del mundo del PIE
     out = {}
     w = mundo()
@@ -2332,6 +2347,35 @@ def prueba_musica():
     yield from teclas(d, 'P', *(['Down'] * 7), *(['Right'] * 7), 'P')   # vuelve al 70 %
     yield 0.2
     check('MUSICA restaurada al 70 %', 'MUSICA   < 70 %' in ' '.join(lineas(d)), [x for x in lineas(d) if 'MUSICA' in x])
+
+def prueba_musica_temas():
+    """Tanda «Pulir»: los temas de la noche (ambiente, apagón, Clamor y amanecer) y el crédito de los de licencia libre."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    niv = lambda: [round(d.music_theme_level(i), 2) for i in range(4)]
+    hay = [d.music_theme_loaded(i) for i in range(4)]
+    check('los cuatro temas de la noche tienen música: ambiente, apagón, Clamor y amanecer', all(hay), hay)
+    libres = [d.music_theme_free(i) for i in range(4)]
+    cred = str(d.music_credits())
+    check('la música de licencia libre lleva su crédito en la pausa (autor, sitio y licencia); sin ella no hay crédito',
+          ('Kevin MacLeod' in cred and 'incompetech.com' in cred and 'By Attribution 4.0' in cred and 'creativecommons.org/licenses/by/4.0' in cred and len(cred.splitlines()) <= 3) if any(libres) else cred == '',
+          '%s %r' % (libres, cred[:90]))
+    yield ('hasta', lambda: d.music_theme_wanted() == 0 and d.music_theme_level(0) > 0.7, 8.0)
+    check('de noche y en calma manda el tema de ambiente', d.music_theme_wanted() == 0 and d.music_theme_level(0) > 0.7 and max(d.music_theme_level(i) for i in (1, 2, 3)) < 0.05, niv())
+    t = temas_musica()
+    check('el tema de la noche suena y los otros tres esperan callados', 'noche' in t and t['noche'].is_playing() and not any(c.is_playing() for k, c in t.items() if k != 'noche'),
+          {k: c.is_playing() for k, c in t.items()})
+    tp(4300, 1910, -90); yield 0.1
+    d.interact(); yield 0.1
+    aparte()
+    yield ('hasta', lambda: P('power_off') and d.music_theme_level(1) > 0.7, 25.0)
+    check('sin luz entra el tema del apagón y el de ambiente se va', P('power_off') and d.music_theme_wanted() == 1 and d.music_theme_level(1) > 0.7 and d.music_theme_level(0) < 0.3, niv())
+    d.set_editor_property('clamor_rule', True); yield 0.2
+    ok = d.start_clamor(True)
+    yield ('hasta', lambda: d.music_theme_level(2) > 0.7, 14.0)
+    check('mientras ella clama suena su tema y los demás callan', ok and d.music_theme_wanted() == 2 and d.music_theme_level(2) > 0.7 and d.music_theme_level(1) < 0.3 and d.clamor_hush() > 0.5,
+          '%s, calla %.2f' % (niv(), d.clamor_hush()))
+
 
 def prueba_controles():
     d = director()
@@ -7946,6 +7990,7 @@ def prueba_prologo():
     rapido(3.0)
     yield ('hasta', lambda: P('power_off'), 15.0)
     check('03:02: Moya quita el generador y la base se queda a oscuras', P('power_off') and P('pro_step') == 1)
+    check('y la música pasa al tema del apagón', d.music_theme_wanted() == 1, d.music_theme_wanted())
     yield ('hasta', lambda: P('pro_step') == 2, 40.0)
     log = [str(x) for x in P('pro_log')]
     check('solo sonido: destellos en el agua, pasos, una voz que se corta y dos chapuzones', '[destellos en el agua]' in log and '[pasos]' in log and log.count('[chapuzon]') == 2 and any('Hermano?' in x for x in log), log[-7:])
@@ -7985,6 +8030,7 @@ def prueba_prologo():
     check('Ibarra cuenta: Ramos está, falta Vidal, J.', any('Ramos, en su litera' in x for x in log) and any('falta Vidal, J.' in x for x in log))
     # ---- 10: el parte
     check('amanece en la jefatura y ha vuelto la luz', P('pro_scene') == 10 and P('day') and not P('power_off') and dist2d(jugador().get_actor_location(), P('alarcon_spot')) < 1200, '%s %d' % (P('day'), dist2d(jugador().get_actor_location(), P('alarcon_spot'))))
+    check('y con el parte, el tema del amanecer', d.music_theme_wanted() == 3, d.music_theme_wanted())
     yield ('hasta', lambda: P('pro_step') == 1, 30.0)
     log = [str(x) for x in P('pro_log')]
     check('Alarcón dicta el parte de deserción y manda quemar el papel carbón', any('desertor' in x for x in log) and any('papel carbon' in x for x in log) and 'papel carbon' in str(d.objective()), d.objective())
@@ -8286,7 +8332,7 @@ FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_g
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas], [prueba_fisicas],
             [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles], [prueba_jefatura], [prueba_final_mar], [prueba_final_incendio], [prueba_final_seneca], [prueba_final_ninive], [prueba_final_rota],
-            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor], [prueba_humano], [prueba_interfaz], [prueba_prologo], [prueba_prologo_mision], [prueba_variedad], [prueba_mus], [prueba_bulto]]
+            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor], [prueba_humano], [prueba_interfaz], [prueba_prologo], [prueba_prologo_mision], [prueba_variedad], [prueba_mus], [prueba_bulto], [prueba_musica_temas]]
 PRUEBAS = []
 
 
