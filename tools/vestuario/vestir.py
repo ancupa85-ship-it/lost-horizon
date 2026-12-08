@@ -32,8 +32,9 @@ EQUIPO = {
     'ramos': dict(base='peris', cabeza='casco', braga=True, faldon=True, cinturon=True),      # el recluta: casco que le viene grande y poco más
     'centinela': dict(base='ibarra', cabeza='casco', braga=True, capote='sin_capucha'),       # los dos de las torres: casco y capote
     # LH-06, «el Sordo» (prólogo, escena 8): no es un soldado. La cabeza vendada entera (la venda hace de pasamontañas:
-    # tampoco se le ve la cara), pijama claro de enfermería, sin guantes y una manta gris por los hombros hasta la rodilla
-    'sordo': dict(base='ibarra', braga=True, capote='sin_capucha', sin_guantes=True, traje=(104, 110, 112),
+    # tampoco se le ve la cara), pijama claro de enfermería, sin guantes, una manta gris por los hombros hasta la rodilla
+    # y zapatillas de paño de cuadros (las botas del cuerpo, con otra tela: no hay otro calzado que ponerle)
+    'sordo': dict(base='ibarra', braga=True, capote='sin_capucha', sin_guantes=True, traje=(104, 110, 112), zapatillas=True,
                   telas={'lana': 'venda', 'capote': 'manta', 'pano': 'pijama'}),
 }
 
@@ -894,6 +895,20 @@ def vestir(nombre):
             ti = g.j['textures'][mt['pbrMetallicRoughness']['baseColorTexture']['index']]['source']
             g.set_image(ti, texturas.retinte(g.image(ti), eq['traje']) if eq.get('traje') else texturas.retinte(g.image(ti)))
             mt['pbrMetallicRoughness']['roughnessFactor'] = 0.86
+    if eq.get('zapatillas'):
+        col, nor = texturas.zapatilla()
+        for mt in g.j['materials']:
+            if 'boots' in mt['name']:
+                pbr = mt.setdefault('pbrMetallicRoughness', {})
+                if 'baseColorTexture' in pbr:
+                    g.set_image(g.j['textures'][pbr['baseColorTexture']['index']]['source'], col)
+                pbr.pop('baseColorFactor', None)
+                pbr.pop('metallicRoughnessTexture', None)
+                pbr['roughnessFactor'] = 0.96
+                pbr['metallicFactor'] = 0.0
+                if 'normalTexture' in mt:
+                    g.set_image(g.j['textures'][mt['normalTexture']['index']]['source'], nor, jpeg=88)
+                print('   zapatillas: %s' % mt['name'])
     # piel curtida y algo más oscura: lo único que asoma es el contorno de los ojos, y con la piel clara de
     # MakeHuman brillaba como un antifaz
     for mt in g.j['materials']:

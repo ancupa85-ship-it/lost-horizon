@@ -88,6 +88,12 @@ void ATarsisHUD::DrawHUD()
 		DrawDebug(D);
 		return;
 	}
+	if (D && D->bProLeaving)
+	{
+		// el prologo ha acabado y la mision esta cargando: en negro
+		Panel(0.0f, 0.0f, Canvas->ClipX, Canvas->ClipY, FLinearColor::Black);
+		return;
+	}
 	if (D && D->bPrologue && D->bProCard)
 	{
 		// prologo: la tarjeta a pantalla completa (2026 y los rotulos de hora y lugar)
@@ -140,6 +146,8 @@ void ATarsisHUD::DrawHUD()
 	DrawEnding(D);   // la tarjeta del final
 	DrawReport(D);
 	DrawCodec(D);
+	// prologo: el fundido entre escenas, por encima de todo menos del menu
+	if (D && D->bPrologue && D->ProFadeA > 0.002f && Canvas) Panel(0.0f, 0.0f, Canvas->ClipX, Canvas->ClipY, FLinearColor(0.0f, 0.0f, 0.0f, FMath::Clamp(D->ProFadeA, 0.0f, 1.0f)));
 	DrawMenu(D);
 	DrawDebug(D);   // menu de pruebas (F1), encima de todo
 }

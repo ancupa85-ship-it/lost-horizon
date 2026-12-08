@@ -147,6 +147,12 @@ void ATarsisDirector::SetupPlayer()
 	// si no, la mision recoge lo que Julian hizo aquella noche
 	if (PrologueWanted() && StartPrologue()) return;
 	PrologueCarry();
+	// tanda «Pulir»: si se viene del prologo (que acabo en negro), la mision entra fundiendo
+	if (GFromPrologue)
+	{
+		GFromPrologue = false;
+		if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, 1.8f, FLinearColor::Black, false, false);
+	}
 	// entrada: sobrevuelo de la base; al acabar (o al saltarla) salen las instrucciones
 	// tanda 48: si esta el video de anime, va el; si no, el sobrevuelo
 	if (bPlayIntro && PlayIntroMovie()) return;

@@ -177,10 +177,41 @@ va aparte: esa la mira el propio prólogo.
 Las fotos se sacan con `tools/unreal/fotos_prologo.py`.
 
 **Borrador / pendiente:** el agua de los chapuzones; modelos de verdad para el cabo Vidal, J. Vidal y el
-radiotelegrafista; que los soldados del barracón estén sentados o en la litera en vez de de pie; LH-06 lleva zapatos
-de calle (no hay zapatillas en el vestuario).
+radiotelegrafista; que los soldados del barracón estén sentados o en la litera en vez de de pie.
 
 **Pruebas:** en `tools/unreal/pruebas.py`, `prueba_prologo` (el prólogo entero por el camino derecho, con el mus y el
 bulto), `prueba_mus` (las reglas y una partida sin guion), `prueba_bulto` (las tres maneras de que salga mal) y
 `prueba_prologo_mision` (los traspasos); la ruta `prologo` de `tools/unreal/recorrido.py` lo juega por el camino
 torcido.
+
+## Tanda «Pulir» (08-12-2026)
+
+**Sentarse y levantarse.** En el mus nadie aparece ya sentado. Al quitarse el rótulo de las 22:40 Peris, Moya y
+Carmona están de pie junto a su taburete, se sientan (cada uno a su ritmo y Carmona por el otro lado) y lo arriman a
+la mesa; tú te sientas un momento después (la cámara baja). Al acabar la partida se levantan, apartan el taburete y
+quedan de pie mientras la imagen se va a negro. Las animaciones son las de banco del GASP, que ya venían con el
+proyecto (`Interactions/Bench`, licencia de Epic para proyectos de Unreal: nada que bajar ni que pagar):
+`ATarsisGuard::Sit` pone la de llegar por detrás y sentarse desde el segundo 2,6, después el bucle de sentado, y para
+levantarse la misma hacia atrás. Encima va una postura de torso (inclinado hacia la mesa, manos sobre el tablero),
+porque el banco original tiene respaldo y en un taburete quedaban recostados. Si faltaran las animaciones, queda la
+postura de antes. Las fotos: `fotos_prologo.py` con `--set _fotos_prologo_solo=["sentarse"]`.
+
+**Fundidos.** Entre escenas la imagen se va a negro (algo más de medio segundo; un segundo entero hacia el amanecer y hacia 2026),
+se cambia de sitio a oscuras y vuelve al quitarse el rótulo de la hora. Mientras funde no se anda ni corre el reloj
+de la escena, y la E no hace nada. Del portillo (escena 5) a J. Vidal (escena 6) no hay fundido: es la misma guardia,
+sin cambio de sitio. Al acabar el prólogo la pantalla se queda en negro mientras carga la misión, y la misión entra
+fundiendo. El juego apunta en `ProCuts` cada cambio de sitio (tuyo o de un soldado que se esté viendo) hecho con la
+imagen a la vista: la batería y la ruta `prologo` comprueban que no haya ninguno.
+
+**LH-06 con zapatillas.** Las botas del cuerpo, con tela de paño de cuadros (`texturas.zapatilla`, opción
+`zapatillas` de `vestir.py`).
+
+**Música.** El prólogo usa los temas de la noche, el apagón (a las 03:02) y el amanecer (el parte): ver
+`docs/audio-libre.md`.
+
+**Repaso de principio a fin.** La ruta `prologo` deja todo lo dicho y rotulado en `Saved/prologo_dicho.txt`. En la
+misión 1, el único cambio de sitio sin fundido era bajar por la trampilla del hangar: ahora la imagen se va a negro,
+bajas y vuelve (`HatchDipTick`). Los demás (captura, calabozo, camión, punto de control) ya iban en negro.
+Leyendo lo dicho salió un texto roto: el rótulo de la linterna de petaca (02:58) enseñaba «{0}» en vez de la tecla;
+la batería y la ruta miran ahora que no quede ningún hueco sin rellenar. Y la ruta `camion` fallaba una de cada
+tantas veces: subía al camión con la base aún en guardia, que es cuando registran la caja. Ahora espera a la calma.

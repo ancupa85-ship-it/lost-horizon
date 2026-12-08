@@ -209,13 +209,18 @@ bool ATarsisDirector::CharlasInteract()
 	}
 	if (HatchOpen() && NearPlayer(HatchLoc, 200.0f))
 	{
-		if (APawn* P = UGameplayStatics::GetPlayerPawn(this, 0))
+		if (HatchDipT > 0.0f) return true;   // ya estas bajando
+		if (UGameplayStatics::GetPlayerPawn(this, 0))
 		{
 			++HatchUses;
 			PlaySfx(TEXT("reja"), HatchLoc + FVector(0.0f, 0.0f, 50.0f), 0.7f);
-			P->SetActorLocation(FVector(HatchExit.X, HatchExit.Y, P->GetActorLocation().Z + 20.0f), false, nullptr, ETeleportType::TeleportPhysics);
-			ShowMessage(Tx(TEXT("trampilla_bajas"), TEXT("POR LA TRAMPILLA\nEl pasillo de los cubos te deja junto a la cocina.")), 4.0f);
-			if (FactKnown(FCubos)) ConfirmFact(FCubos);
+			// a negro, y ya a oscuras cambias de sitio (HatchDipTick)
+			HatchDipT = 0.3f;
+			if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+			{
+				PC->SetIgnoreMoveInput(true);
+				if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(0.0f, 1.0f, 0.25f, FLinearColor::Black, false, true);
+			}
 		}
 		return true;
 	}
@@ -224,8 +229,28 @@ bool ATarsisDirector::CharlasInteract()
 
 // ---------------------------------------------------------------- las ocho charlas: lo que pasa
 
+void ATarsisDirector::HatchDipTick(float DeltaSeconds)
+{
+	if (HatchDipT <= 0.0f) return;
+	HatchDipT -= DeltaSeconds;
+	if (HatchDipT > 0.0f) return;
+	HatchDipT = 0.0f;
+	if (APawn* P = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		P->SetActorLocation(FVector(HatchExit.X, HatchExit.Y, P->GetActorLocation().Z + 20.0f), false, nullptr, ETeleportType::TeleportPhysics);
+		ShowMessage(Tx(TEXT("trampilla_bajas"), TEXT("POR LA TRAMPILLA\nEl pasillo de los cubos te deja junto a la cocina.")), 4.0f);
+		if (FactKnown(FCubos)) ConfirmFact(FCubos);
+	}
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		PC->SetIgnoreMoveInput(false);
+		if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, 0.7f, FLinearColor::Black, false, false);
+	}
+}
+
 void ATarsisDirector::CharlasTick(float DeltaSeconds)
 {
+	HatchDipTick(DeltaSeconds);
 	if (!bCharlasRule) { if (bSpotOff) SpotFailSet(false); return; }
 	if (bCine || bDone) return;
 	if (!bCharlasReady) CharlasSetup();

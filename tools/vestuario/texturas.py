@@ -94,6 +94,18 @@ def pijama():
     return pano(base=(104, 110, 112))
 
 
+def zapatilla():
+    """Zapatilla de paño de cuadros, de andar por casa (LH-06): marrón, con el cuadro grande y pelusa."""
+    x, y = _xy()
+    k = 9.0
+    cuadro = 0.5 * ((np.sin(2 * np.pi * x * k) > 0).astype(float) + (np.sin(2 * np.pi * y * k) > 0).astype(float))
+    raya = np.clip(1.0 - np.abs(((x * k * 2.0) % 1.0) - 0.5) * 16.0, 0, 1) + np.clip(1.0 - np.abs(((y * k * 2.0) % 1.0) - 0.5) * 16.0, 0, 1)
+    pelusa = ruido(0.9, 95)
+    desg = ruido(1.9, 96)
+    mod = 0.74 + 0.44 * cuadro + 0.2 * (pelusa - 0.5) + 0.28 * (desg - 0.5) - 0.14 * raya
+    return color((112, 84, 64), mod), relieve(pelusa * 0.8 + desg * 1.6, 2.0)
+
+
 def casco():
     """Acero pintado de verde oliva mate: desconchones, arañazos y piel de naranja."""
     manchas = ruido(1.7, 41)

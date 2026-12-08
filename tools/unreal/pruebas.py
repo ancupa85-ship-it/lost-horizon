@@ -5678,7 +5678,10 @@ def prueba_charlas2():
     # 7) la trampilla a las 02:00
     d.set_mission_clock(P('buckets_from') + 1.0); hl = P('hatch_loc'); tp(hl.x, hl.y - 100); yield 0.3
     check('a las 02:00 la trampilla del hangar está abierta', d.hatch_open() and 'TRAMPILLA' in str(d.interact_prompt()), d.interact_prompt())
-    d.interact(); yield 0.3
+    d.interact(); yield 0.05
+    # tanda «Pulir»: no de un salto: primero la imagen se va a negro, y ya a oscuras cambias de sitio
+    check('al bajar no saltas de sitio: primero se va la imagen', P('hatch_uses') == 1 and P('hatch_dip_t') > 0.0 and dist2d(jugador().get_actor_location(), hl) < 200, '%.2f, a %d cm' % (P('hatch_dip_t'), dist2d(jugador().get_actor_location(), hl)))
+    yield ('hasta', lambda: P('hatch_dip_t') <= 0.0, 3.0)
     he = P('hatch_exit')
     check('bajas por ella y sales junto a la cocina', P('hatch_uses') == 1 and dist2d(jugador().get_actor_location(), he) < 150, dist2d(jugador().get_actor_location(), he))
     d.set_mission_clock(100.0)
@@ -7945,7 +7948,10 @@ def prueba_prologo():
     yield ('hasta', lambda: P('pro_step') == 1, 60.0)
     check('llegan los dos a la trampilla del hangar', P('pro_step') == 1 and dist2d(moya.get_actor_location(), tram) < 700 and dist2d(iba.get_actor_location(), tram) < 900 and any('pasos se paran' in str(x) for x in P('pro_log')),
           '%d %d' % (dist2d(moya.get_actor_location(), tram), dist2d(iba.get_actor_location(), tram)))
-    li, fi = iba.get_actor_location(), iba.get_actor_forward_vector()
+    # detrás de Ibarra: por donde han venido (de la trampilla hacia él y siete metros y medio más). Antes se medía con
+    # hacia dónde miraba, y si llegaba volviéndose a mirar atrás, «detrás» caía del lado del hangar
+    li = iba.get_actor_location()
+    fi = V(tram.x - li.x, tram.y - li.y, 0.0).normal()
     jugador().set_actor_location(V(li.x - fi.x * 750.0, li.y - fi.y * 750.0, li.z + 20.0), False, True)
     yield ('hasta', lambda: tiene('vio_bulto') and tiene('vio_sordo'), 4.0)
     check('desde detrás lo ves: el bulto baja por la trampilla, y LH-06 lo ve todo desde la puerta', tiene('vio_bulto') and tiene('vio_sordo') and 'largo de un hombre' in str(P('message')) and not tiene('ibarra_te_vio'),
@@ -7982,6 +7988,8 @@ def prueba_prologo():
     # ---- 11: 2026 y a la misión
     lineas = [str(x) for x in P('pro_card_lines')]
     check('2026: «me tocó esperar veintidós días», y el resumen de lo que hiciste', P('pro_scene') == 11 and any('veintidos dias' in x for x in lineas) and sum(1 for x in lineas if x.startswith('- ')) >= 6 and any('LH-06' in x for x in lineas), [x for x in lineas if x.startswith('- ')])
+    check('en todo el prólogo no ha habido un solo cambio de sitio a la vista: cada salto va en negro o detrás del rótulo', not list(P('pro_cuts')), [str(x) for x in P('pro_cuts')])
+    check('y nada de lo dicho o rotulado sale con un hueco sin rellenar («{0}»)', not [x for x in P('pro_log') if '{' in str(x) or '}' in str(x)], [str(x)[:80] for x in P('pro_log') if '{' in str(x)])
     rapido(1.0)
     yield 0.8
     d.interact(); yield 0.6

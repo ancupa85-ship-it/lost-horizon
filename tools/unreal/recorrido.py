@@ -919,8 +919,11 @@ def ruta_camion():
     yield from agachar(False)
     yield from entrar_y_coger_expediente(True)
     yield from leer_expediente('el expediente sin pruebas: un nombre que no te dice nada', 'no te dice nada')
-    # el camión
+    # el camión. Con la base en guardia registran también la caja: se espera a que vuelva la calma antes de subir (si
+    # no, según cuánto tardase el camión, unas veces salía y otras lo sacaban de debajo de la lona)
     yield from espera(0.5)
+    calma = yield from hasta(lambda: director().base_state() == 0, 420.0)
+    paso('la base vuelve a la calma: hasta entonces el camion no es salida', calma, 'base %s' % d.base_state())
     d.truck_skip_wait()
     ok = yield from hasta(lambda: director().can_board_truck(), 240.0)
     tl = d.truck_location()
@@ -1257,6 +1260,18 @@ def ruta_prologo():
     yield from espera(0.8)
     hueco = unreal.GameplayStatics.does_save_game_exist('TarsisPrologo', 0)
     paso('la E acaba el prologo y queda escrito para la mision 1', not P('prologue') and P('prologue_over') and hueco, 'hecho: %s' % sorted(str(x) for x in P('pro_flags')))
+    # tanda «Pulir»: el repaso de principio a fin. Ningún cambio de sitio con la imagen a la vista (los apunta el juego
+    # en pro_cuts), y todo lo que se ha dicho y rotulado queda en Saved/prologo_dicho.txt para leerlo de un tirón
+    cortes = [str(x) for x in P('pro_cuts')]
+    paso('en todo el prologo, ningun salto de sitio con la imagen a la vista', not cortes, ' | '.join(cortes) or 'ninguno')
+    huecos = [x for x in log() if '{' in x or '}' in x]
+    paso('y ningun texto con un hueco sin rellenar', not huecos, ' | '.join(huecos) or 'ninguno')
+    try:
+        ruta = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), 'prologo_dicho.txt')
+        with open(ruta, 'w', encoding='utf-8') as f:
+            f.write(chr(10).join(log()) + chr(10))
+    except Exception as ex:
+        unreal.log_warning('[Recorrido] no pude escribir prologo_dicho.txt: %r' % ex)
     if hueco:
         unreal.GameplayStatics.delete_game_in_slot('TarsisPrologo', 0)
 

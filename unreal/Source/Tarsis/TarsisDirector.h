@@ -2323,6 +2323,11 @@ public:
 	FVector HatchExit = FVector(4100.0f, 6560.0f, 0.0f);
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
 	int32 HatchUses = 0;
+	/** Tanda «Pulir»: bajar por la trampilla no es un salto: la imagen se va a negro (lo que queda, aqui), cambias de
+	 *  sitio a oscuras y vuelve. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Charlas")
+	float HatchDipT = 0.0f;
+	void HatchDipTick(float DeltaSeconds);
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Charlas")
 	bool HatchOpen() const;
 
@@ -5798,6 +5803,25 @@ public:
 	TArray<FString> ProCardLines;
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
 	float ProCardT = 0.0f;
+	/** Tanda «Pulir»: fundido a negro entre escenas. ProFadeGo funde y, ya en negro, cambia de escena; al quitarse el
+	 *  rotulo de la hora (o nada mas llegar, si la escena no lo lleva) la imagen vuelve fundiendo. Mientras funde no
+	 *  corre la escena ni se anda. ProCuts apunta cada cambio de sitio (tuyo o de un soldado que se este viendo) hecho
+	 *  con la imagen a la vista: no debe haber ninguno. Al acabar el prologo la pantalla se queda en negro mientras
+	 *  carga la mision, y la mision entra fundiendo. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")
+	void ProFadeGo(int32 Scene, float Seconds = 0.6f);
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	float ProFadeA = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	int32 ProFadeScene = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	TArray<FString> ProCuts;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo")
+	bool bProFadeRule = true;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
+	bool bProLeaving = false;
+	float ProFadeLen = 0.6f;
+	static bool GFromPrologue;
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
 	int32 ProCardFrames = 0;
 	/** Lo que Julian ha hecho esta noche (sin el «pro_» delante): carta_leida, carta_vista, mintio_lobato, mus_bien,
