@@ -17,7 +17,11 @@
 #include "TarsisGuard.h"
 #include "TarsisHUD.h"
 
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -193,7 +197,124 @@ void ATarsisDirector::MusStop()
 {
 	bMus = false;
 	MusLance = -1;
-	if (bMusFrozen) { if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->ResetIgnoreMoveInput(); bMusFrozen = false; }
+	// (sentado a la mesa sigues sin andar hasta que te levantan: MusUnseat)
+	if (bMusFrozen && !bMusSeated) { if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->ResetIgnoreMoveInput(); bMusFrozen = false; }
+}
+
+// ---------------------------------------------------------------- la mesa y los cuatro sentados
+
+bool ATarsisDirector::MusSeat(FVector Start, FVector Toward)
+{
+	MusUnseat();
+	UStaticMesh* DeskM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Tarsis/Atrezo/metal_office_desk/SM_metal_office_desk.SM_metal_office_desk"));
+	UStaticMesh* StoolM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Tarsis/Atrezo/metal_stool_01/SM_metal_stool_01.SM_metal_stool_01"));
+	ACharacter* C = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!DeskM || !StoolM || !C || !GetWorld()) return false;
+	const FBoxSphereBounds DB = DeskM->GetBounds(), SB = StoolM->GetBounds();
+	const bool bLongX = DB.BoxExtent.X >= DB.BoxExtent.Y;
+	const float Long = bLongX ? DB.BoxExtent.X : DB.BoxExtent.Y, Short = bLongX ? DB.BoxExtent.Y : DB.BoxExtent.X;
+	// cada asiento, a un palmo largo del canto: las rodillas entran debajo
+	const float SeatF = Short + 30.0f, SeatR = Long + 30.0f;
+	// el cuarto va a escuadra con los ejes: la mesa tambien. Primero hacia donde se pide; luego a los lados y detras
+	FVector First = (Toward - Start).GetSafeNormal2D();
+	First = FMath::Abs(First.X) > FMath::Abs(First.Y) ? FVector(First.X < 0.0f ? -1.0f : 1.0f, 0.0f, 0.0f) : FVector(0.0f, First.Y < 0.0f ? -1.0f : 1.0f, 0.0f);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(TarsisMus), false, this);
+	Q.AddIgnoredActor(C);
+	bool bFound = false;
+	FVector T = FVector::ZeroVector, Fwd = First, Right(-First.Y, First.X, 0.0f);
+	static const float Angles[4] = { 0.0f, 90.0f, -90.0f, 180.0f };
+	static const float Offs[4] = { 140.0f, 70.0f, 0.0f, 210.0f };
+	for (int32 d = 0; d < 4 && !bFound; ++d)
+	{
+		const FVector Dir = First.RotateAngleAxis(Angles[d], FVector::UpVector).GetSafeNormal2D();
+		const FVector Rt(-Dir.Y, Dir.X, 0.0f);
+		for (int32 o = 0; o < 4 && !bFound; ++o)
+		{
+			const FVector S0 = Start + Dir * Offs[o];
+			const FVector Tc = S0 + Dir * SeatF;
+			const FVector Pts[4] = { S0, Tc + Rt * SeatR, Tc + Dir * SeatF, Tc - Rt * SeatR };
+			bool bOk = true;
+			for (const FVector& P : Pts)
+			{
+				FVector N;
+				if (!ProNav(P, 60.0f, N) || FVector::Dist2D(N, P) > 45.0f || FMath::Abs(N.Z - Start.Z) > 40.0f) { bOk = false; break; }
+			}
+			// y que no haya nada en medio (otra mesa, una taquilla): una caja del tamano del corro, por encima del suelo
+			if (bOk) bOk = !GetWorld()->OverlapAnyTestByObjectType(ProGround(Tc) + FVector(0.0f, 0.0f, 70.0f), Dir.ToOrientationQuat(), FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeBox(FVector(SeatF + 25.0f, SeatR + 25.0f, 45.0f)), Q);
+			if (bOk) { T = Tc; Fwd = Dir; Right = Rt; bFound = true; }
+		}
+	}
+	if (!bFound) return false;
+	const FVector G = ProGround(T);
+	auto Put = [this](UStaticMesh* Mesh, const FVector& Center, float FloorZ, float Yaw, const FVector& Scale)
+	{
+		// centrado por su caja (cada malla trae el origen donde quiere) y apoyado en el suelo. No se choca con nada ni
+		// cambia la malla de navegacion: mientras esta puesta nadie anda
+		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
+		M->SetStaticMesh(Mesh);
+		M->SetMobility(EComponentMobility::Movable);
+		M->SetCanEverAffectNavigation(false);
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		const FBoxSphereBounds B = Mesh->GetBounds();
+		const FQuat Rot = FRotator(0.0f, Yaw, 0.0f).Quaternion();
+		const FVector O = Rot.RotateVector(B.Origin * Scale);
+		M->SetWorldScale3D(Scale);
+		M->SetWorldRotation(Rot);
+		M->SetWorldLocation(FVector(Center.X - O.X, Center.Y - O.Y, FloorZ - (B.Origin.Z - B.BoxExtent.Z) * Scale.Z));
+		M->RegisterComponent();
+		MusProps.Add(M);
+	};
+	const float DeskYaw = bLongX ? Right.Rotation().Yaw : Fwd.Rotation().Yaw;
+	Put(DeskM, T, G.Z, DeskYaw, FVector(1.0f));
+	const float Top = G.Z + DB.BoxExtent.Z * 2.0f;
+	MusSeatAt[0] = T - Fwd * SeatF;     // tu
+	MusSeatAt[1] = T + Right * SeatR;   // Moya, a tu derecha
+	MusSeatAt[2] = T + Fwd * SeatF;     // Peris, tu pareja, enfrente
+	MusSeatAt[3] = T - Right * SeatR;   // Carmona, a tu izquierda
+	const FVector StoolScale(1.15f, 1.15f, MusStoolCm / FMath::Max(SB.BoxExtent.Z * 2.0f, 1.0f));
+	for (int32 i = 0; i < 4; ++i) Put(StoolM, MusSeatAt[i], ProGround(MusSeatAt[i]).Z, 0.0f, StoolScale);
+	// las cartas: el mazo en medio y cuatro boca abajo delante de cada uno
+	const FLinearColor BackC(0.20f, 0.05f, 0.04f);
+	if (UStaticMeshComponent* B = AddBlock(FVector(T.X, T.Y, Top + 1.2f), FVector(0.06f, 0.09f, 0.024f), BackC, false))
+	{
+		B->SetWorldRotation(FRotator(0.0f, DeskYaw + 24.0f, 0.0f));
+		MusProps.Add(B);
+	}
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const FVector In = (T - MusSeatAt[i]).GetSafeNormal2D();
+		const FVector Side(-In.Y, In.X, 0.0f);
+		const FVector Edge = MusSeatAt[i] + In * 30.0f;   // el canto de la mesa
+		for (int32 k = 0; k < 4; ++k)
+		{
+			const FVector At = Edge + In * (17.0f + (k % 2) * 0.8f) + Side * ((k - 1.5f) * 7.4f);
+			if (UStaticMeshComponent* B = AddBlock(FVector(At.X, At.Y, Top + 0.25f), FVector(0.062f, 0.092f, 0.004f), BackC, false))
+			{
+				B->SetWorldRotation(FRotator(0.0f, In.Rotation().Yaw + 90.0f + (k - 1.5f) * 5.0f, 0.0f));
+				MusProps.Add(B);
+			}
+		}
+	}
+	// y la gente
+	if (C->bIsCrouched) C->UnCrouch();
+	ProTeleport(MusSeatAt[0], (T - MusSeatAt[0]).GetSafeNormal2D().Rotation().Yaw);
+	static const TCHAR* Who[4] = { nullptr, TEXT("Moya"), TEXT("Peris"), TEXT("Carmona") };
+	for (int32 i = 1; i < 4; ++i) { if (ATarsisGuard* Gd = ProPlace(Who[i], MusSeatAt[i], T)) Gd->Sit(true, true); }
+	MusTableAt = T;
+	bMusSeated = true;
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) { if (!bMusFrozen) { PC->SetIgnoreMoveInput(true); bMusFrozen = true; } }
+	return true;
+}
+
+void ATarsisDirector::MusUnseat()
+{
+	for (UStaticMeshComponent* M : MusProps) { if (M) M->DestroyComponent(); }
+	MusProps.Reset();
+	MusTableAt = FVector::ZeroVector;
+	if (!bMusSeated) return;
+	bMusSeated = false;
+	for (const TCHAR* N : { TEXT("Moya"), TEXT("Peris"), TEXT("Carmona") }) { if (ATarsisGuard* Gd = FindGuard(N)) Gd->Sit(false, true); }
+	if (bMusFrozen && !bMus) { if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->ResetIgnoreMoveInput(); bMusFrozen = false; }
 }
 
 void ATarsisDirector::MusDeal()

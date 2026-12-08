@@ -242,7 +242,8 @@ bool ATarsisGuard::RifleSlungTick(float DeltaSeconds)
 {
 	// tanda D: antes de agacharse junto al lobo, el fusil a la espalda (cruzado, la boca sobre el hombro derecho); la
 	// mano izquierda, libre para el lomo. Al acabar, otra vez a la mano
-	const bool bSling = bPetting && (bErrandThere || PetT > 0.0f) && State == ETarsisGuardState::Patrol;
+	// (y sentado a la mesa del mus: las manos, para las cartas)
+	const bool bSling = ((bPetting && (bErrandThere || PetT > 0.0f)) || SitW > 0.02f) && State == ETarsisGuardState::Patrol;
 	const FName Hand = ArmBones[0][2];
 	if (bSling != bRifleSlung)
 	{

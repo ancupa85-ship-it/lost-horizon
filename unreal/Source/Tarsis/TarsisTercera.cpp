@@ -96,7 +96,7 @@ void ATarsisDirector::ToggleThird()
 
 bool ATarsisDirector::ThirdNow() const
 {
-	return bThirdRule && bThird && !bBinoculars && !bBoxOn && !bHiding && !bRiding && !bCine && (!bCapturing || bSceneThird) && !bClimbing;   // tanda A: en tercera, la detencion se ve desde fuera
+	return bThirdRule && bThird && !bBinoculars && !bBoxOn && !bHiding && !bRiding && !bCine && (!bCapturing || bSceneThird) && !bClimbing && !bMusSeated;   // tanda A: en tercera, la detencion se ve desde fuera (y a la mesa del mus, en primera)
 }
 
 void ATarsisDirector::ThirdTick(float DeltaSeconds)
@@ -106,6 +106,18 @@ void ATarsisDirector::ThirdTick(float DeltaSeconds)
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 	if (!C || !Cam || !PC) return;
 	if (!HeroBody && !bHeroTried) SetupHero(C);
+	HeroWearTick();   // en el prologo, el cuerpo de Julian Ramos (TarsisGaspHero.cpp)
+	// sentado a la mesa del mus, la camara baja a la altura de un hombre sentado (se quita y se pone cada fotograma, como la de tercera)
+	if (!MusSeatRel.IsZero()) { Cam->SetRelativeLocation(Cam->GetRelativeLocation() - MusSeatRel); MusSeatRel = FVector::ZeroVector; }
+	MusSeatAlpha = FMath::FInterpConstantTo(MusSeatAlpha, bMusSeated ? 1.0f : 0.0f, DeltaSeconds, 2.5f);
+	// sentado no andas: el rotulo de la escena, al quitarse, devuelve el control entero, y hay que volver a quitarlo
+	if (bMusSeated && !bProCard && !PC->IsMoveInputIgnored()) { PC->SetIgnoreMoveInput(true); bMusFrozen = true; }
+	if (MusSeatAlpha > 0.001f)
+	{
+		const FVector Rel0 = Cam->GetRelativeLocation();
+		Cam->AddWorldOffset(FVector(0.0f, 0.0f, -MusSeatDrop * FMath::SmoothStep(0.0f, 1.0f, MusSeatAlpha)));
+		MusSeatRel = Cam->GetRelativeLocation() - Rel0;
+	}
 	const bool bWant = ThirdNow();
 	ThirdAlpha = FMath::FInterpConstantTo(ThirdAlpha, bWant ? 1.0f : 0.0f, DeltaSeconds, 5.0f);
 	const bool bOut = ThirdAlpha > 0.02f;

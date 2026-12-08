@@ -190,6 +190,9 @@ void ATarsisGuard::SetupPose()
 	SpineBone = Pick({ TEXT("spine_03"), TEXT("spine_02"), TEXT("spine_01") });
 	ArmBones[0][0] = Pick({ TEXT("upperarm_r") }); ArmBones[0][1] = Pick({ TEXT("lowerarm_r") }); ArmBones[0][2] = Pick({ TEXT("hand_r") });
 	ArmBones[1][0] = Pick({ TEXT("upperarm_l") }); ArmBones[1][1] = Pick({ TEXT("lowerarm_l") }); ArmBones[1][2] = Pick({ TEXT("hand_l") });
+	PelvisBone = Pick({ TEXT("pelvis") });
+	LegBones[0][0] = Pick({ TEXT("thigh_r") }); LegBones[0][1] = Pick({ TEXT("calf_r") }); LegBones[0][2] = Pick({ TEXT("foot_r") }); LegBones[0][3] = Pick({ TEXT("ball_r") });
+	LegBones[1][0] = Pick({ TEXT("thigh_l") }); LegBones[1][1] = Pick({ TEXT("calf_l") }); LegBones[1][2] = Pick({ TEXT("foot_l") }); LegBones[1][3] = Pick({ TEXT("ball_l") });
 	Pose = NewObject<UPoseableMeshComponent>(this, TEXT("CuerpoVisible"));
 	Pose->SetupAttachment(M);
 	Pose->SetSkinnedAssetAndUpdate(BodyMesh);
@@ -214,6 +217,7 @@ void ATarsisGuard::LookTick(float DeltaSeconds)
 	HitStopTick();   // tanda O: la parada de golpe acaba en tiempo real
 	if (!Pose) return;
 	Pose->CopyPoseFromSkeletalComponent(AnimBody());
+	SitTick(DeltaSeconds);     // sentado (el mus): antes del fusil, que a la espalda sale de donde quede el tronco
 	RifleTick(DeltaSeconds);   // tanda B: de cintura para arriba, la pose de fusil
 	WakeBlendTick(DeltaSeconds);   // tanda C: al despertar, de la pose tumbada (fisica) a la animada
 	BridgeTick(DeltaSeconds);   // tanda O: de la pose de antes del cambio de animacion a la nueva
@@ -290,6 +294,55 @@ void ATarsisGuard::LookTick(float DeltaSeconds)
 	if (FMath::Abs(Lean) > 0.2f) Turn(SpineBone, FQuat(Right, FMath::DegreesToRadians(Lean)));
 	Turn(NeckBone, FQuat(Up, FMath::DegreesToRadians(LookYaw * 0.4f)));
 	Turn(HeadBone, FQuat(Up, FMath::DegreesToRadians(LookYaw * 0.6f)));
+}
+
+// ---------------------------------------------------------------- sentado (tanda «Pendientes del prologo»)
+
+void ATarsisGuard::SitTick(float DeltaSeconds)
+{
+	// Sobre la pose recien copiada (de pie, en reposo): la cadera baja lo justo para que, con el muslo tendido al
+	// frente y la pantorrilla a plomo, el pie siga en el suelo. Sale un asiento a la altura de la rodilla, que es la
+	// del taburete. Los huesos hijos van detras (PoseableMesh guarda cada hueso respecto a su padre).
+	const bool bWant = bSitting && State == ETarsisGuardState::Patrol && StunT <= 0.0f && GetVelocity().Size2D() < 30.0f;
+	if (State == ETarsisGuardState::Down) SitW = 0.0f;
+	else SitW = FMath::FInterpConstantTo(SitW, bWant ? 1.0f : 0.0f, DeltaSeconds, 1.5f);
+	SitDropNow = 0.0f;
+	SitHipNow = 0.0f;
+	if (!Pose || SitW <= 0.001f || PelvisBone.IsNone()) return;
+	for (int32 s = 0; s < 2; ++s) { for (int32 k = 0; k < 4; ++k) { if (LegBones[s][k].IsNone()) return; } }
+	const float W = FMath::SmoothStep(0.0f, 1.0f, SitW);
+	const FTransform CT = Pose->GetComponentTransform();
+	const FVector F = GetActorForwardVector(), R = GetActorRightVector(), U = FVector::UpVector;
+	auto CS = [&CT](const FVector& World) { return CT.InverseTransformVectorNoScale(World.GetSafeNormal()); };
+	float Drop = 0.0f, Floor = 0.0f;
+	for (int32 s = 0; s < 2; ++s)
+	{
+		const FVector Hip = Pose->GetBoneLocationByName(LegBones[s][0], EBoneSpaces::WorldSpace);
+		const FVector Knee = Pose->GetBoneLocationByName(LegBones[s][1], EBoneSpaces::WorldSpace);
+		const FVector Ankle = Pose->GetBoneLocationByName(LegBones[s][2], EBoneSpaces::WorldSpace);
+		Drop += 0.5f * ((Hip.Z - Ankle.Z) - FVector::Dist(Knee, Ankle));
+		Floor += 0.5f * Pose->GetBoneLocationByName(LegBones[s][3], EBoneSpaces::WorldSpace).Z;
+	}
+	Drop = FMath::Max(Drop, 0.0f) * W;
+	Pose->SetBoneLocationByName(PelvisBone, Pose->GetBoneLocationByName(PelvisBone, EBoneSpaces::WorldSpace) - U * Drop, EBoneSpaces::WorldSpace);
+	for (int32 s = 0; s < 2; ++s)
+	{
+		const float Side = s == 0 ? 1.0f : -1.0f;   // hacia fuera
+		AimBone(LegBones[s][0], LegBones[s][1], CS(F + R * (Side * 0.12f) - U * 0.03f), W);
+		AimBone(LegBones[s][1], LegBones[s][2], CS(-U + F * 0.05f), W);
+		AimBone(LegBones[s][2], LegBones[s][3], CS(F + R * (Side * 0.15f) - U * 0.45f), W);
+		// las manos, sobre la mesa: el brazo cae un poco adelantado y el antebrazo va al frente, hacia dentro
+		AimBone(ArmBones[s][0], ArmBones[s][1], CS(-U * 0.86f + F * 0.42f + R * (Side * 0.16f)), W);
+		AimBone(ArmBones[s][1], ArmBones[s][2], CS(F * 0.9f - R * (Side * 0.38f) + U * 0.08f), W);
+	}
+	// y el tronco, un poco echado hacia la mesa
+	if (!SpineBone.IsNone())
+	{
+		const FQuat Q(CT.InverseTransformVectorNoScale(R), FMath::DegreesToRadians(7.0f * W));
+		Pose->SetBoneRotationByName(SpineBone, (Q * Pose->GetBoneRotationByName(SpineBone, EBoneSpaces::ComponentSpace).Quaternion()).Rotator(), EBoneSpaces::ComponentSpace);
+	}
+	SitDropNow = Drop;
+	SitHipNow = 0.5f * (Pose->GetBoneLocationByName(LegBones[0][0], EBoneSpaces::WorldSpace).Z + Pose->GetBoneLocationByName(LegBones[1][0], EBoneSpaces::WorldSpace).Z) - Floor;
 }
 
 // ---------------------------------------------------------------- gestos (tanda 24)

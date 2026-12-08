@@ -173,6 +173,30 @@ def todo():
     if 'mus' in SOLO:
         ST['paso'] = 'mus'
         if (yield from escena(3)):
+            # la mesa: como la ves sentado y, desde fuera, los tres en sus taburetes
+            yield from espera(1.5)
+            mesa = d.mus_table()
+            sent = [guardia(n) for n in ('Moya', 'Peris', 'Carmona')]
+            datos = 'mesa %s, %d piezas; cadera baja/altura %s; fusil a la espalda %s' % (d.mus_seated(), d.mus_prop_count(),
+                [(int(g.sit_drop()), int(g.sit_hip_height())) for g in sent], [g.rifle_slung() for g in sent]) + '; estados %s' % [str(g.get_editor_property('state')).split('.')[-1] for g in sent]
+            datos += '; tu linterna %s, las suyas %s' % (P('torch'), [g.has_flashlight_on() for g in sent])
+            yield from foto('pro_mus_sentado', 'desde tu taburete: ' + datos)
+            if d.mus_seated():
+                a0, a1, a2, a3 = (d.mus_seat_spot(i) for i in range(4))
+                fx, fy = a2.x - a0.x, a2.y - a0.y
+                n = max(math.hypot(fx, fy), 1.0); fx, fy = fx / n, fy / n
+                rx, ry = a1.x - a3.x, a1.y - a3.y
+                n = max(math.hypot(rx, ry), 1.0); rx, ry = rx / n, ry / n
+                aqui = jugador().get_actor_location()
+                giro = unreal.GameplayStatics.get_player_controller(mundo(), 0).get_control_rotation()
+                d.set_torch(True)
+                for nombre, kf, kr in (('pro_mus_fuera_a', -230.0, 260.0), ('pro_mus_fuera_b', 250.0, -230.0), ('pro_mus_fuera_c', 40.0, 330.0)):
+                    ponte(V(mesa.x + fx * kf + rx * kr, mesa.y + fy * kf + ry * kr, mesa.z), V(mesa.x, mesa.y, mesa.z + 75.0), mesa.z)
+                    yield from espera(0.8)
+                    yield from foto(nombre, 'la mesa desde fuera (%+d al frente, %+d a la derecha); estados %s, caderas %s' % (kf, kr, [str(g.get_editor_property('state')).split('.')[-1] for g in sent], [int(g.sit_drop()) for g in sent]))
+                d.set_torch(False)
+                jugador().set_actor_location(aqui, False, True)
+                unreal.GameplayStatics.get_player_controller(mundo(), 0).set_control_rotation(giro)
             yield from hasta(lambda: P('mus') and P('mus_sena'), 40.0)
             yield from espera(1.0)
             yield from foto('pro_mus_sena', 'la seña de Peris en la primera mano: %s' % P('mus_sena'))

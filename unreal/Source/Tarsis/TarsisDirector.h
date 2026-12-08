@@ -5831,7 +5831,7 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
 	TArray<FString> ProVoiceMissing;
 	/** Las piezas (formas basicas) que lleva encima cada cuerpo del prologo: la venda de J. Vidal, los cascos del
-	 *  radiotelegrafista, la manta del Sordo. */
+	 *  radiotelegrafista. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Prologo")
 	TMap<FName, int32> ProKitPieces;
 	/** Con que malla sale cada cuerpo del prologo (el nombre, en minusculas): la de un guardia o la suya («sordo»). */
@@ -5911,6 +5911,35 @@ public:
 	void MusBegin();
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo|Mus")
 	void MusStop();
+	/** Tanda «Pendientes del prologo»: la mesa. Busca sitio junto a Start (primero hacia Toward), pone una mesa, cuatro
+	 *  taburetes y las cartas, y sienta a los cuatro: tu, Moya a tu derecha, Peris enfrente y Carmona a tu izquierda.
+	 *  Tu quedas sentado (sin andar, en primera persona, la camara a la altura de un hombre sentado) hasta MusUnseat.
+	 *  Falso si no cabe en ningun lado: entonces no pone nada. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo|Mus")
+	bool MusSeat(FVector Start, FVector Toward);
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo|Mus")
+	void MusUnseat();
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	bool MusSeated() const { return bMusSeated; }
+	/** Donde esta la mesa (cero si no hay), cuantas piezas tiene puestas y el sitio de cada asiento (0 tu, 1 Moya, 2 Peris, 3 Carmona). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	FVector MusTable() const { return MusTableAt; }
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	int32 MusPropCount() const { return MusProps.Num(); }
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Prologo|Mus")
+	FVector MusSeatSpot(int32 Seat) const { return (Seat >= 0 && Seat < 4) ? MusSeatAt[Seat] : FVector::ZeroVector; }
+	/** Cuanto baja la camara sentado (cm) y a que altura queda el asiento. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo|Mus")
+	float MusSeatDrop = 48.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Prologo|Mus")
+	float MusStoolCm = 42.0f;
+	UPROPERTY()
+	TArray<TObjectPtr<class UStaticMeshComponent>> MusProps;
+	bool bMusSeated = false;
+	FVector MusTableAt = FVector::ZeroVector;
+	FVector MusSeatAt[4] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };
+	float MusSeatAlpha = 0.0f;
+	FVector MusSeatRel = FVector::ZeroVector;
 
 	/** Empieza el prologo ahora (escena 1). */
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Prologo")

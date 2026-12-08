@@ -7791,6 +7791,8 @@ def prueba_prologo():
         for a, b in P('pro_body_looks').items():
             aspecto[str(a)] = str(b)
     apunta_piezas()
+    # tanda «Pendientes del prólogo»: en tercera persona el cuerpo es el de Julián, no el de Cuttlas
+    check('eres Julián Ramos también por fuera: el cuerpo de tercera persona es el suyo', 'ramos' in str(d.hero_looks()), d.hero_looks())
     check('22:00, barracón oeste: los siete y el cabo Vidal te esperan alrededor', P('pro_scene') == 2 and str(d.hud_clock()).startswith('22:0') and all(g and dist2d(g.get_actor_location(), centro) < 1200 for g in gs)
           and sitio('Vidal') is not None and 'correo' in str(d.objective()), '%s %s %s' % (d.hud_clock(), d.objective(), [int(dist2d(g.get_actor_location(), centro)) if g else None for g in gs]))
     ram = guardia('Ramos')
@@ -7830,6 +7832,16 @@ def prueba_prologo():
     yield en_escena(3, 30.0)
     # ---- 3: el mus (tanda «El prólogo completo»): tres manos preparadas, por el camino derecho
     check('22:40, el mus en el cuerpo de guardia: Peris, Moya y Carmona a la mesa', P('pro_scene') == 3 and all(dist2d(guardia(n).get_actor_location(), jugador().get_actor_location()) < 900 for n in ('Peris', 'Moya', 'Carmona')), d.hud_clock())
+    yield 1.0
+    mesa, sent = d.mus_table(), [guardia(n) for n in ('Moya', 'Peris', 'Carmona')]
+    pc = unreal.GameplayStatics.get_player_controller(mundo(), 0)
+    check('hay mesa, taburetes y cartas, y los tres están sentados a ella con las manos libres', d.mus_seated() and d.mus_prop_count() >= 20
+          and all(g.is_sitting() and g.sit_drop() > 25.0 and 36.0 < g.sit_hip_height() < 62.0 and 60.0 < dist2d(g.get_actor_location(), mesa) < 175.0 for g in sent),
+          '%d piezas; %s' % (d.mus_prop_count(), [(int(g.sit_drop()), int(g.sit_hip_height()), int(dist2d(g.get_actor_location(), mesa))) for g in sent]))
+    check('tú también: en tu taburete, en primera persona y sin poder levantarte; Peris enfrente, Moya a tu derecha y Carmona a tu izquierda',
+          dist2d(jugador().get_actor_location(), d.mus_seat_spot(0)) < 30.0 and not d.third_now() and pc.is_move_input_ignored()
+          and all(dist2d(guardia(n).get_actor_location(), d.mus_seat_spot(i)) < 30.0 for i, n in ((1, 'Moya'), (2, 'Peris'), (3, 'Carmona'))),
+          '%d cm; %s' % (dist2d(jugador().get_actor_location(), d.mus_seat_spot(0)), [int(dist2d(guardia(n).get_actor_location(), d.mus_seat_spot(i))) for i, n in ((1, 'Moya'), (2, 'Peris'), (3, 'Carmona'))]))
     d.set_editor_property('mus_pace', 0.3)
     yield ('hasta', lambda: P('mus'), 25.0)
     f0 = P('mus_frames'); yield 0.3
@@ -7854,7 +7866,11 @@ def prueba_prologo():
     check('la cuenta de las tres manos: once piedras a ocho, y ganas dos duros', P('mus_us') == 11 and P('mus_them') == 8 and tiene('mus_gana'), '%s a %s  %s' % (P('mus_us'), P('mus_them'), log[-4:]))
     yield ('hasta', lambda: tiene('carmona_vende'), 30.0)
     check('acabado el mus, Moya compra a Carmona el puesto 4', not P('mus') and tiene('carmona_vende') and any('Cuarenta duros' in str(x) for x in P('pro_log')))
+    check('y lo oyes desde tu taburete: nadie se ha levantado todavía', d.mus_seated() and pc.is_move_input_ignored() and all(g.is_sitting() for g in sent))
     yield en_escena(4, 25.0)
+    yield 0.4
+    check('a las once y media la mesa se recoge: todos de pie y vuelves a andar', not d.mus_seated() and d.mus_prop_count() == 0 and not any(g.is_sitting() or g.sit_drop() > 1.0 for g in sent) and not pc.is_move_input_ignored(),
+          '%s %d %s' % (d.mus_seated(), d.mus_prop_count(), [int(g.sit_drop()) for g in sent]))
     # ---- 4: el télex
     cen = sitio('cenicero')
     apunta_piezas()
@@ -8063,6 +8079,15 @@ def prueba_mus():
     yield ('hasta', lambda: P('mus') and P('ask'), 30.0)
     check('la escena del mus se abre suelta (F1) y se juega con las cartas puestas', ok and P('pro_scene') == 3 and P('mus') and str(d.mus_hand_text(d.mus_seat_hand(0))) == 'REY REY CABALLO AS', '%s %s' % (ok, d.mus_hand_text(d.mus_seat_hand(0))))
     quieto0 = jugador().get_actor_location()
+    sent = [guardia(n) for n in ('Moya', 'Peris', 'Carmona')]
+    pc = unreal.GameplayStatics.get_player_controller(mundo(), 0)
+    cam = jugador().get_component_by_class(unreal.CameraComponent)
+    ojo = cam.get_world_location().z - (jugador().get_actor_location().z - jugador().get_component_by_class(unreal.CapsuleComponent).get_scaled_capsule_half_height())
+    check('la mesa del mus está puesta: mesa, cuatro taburetes y las cartas, y los tres sentados', d.mus_seated() and d.mus_prop_count() >= 20 and all(g.is_sitting() and g.sit_drop() > 25.0 and 36.0 < g.sit_hip_height() < 62.0 for g in sent),
+          '%d piezas; %s' % (d.mus_prop_count(), [(int(g.sit_drop()), int(g.sit_hip_height())) for g in sent]))
+    check('cada uno mira a la mesa desde su sitio, y tú la ves sentado (los ojos a menos de metro y medio del suelo)',
+          all(unreal.Vector.dot(g.get_actor_forward_vector(), unreal.Vector(d.mus_table().x - g.get_actor_location().x, d.mus_table().y - g.get_actor_location().y, 0.0).normal()) > 0.9 for g in sent) and 95.0 < ojo < 150.0 and not d.third_now(),
+          'ojos a %d cm' % ojo)
     ops = [str(x) for x in P('ask_options')]
     check('grande, y hablas tú: pasar, envidar o echar un órdago', P('mus_lance') == 0 and len(ops) == 3 and ops[0].startswith('Paso') and 'Ordago' in ops[2], ops)
     # grande: órdago (no lo quieren: una piedra de deje). chica: te envidan, subes dos más y te las quieren.
@@ -8090,12 +8115,13 @@ def prueba_mus():
     yield ('hasta', lambda: not P('mus'), 30.0)
     log = [str(x) for x in P('mus_log')]
     check('órdago querido: la partida entera a ese lance, y es tuya', 'GRANDE: quieren el ordago' in log and 'ordago a GRANDE: gana nosotros' in log and P('mus_us') >= 46 and d.prologue_has('mus_gana') and not P('mus'), log[-4:])
-    check('al acabar te puedes levantar', not unreal.GameplayStatics.get_player_controller(mundo(), 0).is_move_input_ignored())
+    check('acabada la partida sigues en tu taburete: falta lo que importaba', d.mus_seated() and pc.is_move_input_ignored())
     yield ('hasta', lambda: d.prologue_has('carmona_vende'), 20.0)
     check('y lo que importaba esa noche: Moya le compra a Carmona el puesto 4', d.prologue_has('carmona_vende'))
     unreal.GameplayStatics.set_global_time_dilation(mundo(), 1.0)
     d.set_editor_property('mus_no_script', False)
     d.skip_prologue(); yield 0.3
+    check('al acabar la mesa se recoge, todos de pie y te puedes levantar', not d.mus_seated() and d.mus_prop_count() == 0 and not any(g.is_sitting() for g in sent) and not pc.is_move_input_ignored(), '%s %d' % (d.mus_seated(), d.mus_prop_count()))
     check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
     if hueco():
         unreal.GameplayStatics.delete_game_in_slot('TarsisPrologo', 0)

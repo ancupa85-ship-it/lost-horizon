@@ -306,6 +306,26 @@ public:
 	FVector GlanceAt = FVector::ZeroVector;
 	float GlanceT = 0.0f;
 
+	/** Tanda «Pendientes del prologo»: sentado (la mesa del mus). No hay animacion de sentarse: se hace con la pose,
+	 *  como los gestos. La cadera baja hasta el taburete, los muslos van al frente, las pantorrillas caen y las manos
+	 *  quedan sobre la mesa; el fusil, a la espalda. Los gestos y la cabeza siguen encima. bNow: sin transicion. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Cuerpo")
+	void Sit(bool bSeated, bool bNow = false) { bSitting = bSeated; if (bNow) SitW = bSeated ? 1.0f : 0.0f; }
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Cuerpo")
+	bool IsSitting() const { return bSitting; }
+	/** Cuanto ha bajado la cadera ahora, en cm (0 de pie), y a que altura del suelo le queda (pruebas). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Cuerpo")
+	float SitDrop() const { return SitDropNow; }
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Cuerpo")
+	float SitHipHeight() const { return SitHipNow; }
+	bool bSitting = false;
+	float SitW = 0.0f;
+	float SitDropNow = 0.0f;
+	float SitHipNow = 0.0f;
+	void SitTick(float DeltaSeconds);
+	FName PelvisBone;
+	FName LegBones[2][4];      // [derecha, izquierda][muslo, pantorrilla, pie, punta]
+
 	// ---- tanda E2: al cruzarse no se atraviesan (TarsisCruce.cpp) ----
 	// La cápsula del GASP venía ignorando a las personas: ahora bloquea (salvo tumbado, en ragdoll o en una escena).
 	// En ancho se esquivan con el RVO del motor; en un sitio estrecho, de frente, uno se arrima a la pared, espera y da
@@ -772,6 +792,9 @@ public:
 	/** Apunta con la pose de alerta (la de apuntar con el fusil). */
 	UFUNCTION(BlueprintPure, Category = "Tarsis|Armas")
 	bool RifleAiming() const { return bRifleAim; }
+	/** Lleva el fusil a la espalda (acariciando al lobo, o sentado a la mesa del mus). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Armas")
+	bool RifleSlung() const { return bRifleSlung; }
 	UPROPERTY()
 	TObjectPtr<class UStaticMeshComponent> Rifle;
 	UPROPERTY()

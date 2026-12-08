@@ -167,6 +167,24 @@ void ATarsisDirector::ProReleaseAll()
 		W->Hold(0.0f);
 	}
 	ProPlaced.Reset();
+	MusUnseat();   // y la mesa del mus, si estaba puesta: se levantan todos
+}
+
+// Una persona que no es ningun guardia del nivel pero tiene su modelo (/Game/Tarsis/Personas/<nombre>_<huella>, de
+// tools/vestuario/vestir.py y tools/unreal/personas.py): su malla y su postura de reposo. LH-06, el Sordo.
+static bool ProPersona(const FString& Name, USkeletalMesh*& SK, UAnimationAsset*& Idle)
+{
+	TArray<FAssetData> List;
+	IAssetRegistry::GetChecked().GetAssetsByPath(FName(TEXT("/Game/Tarsis/Personas")), List, true);
+	const FString Key = TEXT("/") + Name.ToLower() + TEXT("_");
+	for (const FAssetData& A : List)
+	{
+		if (!(A.PackagePath.ToString().ToLower() + TEXT("/")).Contains(Key)) continue;
+		const FString Cls = A.AssetClassPath.GetAssetName().ToString();
+		if (Cls == TEXT("SkeletalMesh")) { if (!SK) SK = Cast<USkeletalMesh>(A.GetAsset()); }
+		else if (Cls == TEXT("AnimSequence") && !Idle && A.AssetName.ToString().ToLower().EndsWith(TEXT("idle"))) Idle = Cast<UAnimationAsset>(A.GetAsset());
+	}
+	return SK != nullptr;
 }
 
 USkeletalMeshComponent* ATarsisDirector::ProBody(FName Id, const TCHAR* LooksLike, const FVector& At, const FVector& Face)
@@ -632,10 +650,15 @@ void ATarsisDirector::ProEnter()
 			const FVector RightV(-Fwd.Y, Fwd.X, 0.0f);
 			if (FVector::DotProduct(Ring[SeatR] - Start, RightV) < FVector::DotProduct(Ring[SeatL] - Start, RightV)) Swap(SeatR, SeatL);
 		}
-		ProTeleport(Start, YawTo(Start, Ring[Mid]));
-		ProPlace(TEXT("Peris"), Ring[Mid], Start);
-		ProPlace(TEXT("Moya"), Ring[SeatR], Start);
-		ProPlace(TEXT("Carmona"), Ring[SeatL], Start);
+		// tanda «Pendientes del prologo»: una mesa, cuatro taburetes y los cuatro sentados (TarsisMus.cpp). Si no cabe
+		// en ningun lado, de pie en corro como antes
+		if (!MusSeat(Start, Ring[Mid]))
+		{
+			ProTeleport(Start, YawTo(Start, Ring[Mid]));
+			ProPlace(TEXT("Peris"), Ring[Mid], Start);
+			ProPlace(TEXT("Moya"), Ring[SeatR], Start);
+			ProPlace(TEXT("Carmona"), Ring[SeatL], Start);
+		}
 		ProSetGoal(Tx(TEXT("pro_g3"), TEXT("El mus: vas de pareja con Peris")));
 		ProTitle(TEXT("t3"), TEXT("22:40\nCUERPO DE GUARDIA. EL MUS"));
 		ProAt(1.0f, [this]() { ProSayK(TEXT("Moya"), TEXT("3_moya1"), TEXT("Corta, cuartelero. Y no le mires las cartas a Peris, que se te nota.")); });

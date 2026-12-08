@@ -375,7 +375,7 @@ TMap<FString, FString> ATarsisDirector::PeopleState() const
 void ATarsisDirector::ToggleCrouch()
 {
 	ACharacter* C = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
-	if (!C || bRiding || bBoxOn) return;   // en la caja del camión ya vas encogido; y con la de cartón puesta, agachado
+	if (!C || bRiding || bBoxOn || bMusSeated) return;   // en la caja del camión ya vas encogido; y con la de cartón puesta, agachado; y a la mesa del mus, sentado
 	if (C->bIsCrouched) C->UnCrouch(); else C->Crouch();
 }
 
