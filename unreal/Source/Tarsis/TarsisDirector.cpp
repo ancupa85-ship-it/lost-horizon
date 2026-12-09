@@ -4656,6 +4656,9 @@ void ATarsisDirector::CentralSay(const FString& Key, const FString& Text, float 
 		return;
 	}
 	if (bCine || bDone || RadioDead()) return;   // tanda 32: con la emisora muda la central no se oye
+	// tanda «IA de guardias mas humana»: el «recibido, da parte cuando acabes» llega un momento despues; si entre tanto
+	// el guardia ha dado la alarma, ya no hay nada que esperar de el
+	if (Key == TEXT("aguardo") && CheckIns.Num() == 0) return;
 	// tanda Q: la radio no pisa el momento fuerte (contra, remate): espera a que pase
 	{
 		const double NowQ = FPlatformTime::Seconds();
