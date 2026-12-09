@@ -50,6 +50,10 @@ F1 y F2 eran del motor (vista de alambre y sin luz): el juego las quita al empez
   - EL CLAMOR y EL LATIDO: lo de abajo clama (empieza al cerrar) y el aviso de al poco de entrar.
   - PRÓLOGO: «El cuartelero» (noche del 7 de noviembre de 1983), desde la tarjeta de 2026. Al acabarlo o saltarlo
     (la T en la primera tarjeta) se carga la misión. Ver `docs/prologo-cuartelero.md`.
+  - GUARDIAS (siete, tanda «IA de guardias más humana», ver `docs/ia-guardias-humana.md`): la duda de Lobato (mira y
+    se encoge de hombros), la de Ibarra (avisa a la central y va a comprobarlo) y la de Peris (se lo pregunta a Vega);
+    Sanz, que no entra solo donde falta una farola; sin radio, el que corre a dar el aviso; Lobato, que se retira; y
+    Moya y Carmona de dos en dos tras un susto.
 
 ## Puntos de control
 
