@@ -545,6 +545,7 @@ void ATarsisDirector::Tick(float DeltaSeconds)
 	ThirdTick(DeltaSeconds);
 	ArmedTick(DeltaSeconds);
 	HumanTick(DeltaSeconds);         // tanda «Persona real» 4: el parte por radio y las reglas del guardia que reacciona como una persona
+	CharTick(DeltaSeconds);          // tanda «IA de guardias mas humana»: la duda, el «sin novedad», el mensajero, el miedo y las parejas
 	ClimbTick(DeltaSeconds);
 	DebugTick(DeltaSeconds);      // menu de pruebas (F1): tiempo x4/x8, invisible
 	MundoFisicoTick(DeltaSeconds);   // puertas que giran, trastos que suenan y lamparas que se balancean
@@ -1069,7 +1070,7 @@ void ATarsisDirector::ThrowStone()
 	{
 		if (FVector::Dist(It->GetActorLocation(), P) < NoiseRadius && It->State != ETarsisGuardState::Alert && It->State != ETarsisGuardState::Down && !It->bTowerSentry)
 		{
-			It->HearNoise(P);
+			It->HearSoft(P);   // un ruido tuyo: el mas perezoso puede no ir (TarsisCaracter.cpp)
 			++Heard;
 		}
 	}
@@ -1316,7 +1317,7 @@ void ATarsisDirector::NoiseTick(ACharacter* C, float DeltaSeconds)
 				if (FVector::Dist(It->GetActorLocation(), P) > PlayerNoise) continue;
 				if (It->Visibility(C) > 0.0f) continue;   // si ya te ve, manda la vista
 				if (It->State == ETarsisGuardState::Patrol || It->State == ETarsisGuardState::Return) { HeardT = 2.5f; HeardFrom = It->GetActorLocation(); }
-				It->HearNoise(P);
+				It->HearSoft(P);
 			}
 		}
 	}
@@ -2007,7 +2008,8 @@ void ATarsisDirector::GuardSay(ATarsisGuard* G, const FString& Key, bool bRadio)
 		|| Key == TEXT("sinradio") || Key == TEXT("emisora") || Key == TEXT("antena") || Key == TEXT("antena_ve") || Key == TEXT("gasoil") || Key == TEXT("falta") || Key == TEXT("nirastro") || Key == TEXT("nirastro_solo") || Key == TEXT("lata") || Key == TEXT("tropiezo") || Key == TEXT("trampa") || Key == TEXT("tabaco") || Key == TEXT("sueno") || Key == TEXT("valla") || Key == TEXT("desarmado") || Key == TEXT("mifusil") || Key == TEXT("fusil") || Key == TEXT("papeles") || Key == TEXT("pase") || Key == TEXT("registro")
 		|| Key == TEXT("atacado") || Key == TEXT("desvela")   // tanda «Persona real»
 		|| Key == TEXT("latido") || Key == TEXT("clamor_1") || Key == TEXT("clamor_2")
-		|| Key == TEXT("susto") || Key == TEXT("alguien") || Key == TEXT("quienva") || Key == TEXT("altodisparo") || Key == TEXT("intruso") || Key == TEXT("seque");   // «Persona real» 4
+		|| Key == TEXT("susto") || Key == TEXT("alguien") || Key == TEXT("quienva") || Key == TEXT("altodisparo") || Key == TEXT("intruso") || Key == TEXT("seque")   // «Persona real» 4
+		|| CharVoiceText(Key) != nullptr;   // tanda «IA de guardias mas humana»: lo que decide tras quedarse mirando no se lo calla el «quien anda ahi?»
 	if (!bUrgent && FPlatformTime::Seconds() < VoicesQuietUntil) return;   // tanda Q: callados justo tras la contra o el remate
 	FString& Prev = VoicePrev.FindOrAdd(K);
 	// tras avisar por radio del cuerpo, la alarma que sigue no lo pisa con un «¡alto!»
@@ -2025,7 +2027,8 @@ void ATarsisDirector::GuardSay(ATarsisGuard* G, const FString& Key, bool bRadio)
 	const FString Own = Who;
 	int32 Var = 0;
 	FString Mine;
-	if (bVoiceVariety && (Key == TEXT("susto") || Key == TEXT("alguien") || Key == TEXT("quienva") || Key == TEXT("altodisparo") || Key == TEXT("intruso") || Key == TEXT("seque") || Key == TEXT("nadie_visto")))
+	const bool bCharVoice = CharVoiceText(Key) != nullptr;   // las de la tanda «IA de guardias mas humana»: una por guardia (y la de todos)
+	if (bVoiceVariety && (bCharVoice || Key == TEXT("susto") || Key == TEXT("alguien") || Key == TEXT("quienva") || Key == TEXT("altodisparo") || Key == TEXT("intruso") || Key == TEXT("seque") || Key == TEXT("nadie_visto")))
 	{
 		auto TextOf = [this, &Key, &Own](int32 V)
 		{
@@ -2035,6 +2038,7 @@ void ATarsisDirector::GuardSay(ATarsisGuard* G, const FString& Key, bool bRadio)
 		int32& Last = VoiceVarLast.FindOrAdd(Own + TEXT("_") + Key, 0);
 		Var = Last == 1 ? 2 : 1;
 		Mine = TextOf(Var);
+		if (bCharVoice && Mine.IsEmpty() && Var == 2) { Var = 1; Mine = TextOf(1); }   // de estas solo hay una: la suya otra vez
 		if (!Mine.IsEmpty() && Mine == LastVoiceText)
 		{
 			const FString Other = TextOf(3 - Var);
@@ -2112,9 +2116,11 @@ void ATarsisDirector::GuardSay(ATarsisGuard* G, const FString& Key, bool bRadio)
 	else if (Key == TEXT("intruso")) T = TEXT("Central, intruso a la vista. Mandad apoyo.");
 	else if (Key == TEXT("seque")) T = TEXT("Se que estas ahi. Sal despacio.");
 	else if (Key == TEXT("nadie_visto")) T = TEXT("Nada... Pero aqui habia alguien.");
+	else if (const TCHAR* CharT = CharVoiceText(Key)) T = CharT;
 	else T = Key;
 	T = Tx(FName(*(TEXT("voz_") + Key)), *T);
 	if (!Mine.IsEmpty()) T = Mine;   // la suya
+	if (!VoiceArg.IsEmpty()) T = T.Replace(TEXT("{0}"), *VoiceArg);   // el nombre del companero al que se lo dice
 	LastVoiceText = T;
 	LastVoiceVar = Var;
 	const FString Name = G->bTowerSentry ? Tx(TEXT("nombre_centinela"), TEXT("CENTINELA")) : G->GuardName.ToUpper();
@@ -3661,6 +3667,7 @@ void ATarsisDirector::LampsTick()
 		for (const FVector& B : BrokenSpots) if (FVector::Dist2D(B, G->GetActorLocation()) < 400.0f) bDark = false;
 		G->DarkChecked();
 		if (!bDark) continue;
+		if (bCharRule && G->EntersDarkAlone()) continue;   // tanda «IA de guardias mas humana»: el que tiene valor para ello entra solo
 		ATarsisGuard* Best = nullptr;
 		float BestD = BuddyCallRadius;
 		bool bCompany = false;
@@ -4441,6 +4448,7 @@ void ATarsisDirector::DetectTick()
 			// «aquí no hay nadie» o, si fue por un ruido, «habrá sido el viento»
 			if (It->State == ETarsisGuardState::Alert && !It->bRadioCall) GuardSay(*It, HaltBark());
 			else if (It->State == ETarsisGuardState::Suspicious && Before != ETarsisGuardState::Alert) GuardSay(*It, It->bInvestigate ? TEXT("ruido") : TEXT("quien"));
+			else if (It->State == ETarsisGuardState::Return && Before == ETarsisGuardState::Search && bCharRule && It->bCheckReported) {}   // eso lo dice por radio: «sin novedad» (CharTick)
 			else if (It->State == ETarsisGuardState::Return && Before == ETarsisGuardState::Search) GuardSay(*It, It->bNoiseSearch ? TEXT("viento") : TEXT("nadie"));
 			else if (It->State == ETarsisGuardState::Search && Before == ETarsisGuardState::Alert && !It->bRadioCall) GuardSay(*It, TEXT("perdido"));
 		}

@@ -38,6 +38,7 @@ namespace
 
 void ATarsisGuard::SetDisarmed(bool bOn)
 {
+	if (bOn && !bDisarmed) ++Hurts;   // tanda «IA de guardias mas humana»: que le quiten el arma pesa
 	bDisarmed = bOn;
 	if (bOn) RifleW = 0.0f;   // tanda L: los brazos sueltos ya, sin pasar por la pose de fusil
 	if (Rifle) Rifle->SetVisibility(!bOn, true);

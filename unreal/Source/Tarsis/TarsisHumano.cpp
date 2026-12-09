@@ -406,6 +406,7 @@ void ATarsisDirector::HumanTick(float DeltaSeconds)
 	{
 		GuardSay(Pick, TEXT("sinradio"));   // lo intenta y no da senal: no hay a quien pedirselo
 		bBackupSent = true;
+		SendMessenger(Pick);   // tanda «IA de guardias mas humana»: pues va a pedirlo en persona
 		return;
 	}
 	Caller = Pick;

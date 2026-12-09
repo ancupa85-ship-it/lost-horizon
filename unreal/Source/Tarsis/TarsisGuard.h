@@ -596,6 +596,128 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tarsis|Persona")
 	void DebugCalm() { Recover(); }
 
+	// ---- tanda «IA de guardias mas humana» (09-12-2026, TarsisCaracter.cpp): cada soldado tiene caracter, y lo que
+	// hace cuando duda, cuando pide ayuda y cuando tiene miedo sale de el. Lo enciende ATarsisDirector::bCharRule.
+	//   LA DUDA. Ver algo raro ya no es echar a andar hacia alli: primero se para y mira (mas el metodico, menos el
+	//   perezoso). Luego decide: si ha sido poca cosa y ya no ve nada, se encoge de hombros y sigue; el cobarde o el
+	//   novato se lo pregunta antes al companero, que mira y le dice si o no; el resto va a comprobarlo, y el que cumple
+	//   lo dice antes por radio (y la central espera su «sin novedad»).
+	//   EL MIEDO. Solo, golpeado, desarmado o con la moral por los suelos, no carga contra ti: retrocede hacia los suyos,
+	//   corre a por ayuda si no hay radio, o se esconde y, acorralado, se rinde.
+	//   LA MEMORIA. Despues de un susto patrullan de dos en dos un rato, con el fusil a la cadera y mirando atras.
+	static bool GCharRule;
+	/** Valor: 0 el que no entra solo en ningun sitio, 1 el que no retrocede. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float Courage = 0.5f;
+	/** Celo: 0 el que se conforma con no haber visto nada, 1 el que lo comprueba todo y da parte de todo. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float Diligence = 0.5f;
+	/** Veterania: 0 el recluta que pregunta antes de moverse, 1 el que ya ha visto de todo. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float Experience = 0.5f;
+	/** La duda: 0 nada, 1 se ha parado a mirar, 2 espera lo que le diga el companero, 3 va a comprobarlo, 4 se encoge de hombros. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 DoubtStage = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	float DoubtT = 0.0f;
+	/** Lo que le ha tocado quedarse mirando esta vez (s) y lo mas que llego a subirle la sospecha mientras miraba. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	float DoubtGiven = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	float DoubtPeak = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 Stares = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 Shrugs = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 Asks = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 Checks = 0;
+	/** Tras encogerse de hombros, este rato no se conforma otra vez: la segunda va a mirar. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float ShrugMemoT = 0.0f;
+	/** Ha dicho por radio que va a comprobar algo y aun no ha dado el «sin novedad». */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	bool bCheckReported = false;
+	/** El ruido que va a mirar lo has hecho tu (una piedra, un paso): el perezoso puede no ir. Una orden o un tiro, no. */
+	bool bSoftNoise = false;
+	bool bSoftNext = false;
+	TWeakObjectPtr<ATarsisGuard> AskBuddy;
+	/** Lo que se queda mirando antes de decidir, segun su celo (y menos si ya esta escamado o la base en guardia). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	float StareFor() const;
+	/** Por debajo de esta sospecha, si ya no ve nada, se encoge de hombros. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	float ShrugBelow() const { return FMath::Lerp(0.8f, 0.42f, FMath::Clamp(Diligence, 0.0f, 1.0f)); }
+	/** Antes de ir a mirar se lo pregunta al companero (el cobarde, el novato). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	bool AsksFirst() const { return Courage < 0.45f || Experience < 0.2f; }
+	/** Dice por radio que va a comprobar algo, y luego que no era nada. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	bool ReportsChecks() const { return Diligence >= 0.6f; }
+	/** A lo oscuro entra solo. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	bool EntersDarkAlone() const { return Courage >= 0.6f; }
+	/** Ha oido algo que has hecho tu (una piedra, tus pasos). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Caracter")
+	void HearSoft(FVector Where) { bSoftNext = true; HearNoise(Where); bSoftNext = false; }
+	/** Pruebas: como si acabara de ver algo raro en Where, con la sospecha en M (0,3 a 1). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Caracter")
+	bool DebugDoubt(FVector Where, float M);
+	bool DoubtTick(float DeltaSeconds, APawn* Player, float V);
+	void DoubtGo();
+	// el miedo
+	/** Golpes que se ha llevado esta noche (aturdido, derribado, desarmado). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	int32 Hurts = 0;
+	/** 0 a 1: lo que pesa ahora mismo el miedo en lo que decide (lo calcula el director dos veces por segundo). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float Fear = 0.0f;
+	/** 0 nada, 1 retrocede hacia un companero, 2 corre a dar el aviso (sin radio), 3 se esconde. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 RetreatMode = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	FVector RetreatTo = FVector::ZeroVector;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	float RetreatT = 0.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 Retreats = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 Messages = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 Hides = 0;
+	/** Ya ha llegado a donde iba (junto al companero, o a su escondite). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	bool bRetreatThere = false;
+	float RetreatCoolT = 0.0f;
+	TWeakObjectPtr<ATarsisGuard> RetreatBuddy;
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	bool IsRetreating() const { return RetreatMode != 0; }
+	/** Empieza a retirarse (lo decide el director): a donde, con quien y como. */
+	void StartRetreat(int32 Mode, const FVector& Where, ATarsisGuard* Toward);
+	void EndRetreat();
+	bool RetreatTick(float DeltaSeconds, APawn* Player, float V);
+	bool FindHide(const FVector& Threat, FVector& Out) const;
+	// la memoria
+	/** Va en pareja porque ha habido un susto (no por la moral): hasta que se le pase PairMemoryT. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	bool bMemoryPair = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float PairMemoryT = 0.0f;
+	/** A quien sigue mientras va en pareja. */
+	TWeakObjectPtr<ATarsisGuard> PairLeader;
+	bool PairTick(float DeltaSeconds);
+	void EndPair();
+	/** Escamado: ha pasado algo hace poco (lo vio y lo perdio, va en pareja por un susto). Se le nota en el cuerpo. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	bool IsOnEdge() const { return GCharRule && (WaryT > 0.0f || PairMemoryT > 0.0f); }
+	float EdgeGlanceT = 0.0f;
+	void EdgeTick(float DeltaSeconds);
+	/** No entra solo: el sitio del registro que se ha saltado por estar a oscuras (pruebas). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 DarkRefusals = 0;
+	float DarkWaitT = 0.0f;
+
 	/** Nombre para los avisos («Ibarra»...). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis")
 	FString GuardName;
@@ -1210,7 +1332,7 @@ public:
 	/** Adónde va a mirar. */
 	UFUNCTION(BlueprintPure, Category = "Tarsis")
 	FVector NoiseSpot() const { return LastSeen; }
-	bool IsHeld() const { return HoldT > 0.0f; }
+	UFUNCTION(BlueprintPure, Category = "Tarsis") bool IsHeld() const { return HoldT > 0.0f; }
 	bool IsBusy() const { return bRepairing || bWaitBuddy || bEscort || BodyTarget != nullptr; }
 	void DarkChecked() { bDarkChecked = true; }
 	/** Se planta y espera a B (o Seconds, lo que llegue antes); B deja lo suyo y acude. Sin B, duda ese rato y entra solo. */

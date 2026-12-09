@@ -122,6 +122,25 @@ struct FTarsisTrap
 	bool bDead = false;
 };
 
+// tanda «IA de guardias mas humana»: el que ha dicho por radio que va a comprobar algo (la central espera su «sin
+// novedad») y la pregunta de uno a su companero («tu ves algo ahi?»)
+struct FTarsisCheckIn
+{
+	TWeakObjectPtr<class ATarsisGuard> G;
+	FVector Where = FVector::ZeroVector;
+	float T = 0.0f;
+	float Limit = 0.0f;
+	float AskT = 0.0f;
+	bool bAsked = false;
+	bool bExtended = false;
+};
+struct FTarsisAsk
+{
+	TWeakObjectPtr<class ATarsisGuard> Asker;
+	TWeakObjectPtr<class ATarsisGuard> Buddy;
+	float T = 0.0f;
+};
+
 // tanda F: un caido al que su compañero sale a buscar por su ronda
 struct FTarsisMiss
 {
@@ -5385,6 +5404,137 @@ public:
 	double GuardDuelCoolUntil = 0.0;
 	bool bFleeWarned = false;
 	float HostileCalmT = 0.0f;
+
+	// ---- tanda «IA de guardias mas humana» (09-12-2026, TarsisCaracter.cpp). Lo que pidio Andres el 5-12: que duden,
+	// se avisen por radio, se cubran entre ellos y se retiren, cada uno con su caracter. Encima de «Persona real» 4:
+	//   - LA DUDA (ATarsisGuard::DoubtTick): el que ve algo raro se para a mirar; luego se encoge de hombros, se lo
+	//     pregunta al companero o va a comprobarlo, segun su celo, su valor y su veterania (mision1.json).
+	//   - LA RADIO: el que cumple dice a la central que va a comprobar algo; la central espera su «sin novedad» y, si
+	//     no llega, pregunta por el y manda a otro. Sin radio, el apoyo se pide corriendo: un mensajero al que puedes
+	//     cortar el paso.
+	//   - LOS COMPANEROS: el companero mira y contesta; a lo oscuro no entra solo quien no tiene valor para ello; y tras
+	//     un susto van de dos en dos un rato (el de menos galones sigue al otro).
+	//   - EL MIEDO: en una alerta a tiros o a golpes, el que esta solo, golpeado o con la moral rota retrocede hacia los
+	//     suyos; sin nadie a quien ir, se esconde y, acorralado, se rinde.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	bool bCharRule = true;
+	/** Lo que tarda el companero en mirar y contestar, y hasta donde hay a quien preguntar (por radio; a voces, AskShout). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float AskSeconds = 2.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float AskRadius = 3000.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float AskShout = 1200.0f;
+	/** Lo que espera la central el «sin novedad» del que dijo que iba a comprobar algo (mas lo que tarde en llegar), y lo
+	 *  que espera su respuesta cuando pregunta por el. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float CheckInSeconds = 45.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float CheckInAnswer = 7.0f;
+	/** Miedo (0 a 1) a partir del cual se retira, y lo que tarda en poder volver a hacerlo. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float FearRetreat = 0.7f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float RetreatCooldown = 40.0f;
+	/** Lo que aguanta escondido antes de salir a mirar, y a que distancia se da por acorralado. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float HideSeconds = 25.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float CorneredDist = 450.0f;
+	/** Tras un susto, lo que van de dos en dos. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float PairMemorySeconds = 240.0f;
+	/** Dos avisos de guardias distintos en menos de esto: la central manda rondas en pareja. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	float PairOrderWindow = 150.0f;
+	/** Sitios a oscuras de mas, ademas de los interiores sin luz y las farolas rotas (para marcarlos a mano, y para las pruebas). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis|Caracter")
+	TArray<FVector> ExtraDarkSpots;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 Doubts = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 DoubtShrugs = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 DoubtAsks = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 DoubtConfirms = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 DoubtDenies = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 DoubtChecks = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 CheckInsOpened = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 CheckInsClosed = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 CheckInsMissed = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 CheckInDispatches = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 MessengersSent = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 MessagesDelivered = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 MessagesCut = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 RetreatsStarted = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 RetreatsJoined = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 HidesStarted = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 CornerSurrenders = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 MemoryPairs = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 PairOrders = 0;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
+	int32 DarkRefused = 0;
+	/** Cuantos han dicho que van a comprobar algo y aun no han dado el «sin novedad». */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	int32 CheckInsOpen() const { return CheckIns.Num(); }
+	/** El que corre ahora a dar el aviso (vacio si nadie). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	FString MessengerName() const;
+	/** A quien sigue (vacio si no va en pareja por un susto). */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	FString PairLeaderOf(const class ATarsisGuard* G) const;
+	/** Un sitio a oscuras de los que no se entra solo: bajo techo y sin luz, o donde falta una farola. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	bool IsDarkSpot(FVector P) const;
+	/** El miedo que tendria ahora mismo (0 a 1), por su caracter, su moral, los golpes y si esta solo. */
+	UFUNCTION(BlueprintPure, Category = "Tarsis|Caracter")
+	float FearOf(const class ATarsisGuard* G) const;
+	/** Pruebas: que se retire ya, si tiene a donde. Devuelve el modo (0 si no). */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Caracter")
+	int32 DebugRetreat(class ATarsisGuard* G);
+	/** Pruebas: dos van en pareja ya, como tras un susto. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Caracter")
+	bool DebugPair(class ATarsisGuard* A, class ATarsisGuard* B);
+	/** Pruebas: que la central pregunte ya por los que dijeron que iban a comprobar algo. */
+	UFUNCTION(BlueprintCallable, Category = "Tarsis|Caracter")
+	void DebugCheckInsDue() { for (FTarsisCheckIn& C : CheckIns) C.T = C.Limit; }
+	void GuardDoubts(class ATarsisGuard* G, int32 Step);
+	bool DoubtAsk(class ATarsisGuard* G);
+	bool DarkEntry(class ATarsisGuard* G, const FVector& P);
+	void GuardRetreats(class ATarsisGuard* G, int32 Step);
+	void GuardCornered(class ATarsisGuard* G);
+	void SendMessenger(class ATarsisGuard* G);
+	void MessageDelivered(class ATarsisGuard* G, class ATarsisGuard* To);
+	bool PairForMemory(class ATarsisGuard* A, class ATarsisGuard* B, float Seconds, bool bSay = true);
+	void PairOrder();
+	void CharTick(float DeltaSeconds);
+	/** Lo que va en el «{0}» de la frase que diga el proximo guardia (el nombre del companero). */
+	FString VoiceArg;
+	/** La frase de esta tanda, tal cual sale si mision1.json no la trae (nullptr si la frase no es de esta tanda). */
+	static const TCHAR* CharVoiceText(const FString& Key);
+	TArray<FTarsisCheckIn> CheckIns;
+	TArray<FTarsisAsk> DoubtQuestions;
+	TWeakObjectPtr<class ATarsisGuard> Messenger;
+	TWeakObjectPtr<class ATarsisGuard> MessengerTo;
+	float CharPollT = 0.0f;
+	double LastDoubtReportAt = -1e9;
+	FString LastDoubtReporter;
 
 	// ---- 3: el Clamor (TarsisClamor.cpp). El momento unico de la noche: lo de abajo clama y toda la base lo oye.
 	// La Fuente es la que da la luz a Tarsis («me la quitaron para dar luz a otros»; «cuando apagan el generador no me

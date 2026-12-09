@@ -570,6 +570,7 @@ void ATarsisGuard::GestureTick(float DeltaSeconds)
 	// tiene su peso y su dirección suavizada: de un gesto a otro (tender la mano -> leer) el brazo va, no salta.
 	static const FName NAlto(TEXT("alto")), NPapeles(TEXT("papeles")), NLeer(TEXT("leer")), NPase(TEXT("pase")), NLona(TEXT("lona")), NManos(TEXT("manos"));
 	static const FName NSusto(TEXT("susto")), NRadio(TEXT("radio"));   // tanda «Persona real» 4
+	static const FName NOtear(TEXT("otear")), NHombros(TEXT("hombros")), NSenalar(TEXT("senalar"));   // tanda «IA de guardias mas humana»
 	if (!Pose) return;
 	if (GestureLeft > 0.0f) GestureLeft -= DeltaSeconds;
 	// tanda «Que tus actos cuenten»: plantado y mosqueado (te ha pedido los papeles) tambien gesticula
@@ -578,7 +579,9 @@ void ATarsisGuard::GestureTick(float DeltaSeconds)
 	// manos arriba (interrogado): es justo mientras esta aturdido
 	// tanda «Persona real» 4: el respingo y la mano a la radio son de la alerta: no esperan a que este tranquilo
 	const bool bOn = GestureLeft > 0.0f && (bCalm || (Gesture == NManos && State != ETarsisGuardState::Down)
-		|| (Gesture == NSusto && StartleT > 0.0f) || (Gesture == NRadio && RadioBusyT > 0.0f));
+		|| (Gesture == NSusto && StartleT > 0.0f) || (Gesture == NRadio && RadioBusyT > 0.0f)
+		// la duda se le ve: parado y mosqueado, otea, se encoge de hombros o senala
+		|| ((Gesture == NOtear || Gesture == NHombros || Gesture == NSenalar) && State == ETarsisGuardState::Suspicious && StunT <= 0.0f && GetVelocity().Size2D() < 45.0f));
 	if (!bOn && ArmW[0] <= 0.0f && ArmW[1] <= 0.0f && FMath::Abs(GestureHead) < 0.05f && FMath::Abs(GestureLean) < 0.05f)
 	{
 		GestureW = 0.0f;
@@ -631,6 +634,37 @@ void ATarsisGuard::GestureTick(float DeltaSeconds)
 			Want[1][0] = FVector(0.35f, -0.25f, -0.9f);
 			Want[1][1] = FVector(0.2f, 0.45f, 0.87f);
 			HeadPitch = 9.0f;
+		}
+		else if (Gesture == NOtear)
+		{
+			// la mano izquierda de visera sobre los ojos y el cuerpo algo echado adelante: intenta ver que es aquello
+			bUse[1] = true;
+			Want[1][0] = FVector(0.55f, -0.6f, 0.3f);
+			Want[1][1] = FVector(0.1f, 0.8f, 0.55f);
+			SpineLean = 6.0f;
+			HeadPitch = -3.0f;
+		}
+		else if (Gesture == NHombros)
+		{
+			// «bah»: la izquierda sale hacia fuera con la palma arriba y cae, y la cabeza se ladea atras
+			const float S = FMath::Clamp(FMath::Sin(FMath::Min(GestureT, 1.2f) * 2.6f), 0.0f, 1.0f);
+			bUse[1] = true;
+			Want[1][0] = FVector(0.15f, -0.5f, -0.82f);
+			Want[1][1] = FMath::Lerp(FVector(0.55f, -0.2f, -0.2f), FVector(0.45f, -0.8f, 0.4f), S);
+			SpineLean = -3.0f;
+			HeadPitch = -5.0f * S;
+		}
+		else if (Gesture == NSenalar)
+		{
+			// senala el sitio con el brazo de ese lado, tendido
+			FVector D = GestureDir - GetActorLocation();
+			D.Z = 0.0f;
+			D = D.IsNearlyZero() ? GetActorForwardVector() : D.GetSafeNormal();
+			const FVector L(D | GetActorForwardVector(), D | GetActorRightVector(), 0.0f);
+			const int32 Side = L.Y > 0.25f ? 0 : 1;   // la izquierda, que no lleva el fusil, salvo que quede muy a la derecha
+			bUse[Side] = true;
+			Want[Side][0] = L * 0.92f + FVector(0.0f, 0.0f, 0.05f);
+			Want[Side][1] = L * 0.97f + FVector(0.0f, 0.0f, 0.12f);
 		}
 		else if (Gesture == NPapeles)
 		{
@@ -931,6 +965,7 @@ void ATarsisGuard::HearNoise(const FVector& Where)
 		Meter = FMath::Max(Meter, 0.6f);
 		SetState(ETarsisGuardState::Suspicious);
 		bInvestigate = true;
+		bSoftNoise = false;
 		UpdateMark();
 		return;
 	}
@@ -940,6 +975,7 @@ void ATarsisGuard::HearNoise(const FVector& Where)
 	Meter = FMath::Max(Meter, 0.5f);
 	SetState(ETarsisGuardState::Suspicious);
 	bInvestigate = true;
+	bSoftNoise = bSoftNext;   // una piedra o tus pasos (HearSoft): el mas perezoso puede no ir. Una orden, no
 	UpdateMark();   // el «?» de un ruido sale azulado: te ha oído, no te ha visto
 }
 
@@ -963,6 +999,9 @@ void ATarsisGuard::KnockOut()
 	State = ETarsisGuardState::Down;
 	StateT = 0.0f;
 	DownT = KnockOutTime;
+	++Hurts;   // tanda «IA de guardias mas humana»: de esta se acuerda
+	DoubtStage = 0;
+	if (RetreatMode != 0) EndRetreat();
 	// tanda «Persona real»: con la regla puesta duerme lo suyo (SleepSeconds), con un margen al azar, y mas con dardo o
 	// somnifero (lo deja dicho quien lo duerme, en SleepMulNext y bDrugNext); sin ella, los KnockOutTime de siempre
 	WakeStage = 0;
@@ -1062,6 +1101,12 @@ void ATarsisGuard::Recover()
 	UnseenT = 0.0f;
 	StartleT = RadioBusyT = WaryT = 0.0f;   // tanda «Persona real» 4
 	bSawMan = false;
+	// tanda «IA de guardias mas humana»
+	ShrugMemoT = RetreatCoolT = PairMemoryT = 0.0f;
+	bCheckReported = false;
+	Hurts = 0;
+	if (RetreatMode != 0) EndRetreat();
+	if (bMemoryPair) EndPair();
 	bSearchPlanned = false;
 	BeamCallT = 0.0f;
 	StopRagdoll(false);   // tanda C
@@ -1416,6 +1461,13 @@ void ATarsisGuard::SetState(ETarsisGuardState NewState)
 	bSearchPlanned = false;
 	if (NewState == ETarsisGuardState::Alert || NewState == ETarsisGuardState::Down) StartleT = 0.0f;
 	if (NewState == ETarsisGuardState::Patrol) bSawMan = false;
+	// tanda «IA de guardias mas humana»: cada sospecha empieza por pararse a mirar, y la retirada es cosa de la alerta
+	if (NewState != ETarsisGuardState::Alert && RetreatMode != 0) EndRetreat();
+	DoubtStage = (GCharRule && NewState == ETarsisGuardState::Suspicious && !bTowerSentry && !bAlly) ? 1 : 0;
+	DoubtT = 0.0f;
+	DoubtPeak = Meter;
+	AskBuddy = nullptr;
+	if (NewState != ETarsisGuardState::Suspicious) bSoftNoise = false;
 	State = NewState;
 	StateT = 0.0f;
 	bRepairing = false;
@@ -2046,6 +2098,13 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 	// sobresalto, no hace otra cosa: clavado, mirandote
 	if (WaryT > 0.0f) WaryT -= DeltaSeconds;
 	if (RadioBusyT > 0.0f) RadioBusyT -= DeltaSeconds;
+	// tanda «IA de guardias mas humana» (TarsisCaracter.cpp): lo que le dura haberse conformado, haberse retirado e ir
+	// en pareja; y, escamado, las miradas atras
+	if (ShrugMemoT > 0.0f) ShrugMemoT -= DeltaSeconds;
+	if (RetreatCoolT > 0.0f) RetreatCoolT -= DeltaSeconds;
+	if (PairMemoryT > 0.0f) PairMemoryT -= DeltaSeconds;
+	if (bMemoryPair && PairMemoryT <= 0.0f) EndPair();
+	EdgeTick(DeltaSeconds);
 	if (StartleT > 0.0f && HumanStartleTick(DeltaSeconds, Player, V)) return;
 
 	if (bTowerSentry)
@@ -2103,6 +2162,7 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 			else Walk(ErrandLoc, WalkSpeed);
 			break;
 		}
+		if (bMemoryPair && PairTick(DeltaSeconds)) break;   // tras un susto, de dos en dos: va detras del otro
 		const FVector& P = PatrolPoints[PointIndex];
 		if (Near2D(P, 60.0f))
 		{
@@ -2118,6 +2178,7 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 	case ETarsisGuardState::Suspicious:
 		// se para, mira hacia donde vio algo y, si sigue, se acerca despacio
 		if (Meter >= 1.0f) { if (!HumanStartle(Player)) SetState(ETarsisGuardState::Alert); break; }
+		if (DoubtTick(DeltaSeconds, Player, V)) break;   // la duda: mirar, y luego conformarse, preguntar o ir (TarsisCaracter.cpp)
 		// primero se para y se vuelve hacia allí con calma (la cabeza se adelanta: LookTick); luego va
 		if (StateT < 1.4f)
 		{
@@ -2151,6 +2212,7 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 		if (Meter <= 0.0f && StateT > 3.0f) SetState(ETarsisGuardState::Return);
 		break;
 	case ETarsisGuardState::Alert:
+		if (RetreatTick(DeltaSeconds, Player, V)) break;   // con miedo no carga: retrocede, corre a avisar o se esconde
 		if (ArmedTick(DeltaSeconds, Player, V)) break;   // tanda 37: con fusil no se corre a por nadie (y decide el cuando detenerte)
 		if (Player && V > 0.0f && FVector::Dist2D(GetActorLocation(), Player->GetActorLocation()) < CatchDistance)
 		{
@@ -2172,6 +2234,7 @@ void ATarsisGuard::Tick(float DeltaSeconds)
 	case ETarsisGuardState::Return:
 	{
 		if (Meter > 0.3f) { SetState(ETarsisGuardState::Suspicious); break; }
+		if (bMemoryPair && PairTick(DeltaSeconds)) break;
 		// vuelve al punto de ronda más cercano
 		int32 Best = 0;
 		float BestD = TNumericLimits<float>::Max();

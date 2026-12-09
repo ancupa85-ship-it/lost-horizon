@@ -115,7 +115,8 @@ void ATarsisGuard::RifleTick(float DeltaSeconds)
 	}
 	RifleAimW = FMath::FInterpConstantTo(RifleAimW, bRifleAim ? 1.0f : 0.0f, DeltaSeconds, 4.0f);
 	// tanda M: de ronda, reposo bajo; mosqueado o buscando, a la cadera (sube rapido, baja despacio)
-	const bool bLow = bRifleLowRule && State == ETarsisGuardState::Patrol && !bRifleAim;
+	// tanda «IA de guardias mas humana»: escamado (acaba de pasar algo) no lo lleva bajo: a la cadera, listo
+	const bool bLow = bRifleLowRule && State == ETarsisGuardState::Patrol && !bRifleAim && !IsOnEdge();
 	RifleLowW = FMath::FInterpConstantTo(RifleLowW, bLow ? 1.0f : 0.0f, DeltaSeconds, bLow ? 0.8f : 3.0f);
 	// tanda C: andando, el torso deja pasar mas de la locomocion y el fusil se mece con el paso (sin maniqui rigido)
 	const float Speed = GetVelocity().Size2D();
