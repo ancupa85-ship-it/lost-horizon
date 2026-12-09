@@ -130,6 +130,12 @@ lee en pantalla y la voz dice «oye» (u «oiga»).
 Las voces se hacen con `tools/sonido/doblaje.py todo --seguir --al-juego` (solo genera las que faltan). Salen de la voz
 de Andrés: **se quedan en el PC**, ni a git ni a Drive.
 
+Hechas el 09-12-2026: 117 voces (16 frases de siete guardias y cinco de la central). Como no se pueden escuchar todas,
+`tools/sonido/repasar_voces.py` las transcribe con Whisper y las compara con el texto: 107 dicen justo lo escrito y las
+otras diez se diferencian en un nombre propio o una palabra («Ibarra» lo oye «y barra», «cubridme» «cubrime»). A 20
+que repetían el final («Voy contigo. Voy contigo.») se les cortó la cola, y seis que salieron mal dichas se repitieron
+con otra semilla. Para oírlas: `C:\LostHorizon\audio-libre\doblaje_caracter.html` (`doblaje.py hoja --caracter`).
+
 ## Escenas del F1
 
 En ESCENAS DE UN CLIC, las siete que empiezan por «GUARDIAS»:
