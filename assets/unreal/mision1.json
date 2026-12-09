@@ -317,13 +317,19 @@
     "surrender_fact": "lobato_disparo",
     "papers_rule": 0,
     "sleep_seconds": 400.0,
-    "temper": 1.25
+    "temper": 1.25,
+    "courage": 0.1,
+    "diligence": 0.1,
+    "experience": 0.6
    },
    "Carmona": {
     "morale_base": 60.0,
     "surrender_rule": 1,
     "sleep_seconds": 350.0,
-    "temper": 1.15
+    "temper": 1.15,
+    "courage": 0.35,
+    "diligence": 0.35,
+    "experience": 0.45
    },
    "Peris": {
     "morale_base": 62.0,
@@ -332,7 +338,10 @@
      "Vega"
     ],
     "sleep_seconds": 320.0,
-    "temper": 1.05
+    "temper": 1.05,
+    "courage": 0.4,
+    "diligence": 0.5,
+    "experience": 0.4
    },
    "Ibarra": {
     "morale_base": 85.0,
@@ -342,7 +351,10 @@
     ],
     "papers_rule": 2,
     "sleep_seconds": 210.0,
-    "temper": 0.7
+    "temper": 0.7,
+    "courage": 0.9,
+    "diligence": 0.9,
+    "experience": 0.95
    },
    "Moya": {
     "morale_base": 80.0,
@@ -351,14 +363,20 @@
      "Ibarra"
     ],
     "sleep_seconds": 240.0,
-    "temper": 0.8
+    "temper": 0.8,
+    "courage": 0.8,
+    "diligence": 0.6,
+    "experience": 0.8
    },
    "Vega": {
     "hostage_ties": [
      "Peris"
     ],
     "sleep_seconds": 270.0,
-    "temper": 0.9
+    "temper": 0.9,
+    "courage": 0.65,
+    "diligence": 0.7,
+    "experience": 0.6
    },
    "Sanz": {
     "hostage_ties": [
@@ -367,11 +385,17 @@
     "gate_for": "Lobato",
     "papers_rule": 2,
     "sleep_seconds": 300.0,
-    "temper": 1.0
+    "temper": 1.0,
+    "courage": 0.5,
+    "diligence": 0.95,
+    "experience": 0.5
    },
    "Ramos": {
     "sleep_seconds": 420.0,
-    "temper": 1.4
+    "temper": 1.4,
+    "courage": 0.3,
+    "diligence": 0.8,
+    "experience": 0.05
    }
   },
   "montaje": {
@@ -2121,7 +2145,84 @@
   "pro_m_paso": "Paso.",
   "pro_m_quiero": "Quiero.",
   "pro_m_noquiero": "No quiero.",
-  "pro_m_mas": "Dos mas."
+  "pro_m_mas": "Dos mas.",
+  "radio_aguardo": "Recibido, {0}. De parte cuando acabes.",
+  "radio_enterado": "Enterado, {0}.",
+  "radio_novedades": "{0}, aqui Central. Novedades? ... {0}, responda.",
+  "radio_nocontesta": "{0} no contesta. {1}, acercate a ver. Los demas, atentos.",
+  "radio_nocontesta_solo": "{0} no contesta. Todos atentos.",
+  "radio_parejas": "Atencion todos: van dos avisos seguidos. Rondas en pareja hasta nueva orden.",
+  "ensena_duda": "DUDA\nHa visto algo y no sabe que. Unos se encogen de hombros, otros vienen a mirar, otros preguntan al companero.",
+  "ensena_comprueba": "AVISA A LA CENTRAL\nHa dicho que va a comprobar algo. Si no vuelve a dar parte, la central preguntara por el.",
+  "ensena_nocontesta": "NO HA DADO PARTE\nLa central manda a otro a ver que le ha pasado.",
+  "ensena_mensajero": "SIN RADIO, A LA CARRERA\nNo puede pedir apoyo: va a buscarlo en persona. Si no llega, nadie se entera.",
+  "ensena_mensajero_cortado": "EL AVISO NO HA LLEGADO\nLo has parado por el camino: nadie mas sabe donde estas.",
+  "ensena_retirada": "SE RETIRA\nSolo y con miedo no carga contra ti: retrocede hacia los suyos. Volvera acompanado.",
+  "ensena_parejas": "DE DOS EN DOS\nDespues del susto patrullan en pareja un rato. Quedan rondas sin cubrir.",
+  "ensena_nosolo": "NO ENTRA SOLO\nA lo oscuro no entra sin companero: lo espera en el borde, con la linterna.",
+  "voz_bah": "Bah. No es nada.",
+  "voz_mirar": "Voy a mirar.",
+  "voz_compruebo": "Central, voy a comprobar una cosa. Ahora doy parte.",
+  "voz_sinnovedad": "Central, nada. Falsa alarma.",
+  "voz_sigo": "Central, sigo en ello. Ahora doy parte.",
+  "voz_pregunta": "{0}, tu ves algo por ahi?",
+  "voz_confirmo": "Si. Ahi hay algo. Voy contigo.",
+  "voz_niego": "Yo no veo nada.",
+  "voz_nosolo": "Ahi dentro no entro yo solo.",
+  "voz_retirada": "Me retiro! Cubridme!",
+  "voz_avisar": "No hay radio! Voy a dar el aviso!",
+  "voz_aviso": "Intruso! Hay un intruso! Conmigo, vamos!",
+  "voz_juntos": "Vamos juntos un rato.",
+  "voz_escondido": "No te acerques! No te acerques!",
+  "voz_cubro": "Entra tu. Yo te cubro.",
+  "voz_vuelvo": "Ya estoy con vosotros. Por donde?",
+  "voz_bah_ibarra": "Nada. Pero no me gusta.",
+  "voz_mirar_ibarra": "Eso lo compruebo yo.",
+  "voz_compruebo_ibarra": "Central, Ibarra. Compruebo un movimiento. Dos minutos.",
+  "voz_sinnovedad_ibarra": "Central, Ibarra. Nada. Sigo la ronda.",
+  "voz_confirmo_ibarra": "Lo veo. Quieto ahi: voy yo.",
+  "voz_niego_ibarra": "Ahi no hay nada. Los ojos abiertos y a tu ronda.",
+  "voz_avisar_ibarra": "Sin radio. Voy a por gente: de aqui no sale.",
+  "voz_aviso_ibarra": "Intruso dentro. Los dos conmigo. Ya.",
+  "voz_juntos_ibarra": "Desde ahora, de dos en dos. Conmigo.",
+  "voz_cubro_ibarra": "Entro yo. Tu cubre la puerta.",
+  "voz_bah_moya": "Nada. La noche, que engana.",
+  "voz_mirar_moya": "Vamos a ver que es eso.",
+  "voz_compruebo_moya": "Central, Moya. Miro una cosa y vuelvo.",
+  "voz_sinnovedad_moya": "Central, nada. Sigo.",
+  "voz_confirmo_moya": "Si que hay algo, si. Vamos los dos.",
+  "voz_niego_moya": "Nada, hombre. Tranquilo.",
+  "voz_juntos_moya": "Ven conmigo. Cuatro ojos ven mas.",
+  "voz_bah_vega": "Nada. Un gato, seguro.",
+  "voz_mirar_vega": "Ahi se ha movido algo. Voy.",
+  "voz_compruebo_vega": "Central, Vega. Voy a echar un ojo a una cosa. Ahora os digo.",
+  "voz_sinnovedad_vega": "Central, nada de nada. Sigo.",
+  "voz_niego_vega": "Yo no veo nada. Estas viendo fantasmas.",
+  "voz_retirada_vega": "Me repliego! Cubridme!",
+  "voz_bah_sanz": "Sin novedad. Sigo.",
+  "voz_mirar_sanz": "Movimiento. Procedo a comprobar.",
+  "voz_compruebo_sanz": "Central, aqui Sanz. Dejo el puesto para una comprobacion. Dare novedades.",
+  "voz_sinnovedad_sanz": "Central, Sanz. Comprobado: sin novedad. Vuelvo al puesto.",
+  "voz_pregunta_sanz": "{0}, confirmeme un movimiento en mi sector.",
+  "voz_bah_peris": "No... no es nada. Creo.",
+  "voz_mirar_peris": "Voy a mirar. Solo mirar.",
+  "voz_pregunta_peris": "{0}... ahi hay alguien, o soy yo?",
+  "voz_nosolo_peris": "Yo solo ahi no me meto.",
+  "voz_retirada_peris": "No puedo solo! Me repliego!",
+  "voz_bah_carmona": "Nada. Y si lo hay, que lo vea otro.",
+  "voz_mirar_carmona": "A ver que hay ahi... con lo bien que estaba yo.",
+  "voz_pregunta_carmona": "{0}, tu has visto eso, o lo he visto yo solo?",
+  "voz_retirada_carmona": "Atras, atras! Cubridme!",
+  "voz_bah_lobato": "Bah. Sombras. Yo no he visto nada.",
+  "voz_mirar_lobato": "Ya voy, ya voy... A ver que es.",
+  "voz_pregunta_lobato": "{0}, mira tu ahi, anda. Me ha parecido ver algo.",
+  "voz_niego_lobato": "Yo no veo nada. Ni ganas.",
+  "voz_nosolo_lobato": "Ahi no entro yo solo ni loco.",
+  "voz_retirada_lobato": "Yo me voy! Que venga otro!",
+  "voz_avisar_lobato": "No da senal! Yo voy a por alguien!",
+  "voz_juntos_lobato": "Yo voy contigo. Solo no sigo.",
+  "voz_escondido_lobato": "Dejame! Yo no he visto nada!",
+  "voz_cubro_lobato": "Entra tu, que yo vigilo desde aqui."
  },
  "datos": [
   {

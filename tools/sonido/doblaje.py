@@ -255,13 +255,7 @@ def frases(g):
     import generar_voces as V
     if g == 'central':
         return [(k, t, True) for k, t in V.FRASES_CENTRAL.items()]
-    out = []
-    for k, (texto, por_radio) in V.FRASES.items():
-        suyas = V.PERSONALES.get(g, {}).get(k)
-        out.append((k, suyas[0] if suyas else texto, por_radio))
-        if suyas:
-            out.append((k + '_2', suyas[1], por_radio))
-    return out
+    return V.frases_de(g)
 
 
 def decir(modelo, g, lista, al_juego=False, seguir=False):

@@ -55,6 +55,25 @@ FRASES = {
     'intruso': ('Central, intruso a la vista. Mandad apoyo.', True),
     'seque': ('Sé que estás ahí. Sal despacio.', False),
     'nadie_visto': ('Nada... Pero aquí había alguien.', False),
+    # tanda «IA de guardias más humana» (09-12-2026, TarsisCaracter.cpp): la duda, el parte de «voy a comprobarlo», el
+    # compañero al que se pregunta, el miedo y las parejas. {0} es el nombre del compañero: se lee en pantalla; la voz
+    # dice «oye» (o «oiga», el que trata de usted)
+    'bah': ('Bah. No es nada.', False),
+    'mirar': ('Voy a mirar.', False),
+    'compruebo': ('Central, voy a comprobar una cosa. Ahora doy parte.', True),
+    'sinnovedad': ('Central, nada. Falsa alarma.', True),
+    'sigo': ('Central, sigo en ello. Ahora doy parte.', True),
+    'pregunta': ('{0}, ¿tú ves algo por ahí?', False),
+    'confirmo': ('Sí. Ahí hay algo. Voy contigo.', False),
+    'niego': ('Yo no veo nada.', False),
+    'nosolo': ('Ahí dentro no entro yo solo.', False),
+    'retirada': ('¡Me retiro! ¡Cubridme!', False),
+    'avisar': ('¡No hay radio! ¡Voy a dar el aviso!', False),
+    'aviso': ('¡Intruso! ¡Hay un intruso! ¡Conmigo, vamos!', False),
+    'juntos': ('Vamos juntos un rato.', False),
+    'escondido': ('¡No te acerques! ¡No te acerques!', False),
+    'cubro': ('Entra tú. Yo te cubro.', False),
+    'vuelvo': ('Ya estoy con vosotros. ¿Por dónde?', False),
 }
 # la central, por radio (voz_central_<clave>): el texto en pantalla lleva el nombre del guardia; la voz, no
 CENTRAL = ('-6%', '0.98')
@@ -68,6 +87,12 @@ FRASES_CENTRAL = {
     'clamor': 'A todas las unidades: ha sido el generador. Seguid en vuestros puestos. Repito: ha sido el generador.',
     # «Persona real» 4: el parte que se corta a media frase (lo has callado antes de que acabara)
     'nocopio': 'Aquí Central. No le he copiado. Repita. ... Responda.',
+    # tanda «IA de guardias más humana»: el que dice que va a comprobar algo, y lo que pasa si no vuelve a dar parte
+    'aguardo': 'Recibido. Dé parte cuando acabe.',
+    'enterado': 'Enterado.',
+    'novedades': 'Aquí Central. ¿Novedades? ... Responda.',
+    'nocontesta': 'No contesta. Que se acerque alguien a ver. Los demás, atentos.',
+    'parejas': 'Atención todos: van dos avisos seguidos. Rondas en pareja hasta nueva orden.',
 }
 # guardia -> (tono, velocidad): un sargento grave y lento, un cuartelero joven y deprisa...
 GUARDIAS = {
@@ -158,6 +183,104 @@ PERSONALES = {
 }
 
 
+# tanda «IA de guardias más humana» (09-12-2026): lo que dice cada uno cuando duda, cuando avisa y cuando tiene miedo.
+# De estas hay una por guardia (voz_<guardia>_<frase>.wav); el que no tiene la suya dice la de todos.
+CLAVES_CARACTER = ('bah', 'mirar', 'compruebo', 'sinnovedad', 'sigo', 'pregunta', 'confirmo', 'niego', 'nosolo', 'retirada',
+                   'avisar', 'aviso', 'juntos', 'escondido', 'cubro', 'vuelvo')
+PROPIAS = {
+    # el sargento: lo comprueba todo, da parte de todo y no retrocede
+    'ibarra': {'bah': 'Nada. Pero no me gusta.',
+               'mirar': 'Eso lo compruebo yo.',
+               'compruebo': 'Central, Ibarra. Compruebo un movimiento. Dos minutos.',
+               'sinnovedad': 'Central, Ibarra. Nada. Sigo la ronda.',
+               'confirmo': 'Lo veo. Quieto ahí: voy yo.',
+               'niego': 'Ahí no hay nada. Los ojos abiertos y a tu ronda.',
+               'avisar': 'Sin radio. Voy a por gente: de aquí no sale.',
+               'aviso': 'Intruso dentro. Los dos conmigo. Ya.',
+               'juntos': 'Desde ahora, de dos en dos. Conmigo.',
+               'cubro': 'Entro yo. Tú cubre la puerta.'},
+    # Moya: el cabo, cansado, sin prisa
+    'moya': {'bah': 'Nada. La noche, que engaña.',
+             'mirar': 'Vamos a ver qué es eso.',
+             'compruebo': 'Central, Moya. Miro una cosa y vuelvo.',
+             'sinnovedad': 'Central, nada. Sigo.',
+             'confirmo': 'Sí que hay algo, sí. Vamos los dos.',
+             'niego': 'Nada, hombre. Tranquilo.',
+             'juntos': 'Ven conmigo. Cuatro ojos ven más.'},
+    # Vega: tranquilo, de pueblo
+    'vega': {'bah': 'Nada. Un gato, seguro.',
+             'mirar': 'Ahí se ha movido algo. Voy.',
+             'compruebo': 'Central, Vega. Voy a echar un ojo a una cosa. Ahora os digo.',
+             'sinnovedad': 'Central, nada de nada. Sigo.',
+             'niego': 'Yo no veo nada. Estás viendo fantasmas.',
+             'retirada': '¡Me repliego! ¡Cubridme!'},
+    # Sanz: de reglamento, todo por radio
+    'sanz': {'bah': 'Sin novedad. Sigo.',
+             'mirar': 'Movimiento. Procedo a comprobar.',
+             'compruebo': 'Central, aquí Sanz. Dejo el puesto para una comprobación. Daré novedades.',
+             'sinnovedad': 'Central, Sanz. Comprobado: sin novedad. Vuelvo al puesto.',
+             'pregunta': '{0}, confírmeme un movimiento en mi sector.'},
+    # Peris: joven y nervioso; pregunta antes de ir
+    'peris': {'bah': 'No... no es nada. Creo.',
+              'mirar': 'Voy a mirar. Solo mirar.',
+              'pregunta': '{0}... ¿ahí hay alguien, o soy yo?',
+              'nosolo': 'Yo solo ahí no me meto.',
+              'retirada': '¡No puedo solo! ¡Me repliego!'},
+    # Carmona: el del mus, socarrón; si hay algo, que lo vea otro
+    'carmona': {'bah': 'Nada. Y si lo hay, que lo vea otro.',
+                'mirar': 'A ver qué hay ahí... con lo bien que estaba yo.',
+                'pregunta': '{0}, ¿tú has visto eso, o lo he visto yo solo?',
+                'retirada': '¡Atrás, atrás! ¡Cubridme!'},
+    # Lobato: ni ve ni quiere ver; el primero en irse
+    'lobato': {'bah': 'Bah. Sombras. Yo no he visto nada.',
+               'mirar': 'Ya voy, ya voy... A ver qué es.',
+               'pregunta': '{0}, mira tú ahí, anda. Me ha parecido ver algo.',
+               'niego': 'Yo no veo nada. Ni ganas.',
+               'nosolo': 'Ahí no entro yo solo ni loco.',
+               'retirada': '¡Yo me voy! ¡Que venga otro!',
+               'avisar': '¡No da señal! ¡Yo voy a por alguien!',
+               'juntos': 'Yo voy contigo. Solo no sigo.',
+               'escondido': '¡Déjame! ¡Yo no he visto nada!',
+               'cubro': 'Entra tú, que yo vigilo desde aquí.'},
+}
+# los que nunca las dicen: el centinela no baja de la torre y Ramos, esa noche, no es de la guardia
+SIN_CARACTER = ('centinela', 'ramos')
+
+
+def texto_de(g, k, texto):
+    """Lo que dice ese guardia en esa frase: la suya si la tiene (las personales tienen dos; esta es la primera)."""
+    suyas = PERSONALES.get(g, {}).get(k)
+    return suyas[0] if suyas else PROPIAS.get(g, {}).get(k, texto)
+
+
+def hablado(g, texto):
+    """La frase tal como se dice: el nombre del compañero ({0}) solo sale en pantalla."""
+    return texto.replace('{0}', 'Oiga' if g in ('sanz', 'ramos') else 'Oye')
+
+
+def frases_de(g):
+    """(clave, texto, por radio) de todo lo que dice ese guardia, con sus palabras."""
+    out = []
+    for k, (texto, por_radio) in FRASES.items():
+        if k in CLAVES_CARACTER and g in SIN_CARACTER:
+            continue
+        out.append((k, hablado(g, texto_de(g, k, texto)), por_radio))
+        if PERSONALES.get(g, {}).get(k):
+            out.append((k + '_2', PERSONALES[g][k][1], por_radio))
+    return out
+
+
+def textos_caracter():
+    """voz_<frase> (la de todos) y voz_<frase>_<guardia> (la suya) de la tanda «IA de guardias más humana», en ASCII."""
+    out = {}
+    for k in CLAVES_CARACTER:
+        out['voz_%s' % k] = ascii_hud(FRASES[k][0])
+    for g, frases in PROPIAS.items():
+        for k, t in frases.items():
+            out['voz_%s_%s' % (k, g)] = ascii_hud(t)
+    return out
+
+
 def ascii_hud(s):
     """El texto como va en pantalla: sin tildes ni signos de apertura (la letra del HUD no los lleva)."""
     import unicodedata
@@ -243,6 +366,7 @@ if __name__ == '__main__':
         with open(ruta, encoding='utf-8', newline='') as fh:
             m = json.loads(fh.read())
         nuevos = textos_personales()
+        nuevos.update(textos_caracter())
         cambian = sum(1 for k, v in nuevos.items() if m['textos'].get(k) != v)
         m['textos'].update(nuevos)
         with open(ruta, 'w', encoding='utf-8', newline='') as fh:
@@ -262,12 +386,7 @@ if __name__ == '__main__':
     # cada frase de cada guardia: (nombre del wav, texto, por radio). Las personales, con sus palabras y dos de cada
     dichas = {}
     for g in GUARDIAS:
-        dichas[g] = []
-        for k, (texto, por_radio) in FRASES.items():
-            suyas = PERSONALES.get(g, {}).get(k)
-            dichas[g].append((k, suyas[0] if suyas else texto, por_radio))
-            if suyas:
-                dichas[g].append((k + '_2', suyas[1], por_radio))
+        dichas[g] = frases_de(g)
     for g, (tono, vel) in GUARDIAS.items():
         for k, texto, _ in dichas[g]:
             lista.append({'ruta': os.path.join(tmp, '%s_%s.wav' % (g, k)), 'texto': texto, 'tono': tono, 'vel': vel})
