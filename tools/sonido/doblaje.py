@@ -25,6 +25,7 @@ de escucha (doblaje.html) que pone cada voz nueva al lado de la de ahora (la del
     $PY tools/sonido/doblaje.py todo --seguir            (sigue donde se quedó: no repite las que ya están)
     $PY tools/sonido/doblaje.py al-juego                 (copia lo hecho a assets/unreal/sonidos)
     $PY tools/sonido/doblaje.py hoja                     (rehace la hoja de escucha con lo que haya)
+    $PY tools/sonido/doblaje.py hoja --caracter          (la hoja, solo con las frases de la tanda «IA de guardias más humana»)
 
 Las grabaciones de Andres se buscan en C:\\LostHorizon\\voz-andres y en C:\\LostHorizon\\audio-libre\\voz (wav, m4a, mp3...).
 Son suyas y para esto: no van a git ni a Drive.
@@ -327,7 +328,11 @@ def hoja():
         hechas = sorted(f for f in os.listdir(d) if f.endswith('.wav')) if os.path.isdir(d) else []
         if not hechas:
             continue
-        if len(hechas) > 12:      # con todo hecho la hoja pesaría 20 MB: de cada uno, sus siete frases propias (y la central entera)
+        if '--caracter' in sys.argv:     # solo las de la tanda «IA de guardias más humana» (y las cinco de la central)
+            hechas = [f for f in hechas if f[len('voz_%s_' % g):-4] in (V.CLAVES_CARACTER + ('aguardo', 'enterado', 'novedades', 'nocontesta', 'parejas'))]
+            if not hechas:
+                continue
+        elif len(hechas) > 12:      # con todo hecho la hoja pesaría 20 MB: de cada uno, sus siete frases propias (y la central entera)
             hechas = [f for f in hechas if f[len('voz_%s_' % g):-4] in V.CLAVES_PERSONALES] or hechas
         textos = {k: t for k, t, _ in frases(g)}
         partes.append('<h3>%s</h3><small>%s &nbsp;·&nbsp; tamaño %.2f, altura %.2f, ritmo %.2f, emoción %.2f, paso %.2f</small>' % (
@@ -343,7 +348,7 @@ def hoja():
                 html.escape(textos.get(k, k)), k, '<audio controls preload="none" src="%s"></audio>' % mp3(ahora) if os.path.exists(ahora) else '', mp3(os.path.join(d, f))))
         partes.append('</table>')
     partes.append('</html>')
-    p = os.path.join(r'C:\LostHorizon\audio-libre', 'doblaje.html')
+    p = os.path.join(r'C:\LostHorizon\audio-libre', 'doblaje_caracter.html' if '--caracter' in sys.argv else 'doblaje.html')
     open(p, 'w', encoding='utf-8').write(''.join(partes))
     print(p, '%.1f MB' % (os.path.getsize(p) / 1e6))
 
