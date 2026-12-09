@@ -7505,6 +7505,398 @@ def prueba_humano():
     check('ningún texto pedido falta', not list(P('missing_texts')), list(P('missing_texts')))
 
 
+def prueba_caracter():
+    """Tanda «IA de guardias más humana» (09-12-2026): cada soldado tiene carácter (valor, celo y veteranía, en
+    mision1.json) y de él sale lo que hace. Ver algo raro es primero pararse a mirar; luego el perezoso se encoge de
+    hombros (una vez), el que no las tiene todas consigo se lo pregunta al compañero, y el metódico avisa a la central y
+    va a comprobarlo: la central espera su «sin novedad» y, si no llega, pregunta por él y manda a otro. A lo oscuro no
+    entra solo quien no tiene valor para ello. Sin radio, el apoyo se pide corriendo (y al mensajero se le puede cortar
+    el paso). Con miedo no cargan: retroceden hacia los suyos, o se esconden y, acorralados, se rinden. Y tras un susto
+    van de dos en dos un rato. Con la regla apagada, lo de antes."""
+    d = director()
+    P = lambda k: director().get_editor_property(k)
+    vl = lambda: [str(x) for x in director().get_editor_property('voice_log')]
+    dice = lambda clave, ultimas=30: any(x.endswith('_' + clave) for x in vl()[-ultimas:])
+    sabido = lambda: [str(x) for x in director().get_editor_property('taught')]
+    gestos = lambda g: [str(x) for x in g.get_editor_property('gesture_log')]
+    E = lambda g, k: g.get_editor_property(k)
+    aparte(); yield 0.2
+    lo, ib, pe, ve, sa, ca, mo = [guardia(n) for n in ('Lobato', 'Ibarra', 'Peris', 'Vega', 'Sanz', 'Carmona', 'Moya')]
+    todos = [lo, ib, pe, ve, sa, ca, mo]
+    check('están los siete de a pie', all(x is not None for x in todos), [n for n, x in zip('Lobato Ibarra Peris Vega Sanz Carmona Moya'.split(), todos) if x is None])
+    if not all(x is not None for x in todos):
+        return
+    d.set_editor_property('tension_t', 0.0)
+    d.set_editor_property('armed_aim', 0.0)
+    d.set_editor_property('player_speed_override', 60.0)
+    ask0 = P('ask_radius')
+
+    def quietos():
+        for x in guardias():
+            x.hold(3600.0)
+
+    def libre(*gs):
+        for g in gs:
+            g.debug_calm(); g.hold(0.05)
+
+    def calma():
+        aparte(); d.set_torch(False)
+        for x in todos:
+            x.debug_calm()
+        quietos()
+        d.set_editor_property('tension_t', 0.0)
+        d.set_editor_property('hostile', False)
+        d.set_editor_property('wounds', 0)
+        d.set_editor_property('extra_dark_spots', [])
+        d.set_editor_property('player_speed_override', 60.0)
+
+    def sitio(g, lejos=450.0):
+        """Un punto de su propia ronda al que seguro sabe llegar, a más de «lejos» de donde está."""
+        l = g.get_actor_location()
+        ps = [p for p in g.get_editor_property('patrol_points') if lejos < dist2d(p, l) < 2600.0]
+        if ps:
+            return min(ps, key=lambda p: dist2d(p, l))
+        f = g.get_actor_forward_vector()
+        return V(l.x + f.x * 600.0, l.y + f.y * 600.0, l.z)
+
+    def a_su_sitio(*gs):
+        """Cada uno a su primer punto de ronda: lo anterior los ha dejado donde fuera."""
+        for g in gs:
+            pp = list(g.get_editor_property('patrol_points'))
+            if pp:
+                g.set_actor_location(V(pp[0].x, pp[0].y, g.get_actor_location().z), False, True)
+
+    def junto(g, otro, cm=1500.0):
+        """Pone a g a mano de «otro»: en un punto de la ronda de este (sabe llegar) a unos cm de él."""
+        l = otro.get_actor_location()
+        ps = [q for q in otro.get_editor_property('patrol_points') if 700.0 < dist2d(q, l) < 4000.0]
+        q = min(ps, key=lambda q: abs(dist2d(q, l) - cm)) if ps else delante(otro, cm)
+        g.set_actor_location(V(q.x, q.y, g.get_actor_location().z), False, True)
+
+    def delante(g, cm):
+        l = g.get_actor_location(); f = g.get_actor_forward_vector()
+        return V(l.x + f.x * cm, l.y + f.y * cm, l.z)
+
+    en_paz = lambda: not director().get_editor_property('halt') and not director().duel_active() and director().get_editor_property('call_t') <= 0.0
+
+    # 0) la regla y los datos: el carácter de cada uno
+    check('la regla está puesta (con la del guardia que reacciona como una persona, los fusiles y la moral)',
+          P('char_rule') and P('human_rule') and P('armed_rule') and P('morale_rule'), '%s %s %s %s' % (P('char_rule'), P('human_rule'), P('armed_rule'), P('morale_rule')))
+    aj = MISION['ajustes']['guardias']
+    mal = []
+    for g in todos:
+        n = str(E(g, 'guard_name'))
+        for k in ('courage', 'diligence', 'experience'):
+            if k not in aj.get(n, {}) or abs(E(g, k) - aj[n][k]) > 0.01:
+                mal.append('%s.%s' % (n, k))
+    check('cada soldado trae su valor, su celo y su veteranía de mision1.json', not mal, mal)
+    check('el metódico mira más rato que el perezoso antes de decidir', ib.stare_for() > lo.stare_for() + 0.5, '%.2f / %.2f s' % (ib.stare_for(), lo.stare_for()))
+    check('y al perezoso le basta con menos para conformarse', lo.shrug_below() > ib.shrug_below() + 0.2, '%.2f / %.2f' % (lo.shrug_below(), ib.shrug_below()))
+    check('preguntan antes de ir el cobarde y el nervioso; el veterano, no', lo.asks_first() and pe.asks_first() and ca.asks_first() and not ib.asks_first() and not mo.asks_first() and not ve.asks_first())
+    check('dan parte de lo que van a mirar los que cumplen', ib.reports_checks() and sa.reports_checks() and ve.reports_checks() and not lo.reports_checks() and not ca.reports_checks())
+    check('y a lo oscuro entran solos los que tienen valor para ello', ib.enters_dark_alone() and mo.enters_dark_alone() and ve.enters_dark_alone() and not sa.enters_dark_alone() and not lo.enters_dark_alone())
+    quietos(); yield 0.3
+
+    # 1) la duda: el perezoso mira y se encoge de hombros; la segunda vez ya no
+    libre(lo); yield 0.4
+    st0, sh0, ds0 = E(lo, 'stares'), E(lo, 'shrugs'), P('doubts')
+    sp = sitio(lo)
+    l0 = lo.get_actor_location()
+    ok = lo.debug_doubt(sp, 0.5)
+    yield 0.25
+    dado = E(lo, 'doubt_given')
+    check('ver algo raro ya no es echar a andar: primero se para a mirar', ok and estado(lo) == 'SUSPICIOUS' and E(lo, 'doubt_stage') == 1 and E(lo, 'stares') == st0 + 1 and P('doubts') == ds0 + 1,
+          '%s, fase %d, %d miradas' % (estado(lo), E(lo, 'doubt_stage'), E(lo, 'stares') - st0))
+    check('lo que se queda mirando va con su celo', abs(dado - lo.stare_for()) < 0.03 and 1.0 < dado < 2.5, '%.2f frente a %.2f s' % (dado, lo.stare_for()))
+    yield 0.6
+    check('con la mano de visera, y sin moverse del sitio', 'otear' in gestos(lo)[-2:] and dist2d(lo.get_actor_location(), l0) < 60, '%s, %.0f cm' % (gestos(lo)[-2:], dist2d(lo.get_actor_location(), l0)))
+    check('se explica la primera vez', 'ensena_duda' in sabido())
+    yield ('hasta', lambda: lo.get_editor_property('doubt_stage') == 4, 4.0)
+    check('ha sido poca cosa y ya no ve nada: se encoge de hombros', E(lo, 'doubt_stage') == 4 and E(lo, 'shrugs') == sh0 + 1 and 'hombros' in gestos(lo)[-2:] and dice('bah', 3),
+          'fase %d, %d, %s, %s' % (E(lo, 'doubt_stage'), E(lo, 'shrugs') - sh0, gestos(lo)[-2:], vl()[-3:]))
+    check('y lo dice con sus palabras', 'Sombras' in str(P('last_voice_text')), str(P('last_voice_text')))
+    yield ('hasta', lambda: estado(lo) in ('RETURN', 'PATROL'), 4.0)
+    check('y sigue a lo suyo sin haber ido', estado(lo) in ('RETURN', 'PATROL') and dist2d(lo.get_actor_location(), l0) < 120 and E(lo, 'meter') <= 0.16 and E(lo, 'checks') == 0,
+          '%s, %.0f cm, sospecha %.2f' % (estado(lo), dist2d(lo.get_actor_location(), l0), E(lo, 'meter')))
+    lo.hold(0.6); yield 0.8
+    lo.debug_doubt(sp, 0.5); yield 0.25
+    check('pero ya escamado, la segunda vez mira menos rato', E(lo, 'doubt_given') < dado - 0.3, '%.2f frente a %.2f s' % (E(lo, 'doubt_given'), dado))
+    yield ('hasta', lambda: lo.get_editor_property('doubt_stage') in (2, 3, 5), 4.0)
+    check('y no se conforma otra vez: va a mirar', E(lo, 'doubt_stage') in (3, 5) and E(lo, 'shrugs') == sh0 + 1 and E(lo, 'checks') == 1 and dice('mirar', 3),
+          'fase %d, %d veces de hombros, %s' % (E(lo, 'doubt_stage'), E(lo, 'shrugs') - sh0, vl()[-3:]))
+    check('el que no cumple no avisa a nadie de que va', d.check_ins_open() == 0, d.check_ins_open())
+    calma(); yield 0.3
+
+    # 2) el metódico avisa a la central, va hasta el sitio, mira y da el «sin novedad»
+    libre(ib); yield 0.4
+    ci0, cc0, sh1 = P('check_ins_opened'), P('check_ins_closed'), E(ib, 'shrugs')
+    sp = sitio(ib)
+    ib.debug_doubt(sp, 0.6)
+    yield ('hasta', lambda: ib.get_editor_property('doubt_stage') == 3, 6.0)
+    check('el metódico no se conforma: va a comprobarlo', E(ib, 'doubt_stage') == 3 and E(ib, 'checks') == 1 and E(ib, 'shrugs') == sh1, 'fase %d' % E(ib, 'doubt_stage'))
+    check('y antes lo dice por radio: la central le espera', P('check_ins_opened') == ci0 + 1 and d.check_ins_open() == 1 and E(ib, 'check_reported') and dice('compruebo', 3) and 'radio' in gestos(ib)[-2:],
+          '%d abiertos, %s, %s' % (d.check_ins_open(), vl()[-3:], gestos(ib)[-2:]))
+    yield ('hasta', lambda: 'central_aguardo' in [str(x) for x in director().get_editor_property('voice_log')][-3:], 5.0)
+    check('la central le da el recibido', 'central_aguardo' in vl()[-3:] and 'ensena_comprueba' in sabido(), vl()[-3:])
+    yield ('hasta', lambda: ib.get_editor_property('doubt_stage') == 5, 45.0)
+    check('llega hasta el sitio y mira alrededor', E(ib, 'doubt_stage') == 5 and dist2d(ib.get_actor_location(), sp) < 220, 'fase %d, a %.0f cm' % (E(ib, 'doubt_stage'), dist2d(ib.get_actor_location(), sp)))
+    yield ('hasta', lambda: director().get_editor_property('check_ins_closed') > cc0, 10.0)
+    check('no hay nada: da el «sin novedad» y sigue su ronda', P('check_ins_closed') == cc0 + 1 and d.check_ins_open() == 0 and not E(ib, 'check_reported') and dice('sinnovedad', 3) and estado(ib) in ('RETURN', 'PATROL'),
+          '%d cerrados, %s, %s' % (P('check_ins_closed') - cc0, vl()[-3:], estado(ib)))
+    yield ('hasta', lambda: 'central_enterado' in [str(x) for x in director().get_editor_property('voice_log')][-3:], 5.0)
+    check('y la central, enterada', 'central_enterado' in vl()[-3:], vl()[-3:])
+
+    # 3) si no da el «sin novedad» (lo has tumbado por el camino), la central pregunta por él y manda a otro
+    calma(); yield 0.3
+    libre(ib, mo); yield 0.4
+    sp = sitio(ib)
+    ib.debug_doubt(sp, 0.6)
+    yield ('hasta', lambda: director().check_ins_open() == 1, 6.0)
+    m0, dp0 = P('check_ins_missed'), P('check_in_dispatches')
+    ib.knock_out(); yield 0.4
+    d.debug_check_ins_due(); yield 0.4
+    check('no vuelve a dar parte: la central pregunta por él', 'central_novedades' in vl()[-3:] and d.check_ins_open() == 1, vl()[-3:])
+    yield ('hasta', lambda: director().get_editor_property('check_ins_missed') > m0, P('check_in_answer') + 3.0)
+    check('no contesta: mandan al más cercano a donde dijo que iba', P('check_ins_missed') == m0 + 1 and P('check_in_dispatches') == dp0 + 1 and estado(mo) == 'SUSPICIOUS' and dist2d(mo.noise_spot(), sp) < 60
+          and 'central_nocontesta' in vl()[-3:], '%d, %d, Moya %s a %.0f cm, %s' % (P('check_ins_missed') - m0, P('check_in_dispatches') - dp0, estado(mo), dist2d(mo.noise_spot(), sp), vl()[-3:]))
+    check('y la base queda en guardia', P('tension_t') >= 55.0 and 'ensena_nocontesta' in sabido(), '%.0f' % P('tension_t'))
+    calma(); yield 0.4
+
+    # 4) el que no las tiene todas consigo se lo pregunta al compañero, que mira y contesta
+    d.set_editor_property('ask_radius', 99999.0)   # solo para la prueba: que Vega le quede a mano esté donde esté su ronda
+    libre(pe, ve); yield 0.4
+    a0, dn0, sh2 = P('doubt_asks'), P('doubt_denies'), E(pe, 'shrugs')
+    sp = sitio(pe)
+    pe.debug_doubt(sp, 0.72)
+    yield ('hasta', lambda: pe.get_editor_property('doubt_stage') == 2, 6.0)
+    check('antes de ir se lo pregunta al compañero', E(pe, 'doubt_stage') == 2 and P('doubt_asks') == a0 + 1 and E(pe, 'asks') == 1 and dice('pregunta', 3), 'fase %d, %s' % (E(pe, 'doubt_stage'), vl()[-3:]))
+    check('por su nombre', 'Vega' in str(P('last_voice_text')) and '{0}' not in str(P('last_voice_text')), str(P('last_voice_text')))
+    check('y el otro se para a mirar', ve.is_held() and estado(ve) in ('PATROL', 'RETURN'), '%s %s' % (ve.is_held(), estado(ve)))
+    yield ('hasta', lambda: director().get_editor_property('doubt_denies') > dn0, P('ask_seconds') + 2.0)
+    check('no ve nada, y se lo dice', P('doubt_denies') == dn0 + 1 and dice('niego', 3), vl()[-3:])
+    yield 0.3
+    check('con eso se queda tranquilo: no va', E(pe, 'doubt_stage') == 4 or estado(pe) in ('RETURN', 'PATROL'), 'fase %d, %s' % (E(pe, 'doubt_stage'), estado(pe)))
+    check('y el compañero sigue su ronda', not ve.is_held())
+    calma(); yield 0.4
+    libre(pe, ve); yield 0.4
+    c0 = P('doubt_confirms')
+    pe.debug_doubt(delante(ve, 450.0), 0.72)
+    yield ('hasta', lambda: pe.get_editor_property('doubt_stage') == 2, 6.0)
+    detras_de(ve, 260.0)    # a su espalda, a oscuras: no te ve de suyo; pero se ha parado a mirar y está a tres pasos
+    yield ('hasta', lambda: director().get_editor_property('doubt_confirms') > c0 or estado(ve) == 'ALERT', 9.0)
+    check('si el otro te ve donde le dicen, lo confirma y van los dos', P('doubt_confirms') == c0 + 1 and dice('confirmo', 3) and E(pe, 'doubt_stage') == 3 and estado(ve) == 'SUSPICIOUS',
+          '%d, %s, fase %d, Vega %s' % (P('doubt_confirms') - c0, vl()[-3:], E(pe, 'doubt_stage'), estado(ve)))
+    d.set_editor_property('ask_radius', ask0)
+    calma(); yield 0.4
+
+    # 5) a lo oscuro no entra solo quien no tiene valor para ello
+    libre(sa, mo); yield 0.4
+    sp = delante(sa, 1300.0)
+    d.set_editor_property('extra_dark_spots', [sp]); yield 0.1
+    check('el sitio cuenta como oscuro, y donde está él, no', d.is_dark_spot(sp) and not d.is_dark_spot(sa.get_actor_location()))
+    r0 = P('dark_refused')
+    sa.debug_doubt(sp, 0.8)
+    yield ('hasta', lambda: director().get_editor_property('dark_refused') > r0, 6.0)
+    l0 = sa.get_actor_location()
+    check('a lo oscuro no entra solo: se planta en el borde con la linterna', P('dark_refused') == r0 + 1 and E(sa, 'dark_refusals') == 1 and E(sa, 'doubt_stage') == 5 and sa.has_flashlight_on() and dice('nosolo', 3),
+          '%d, fase %d, linterna %s, %s' % (P('dark_refused') - r0, E(sa, 'doubt_stage'), sa.has_flashlight_on(), vl()[-3:]))
+    check('y llama a otro, que va', estado(mo) == 'SUSPICIOUS' and dist2d(mo.noise_spot(), sp) < 60 and 'ensena_nosolo' in sabido(), 'Moya %s' % estado(mo))
+    yield 2.0
+    check('él no se mueve de allí', dist2d(sa.get_actor_location(), l0) < 80, '%.0f cm' % dist2d(sa.get_actor_location(), l0))
+    calma(); yield 0.3
+    libre(ib); yield 0.4
+    sp = delante(ib, 1300.0)
+    d.set_editor_property('extra_dark_spots', [sp])
+    r0 = P('dark_refused')
+    ib.debug_doubt(sp, 0.8)
+    yield ('hasta', lambda: ib.get_editor_property('doubt_stage') >= 3, 6.0)
+    check('el que tiene valor para ello entra solo', E(ib, 'doubt_stage') == 3 and P('dark_refused') == r0, 'fase %d' % E(ib, 'doubt_stage'))
+    calma(); yield 0.4
+
+    # 6) un ruido tuyo: el perezoso la primera vez ni va; la segunda, sí. Una orden no se discute
+    libre(lo); yield 0.4
+    sp = sitio(lo)
+    l0 = lo.get_actor_location()
+    sh0, ck0 = E(lo, 'shrugs'), E(lo, 'checks')
+    lo.hear_soft(sp); yield 0.3
+    check('una piedra: el más perezoso se para a escuchar', estado(lo) == 'SUSPICIOUS' and E(lo, 'doubt_stage') == 1, '%s fase %d' % (estado(lo), E(lo, 'doubt_stage')))
+    yield ('hasta', lambda: lo.get_editor_property('doubt_stage') == 4 or estado(lo) != 'SUSPICIOUS', 5.0)
+    check('y la primera vez ni va: «habrá sido el viento»', E(lo, 'shrugs') == sh0 + 1 and E(lo, 'checks') == ck0 and dist2d(lo.get_actor_location(), l0) < 120 and dice('viento', 3),
+          '%d, %.0f cm, %s' % (E(lo, 'shrugs') - sh0, dist2d(lo.get_actor_location(), l0), vl()[-3:]))
+    yield ('hasta', lambda: estado(lo) in ('RETURN', 'PATROL'), 4.0)
+    lo.hold(0.6); yield 0.8
+    lo.hear_soft(sp)
+    yield ('hasta', lambda: lo.get_editor_property('doubt_stage') == 3, 4.0)
+    check('la segunda ya no cuela: va a mirar', E(lo, 'doubt_stage') == 3 and E(lo, 'checks') == ck0 + 1 and E(lo, 'shrugs') == sh0 + 1, 'fase %d' % E(lo, 'doubt_stage'))
+    calma(); yield 0.3
+    libre(mo); yield 0.4
+    st0 = E(mo, 'stares')
+    mo.hear_noise(sitio(mo)); yield 0.3
+    check('una orden (la radio, un tiro) no se piensa: va sin más', estado(mo) == 'SUSPICIOUS' and E(mo, 'doubt_stage') == 3 and E(mo, 'stares') == st0, 'fase %d, %d miradas' % (E(mo, 'doubt_stage'), E(mo, 'stares') - st0))
+    calma(); yield 0.4
+
+    # 7) sin radio, el apoyo se pide corriendo: un mensajero al que puedes cortar el paso
+    d.set_flag('emisora_muda'); yield 0.1
+    check('la red está muda', d.radio_dead())
+    libre(ve, mo); yield 0.4
+    ms0, md0, mc0 = P('messengers_sent'), P('messages_delivered'), P('messages_cut')
+    a_la_vista_de(ve, 900); d.set_torch(True); ve.debug_recognize()
+    yield ('hasta', lambda: director().get_editor_property('messengers_sent') > ms0, 16.0)
+    visto = ve.noise_spot()
+    check('la radio no da señal: sale él a dar el aviso', P('messengers_sent') == ms0 + 1 and str(d.messenger_name()) == 'Vega' and E(ve, 'retreat_mode') == 2 and dice('sinradio', 4),
+          '%d, «%s», modo %d, %s' % (P('messengers_sent') - ms0, d.messenger_name(), E(ve, 'retreat_mode'), vl()[-4:]))
+    aparte(); d.set_torch(False)
+    d0 = dist2d(ve.get_actor_location(), mo.get_actor_location())
+    yield 2.2
+    check('lo dice, y corre hacia el compañero más cercano', dice('avisar', 3) and (dist2d(ve.get_actor_location(), mo.get_actor_location()) < d0 - 250 or d0 < 700) and 'ensena_mensajero' in sabido(),
+          '%s, de %.0f a %.0f cm' % (vl()[-3:], d0, dist2d(ve.get_actor_location(), mo.get_actor_location())))
+    yield ('hasta', lambda: director().get_editor_property('messages_delivered') > md0, 45.0)
+    check('llega y se lo dice: el otro sale sabiendo que busca a un hombre', P('messages_delivered') == md0 + 1 and estado(mo) == 'ALERT' and E(mo, 'saw_man') and dice('aviso', 3) and str(d.messenger_name()) == '',
+          '%d, Moya %s %s, %s' % (P('messages_delivered') - md0, estado(mo), E(mo, 'saw_man'), vl()[-3:]))
+    check('y va a donde te vieron, no a donde estás', dist2d(mo.noise_spot(), visto) < 100, '%.0f cm' % dist2d(mo.noise_spot(), visto))
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma(); a_su_sitio(ve, mo); yield 0.4
+    if dist2d(ve.get_actor_location(), mo.get_actor_location()) < 900:
+        junto(mo, ve, 1800.0)
+    libre(ve, mo); yield 0.4
+    ms0 = P('messengers_sent')
+    a_la_vista_de(ve, 900); d.set_torch(True); ve.debug_recognize()
+    yield ('hasta', lambda: director().get_editor_property('messengers_sent') > ms0, 16.0)
+    aparte(); d.set_torch(False); yield 0.3
+    ve.knock_out(); yield 0.4
+    check('si lo paras por el camino, el aviso no llega', P('messages_cut') == mc0 + 1 and P('messages_delivered') == md0 + 1 and estado(mo) != 'ALERT' and str(d.messenger_name()) == '' and 'ensena_mensajero_cortado' in sabido(),
+          '%d cortados, Moya %s' % (P('messages_cut') - mc0, estado(mo)))
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma(); yield 0.4
+    libre(ib, mo); yield 0.4
+    ms0 = P('messengers_sent')
+    n0 = len([x for x in vl() if x.endswith('_sinradio')])
+    a_la_vista_de(ib, 900); d.set_torch(True); ib.debug_recognize()
+    yield ('hasta', lambda: len([x for x in [str(y) for y in director().get_editor_property('voice_log')] if x.endswith('_sinradio')]) > n0, 16.0)
+    yield 0.6
+    check('el valiente que te tiene encañonado él solo no te quita ojo: no se va', P('messengers_sent') == ms0 and E(ib, 'retreat_mode') == 0 and estado(ib) == 'ALERT', '%d, modo %d, %s' % (P('messengers_sent') - ms0, E(ib, 'retreat_mode'), estado(ib)))
+    d.clear_flag('emisora_muda')
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma(); yield 0.4
+
+    # 8) el miedo: solo, golpeado y con la cosa yendo en serio, no carga contra ti
+    a_su_sitio(*todos); yield 0.3
+    m_lo, m_ib = E(lo, 'morale'), E(ib, 'morale')
+    lo.set_editor_property('morale', 60.0); ib.set_editor_property('morale', 60.0)
+    q = delante(lo, 300.0)
+    ib.set_actor_location(V(q.x, q.y, ib.get_actor_location().z), False, True); yield 0.2   # los dos en el mismo sitio: lo mismo de solos
+    f_lo2, f_ib = d.fear_of(lo), d.fear_of(ib)
+    ib.set_editor_property('morale', m_ib); a_su_sitio(ib); yield 0.2
+    f_lo = d.fear_of(lo)
+    check('el miedo va con el carácter', E(lo, 'courage') < E(ib, 'courage') and f_lo2 > f_ib + 0.15, 'Lobato %.2f, Ibarra %.2f' % (f_lo2, f_ib))
+    lo.set_editor_property('hurts', 2)
+    check('y con los golpes que lleva encima', abs(d.fear_of(lo) - min(1.0, f_lo + 0.24)) < 0.02, '%.2f frente a %.2f' % (d.fear_of(lo), f_lo))
+    lo.set_editor_property('morale', 15.0)
+    check('y con la moral por los suelos', d.fear_of(lo) > min(0.98, f_lo + 0.24 + 0.2), '%.2f' % d.fear_of(lo))
+    lo.set_editor_property('hurts', 3)
+    junto(mo, lo, 1600.0)
+    libre(lo, mo); yield 0.4
+    rs0, rj0, hd0 = P('retreats_started'), P('retreats_joined'), P('hides_started')
+    a_la_vista_de(lo, 800); d.set_torch(True)
+    d.set_editor_property('hostile', True)
+    lo.debug_recognize()
+    yield ('hasta', lambda: director().get_editor_property('retreats_started') > rs0, 14.0)
+    check('solo, golpeado y a tiros: no carga, se retira hacia los suyos', P('retreats_started') == rs0 + 1 and lo.is_retreating() and E(lo, 'retreat_mode') == 1 and estado(lo) == 'ALERT' and dice('retirada', 3),
+          '%d, modo %d, %s, miedo %.2f, %s' % (P('retreats_started') - rs0, E(lo, 'retreat_mode'), estado(lo), E(lo, 'fear'), vl()[-3:]))
+    check('se explica', 'ensena_retirada' in sabido())
+    aparte(); d.set_torch(False)
+    d0 = dist2d(lo.get_actor_location(), mo.get_actor_location())
+    yield 3.0
+    check('corre hacia el compañero', dist2d(lo.get_actor_location(), mo.get_actor_location()) < d0 - 250 or d0 < 700, 'de %.0f a %.0f cm' % (d0, dist2d(lo.get_actor_location(), mo.get_actor_location())))
+    yield ('hasta', lambda: director().get_editor_property('retreats_joined') > rj0, 45.0)
+    check('llega junto a él y se lo dice: ahora son dos', P('retreats_joined') == rj0 + 1 and estado(mo) == 'ALERT' and (dice('aviso', 4) or dice('vuelvo', 4)), '%d, Moya %s, %s' % (P('retreats_joined') - rj0, estado(mo), vl()[-4:]))
+    yield 3.0
+    check('con los suyos se rehace, y no vuelve a irse enseguida', not lo.is_retreating() and P('retreats_started') == rs0 + 1, 'modo %d' % E(lo, 'retreat_mode'))
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma(); yield 0.4
+    # sin nadie a quien ir, se esconde; y acorralado, se rinde
+    lo.set_editor_property('hurts', 3); lo.set_editor_property('morale', 15.0)
+    a_su_sitio(lo)
+    libre(lo); yield 0.4
+    cs0, hd0, rs0 = P('corner_surrenders'), P('hides_started'), P('retreats_started') - 1
+    a_la_vista_de(lo, 800); d.set_torch(True)
+    d.set_editor_property('hostile', True)
+    lo.debug_recognize()
+    yield ('hasta', lambda: director().get_editor_property('hides_started') > hd0 or director().get_editor_property('retreats_started') > rs0 + 1, 8.0)
+    escondido = P('hides_started') == hd0 + 1
+    check('sin nadie a quien ir, se esconde', escondido and E(lo, 'retreat_mode') == 3, 'escondites %d, modo %d' % (P('hides_started') - hd0, E(lo, 'retreat_mode')))
+    if escondido:
+        jl = jugador().get_actor_location()
+        aparte(); d.set_torch(False)
+        yield ('hasta', lambda: lo.get_editor_property('retreat_there'), 14.0)
+        h = unreal.SystemLibrary.line_trace_single(mundo(), V(jl.x, jl.y, jl.z + 55), lo.get_actor_location(), unreal.TraceTypeQuery.ECC_VISIBILITY, False, [lo, jugador()], unreal.DrawDebugTrace.NONE, True)
+        check('donde no se le ve desde donde estabas', E(lo, 'retreat_there') and h is not None, 'llegado %s, tapado %s' % (E(lo, 'retreat_there'), h is not None))
+        a_la_vista_de(lo, 300); d.set_torch(True)
+        yield ('hasta', lambda: director().get_editor_property('corner_surrenders') > cs0, 5.0)
+        check('y si lo acorralas allí, se rinde', P('corner_surrenders') == cs0 + 1 and E(lo, 'surrendered') and not lo.is_retreating() and 'manos' in gestos(lo)[-2:],
+              '%d, rendido %s, %s' % (P('corner_surrenders') - cs0, E(lo, 'surrendered'), gestos(lo)[-2:]))
+    lo.knock_out(); yield 0.4   # derribado deja de estar rendido
+    lo.set_editor_property('morale', m_lo)
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma(); yield 0.4
+
+    # 9) tras un susto, de dos en dos: el de menos galones detrás del otro, y escamados
+    libre(mo, ca); yield 0.4
+    mp0 = P('memory_pairs')
+    ok = d.debug_pair(mo, ca)
+    yield 0.2
+    check('van en pareja: Carmona detrás de Moya', ok and E(ca, 'memory_pair') and not E(mo, 'memory_pair') and str(d.pair_leader_of(ca)) == 'Moya' and P('memory_pairs') == mp0 + 1 and dice('juntos', 3),
+          '%s, sigue a «%s», %s' % (ok, d.pair_leader_of(ca), vl()[-3:]))
+    check('y se explica', 'ensena_parejas' in sabido())
+    check('escamados los dos (el fusil, a la cadera)', ca.is_on_edge() and mo.is_on_edge())
+    yield ('hasta', lambda: dist2d(ca.get_actor_location(), mo.get_actor_location()) < 380, 70.0)
+    check('lo alcanza', dist2d(ca.get_actor_location(), mo.get_actor_location()) < 380, '%.0f cm' % dist2d(ca.get_actor_location(), mo.get_actor_location()))
+    m0 = mo.get_actor_location()
+    yield 6.0
+    check('y le sigue en su ronda, a un paso', dist2d(ca.get_actor_location(), mo.get_actor_location()) < 480, '%.0f cm (Moya ha andado %.0f)' % (dist2d(ca.get_actor_location(), mo.get_actor_location()), dist2d(mo.get_actor_location(), m0)))
+    mo.debug_doubt(sitio(mo), 0.6)
+    yield ('hasta', lambda: mo.get_editor_property('doubt_stage') == 3, 6.0)
+    yield 3.2
+    check('el otro ve algo y va: él le cubre', dice('cubro', 4), vl()[-4:])
+    mo.debug_calm(); yield 0.3
+    a_la_vista_de(mo, 800); d.set_torch(True); mo.debug_recognize()
+    yield ('hasta', lambda: estado(mo) == 'ALERT', 5.0)
+    yield ('hasta', lambda: estado(ca) == 'ALERT', 3.0)
+    check('y si al otro le sale alguien, él va con él', estado(mo) == 'ALERT' and estado(ca) == 'ALERT', '%s / %s' % (estado(mo), estado(ca)))
+    calma(); yield ('hasta', en_paz, 6.0)
+    calma(); yield 0.4
+    check('la calma de las pruebas los separa', not E(ca, 'memory_pair'))
+    libre(mo, ca); yield 0.3
+    d.debug_pair(mo, ca); yield 0.2
+    ca.set_editor_property('pair_memory_t', 0.3); yield 0.8
+    check('y se les pasa con el tiempo: cada uno a su ronda', not E(ca, 'memory_pair') and str(d.pair_leader_of(ca)) == '', E(ca, 'pair_memory_t'))
+    calma(); yield 0.4
+    # la central: dos avisos seguidos de dos guardias distintos, rondas en pareja
+    libre(ib, ve, mo, ca); yield 0.4
+    po0, mp0 = P('pair_orders'), P('memory_pairs')
+    cerca = dist2d(mo.get_actor_location(), ca.get_actor_location()) < 4400
+    ib.debug_doubt(sitio(ib), 0.6)
+    yield ('hasta', lambda: director().check_ins_open() == 1, 6.0)
+    ve.debug_doubt(sitio(ve), 0.62)
+    yield ('hasta', lambda: director().get_editor_property('pair_orders') > po0, 6.0)
+    yield ('hasta', lambda: 'central_parejas' in [str(x) for x in director().get_editor_property('voice_log')][-4:], 4.0)
+    check('dos avisos seguidos de dos guardias: la central manda rondas en pareja', P('pair_orders') == po0 + 1 and 'central_parejas' in vl()[-4:] and (P('memory_pairs') > mp0 or not cerca),
+          '%d órdenes, %d parejas (los libres, a mano: %s), %s' % (P('pair_orders') - po0, P('memory_pairs') - mp0, cerca, vl()[-4:]))
+    calma(); yield 0.4
+
+    # 10) con la regla apagada, lo de antes: sospecha y a andar
+    d.set_editor_property('char_rule', False); yield 0.2
+    libre(lo); yield 0.4
+    st0 = E(lo, 'stares')
+    lo.debug_doubt(sitio(lo), 0.5); yield 0.4
+    check('con la regla apagada no hay duda que valga', estado(lo) == 'SUSPICIOUS' and E(lo, 'doubt_stage') == 0 and E(lo, 'stares') == st0, 'fase %d' % E(lo, 'doubt_stage'))
+    d.set_editor_property('char_rule', True)
+    d.set_editor_property('player_speed_override', 0.0)
+    calma()
+    for x in guardias():
+        x.hold(0.0)
+    yield 0.3
+
 def prueba_interfaz():
     """Tanda «Persona real» 5: la interfaz clara. La rosa de rumbos dice dónde cae el norte y marca adónde toca ir (el
     mismo punto de la misión que usan las pistas de Control, y solo sitios que Cuttlas conoce); el objetivo avisa cuando
@@ -8332,7 +8724,7 @@ FAMILIAS = [[prueba_intro, prueba_datos, prueba_zona, prueba_empezar], [prueba_g
             [prueba_frente], [prueba_captura, prueba_perdido, prueba_calma], [prueba_dardos, prueba_punto_control, prueba_cambios, prueba_farol, prueba_final],
             [prueba_escondites], [prueba_cuerpo], [prueba_generador], [prueba_reserva], [prueba_perimetro, prueba_desgaste, prueba_charcos], [prueba_anillo, prueba_camion, prueba_viaje], [prueba_puertas], [prueba_fisicas],
             [prueba_mojado, prueba_carteles, prueba_cobertura, prueba_gestos], [prueba_materia, prueba_cielo], [prueba_foco], [prueba_sombra], [prueba_farola], [prueba_radio], [prueba_apoyo], [prueba_codec], [prueba_esquinas], [prueba_linternas], [prueba_emisora], [prueba_calabozo], [prueba_equipo], [prueba_armados], [prueba_hangar], [prueba_cruce], [prueba_charlas], [prueba_bengala], [prueba_tactica, prueba_apuntar, prueba_tercera], [prueba_perro, prueba_lobo_piedra, prueba_lobo_caricia], [prueba_lobo_paso], [prueba_fusil, prueba_centinela], [prueba_fisica], [prueba_huellas], [prueba_relevo], [prueba_relleno], [prueba_paso], [prueba_ausencias], [prueba_sabotaje], [prueba_escondidos], [prueba_pulso], [prueba_trampas], [prueba_trampas_luz], [prueba_emboscada], [prueba_disparo], [prueba_letal], [prueba_vias], [prueba_mira], [prueba_objetos], [prueba_pulido], [prueba_revolverse], [prueba_combate], [prueba_combate2], [prueba_contacto], [prueba_charlas2], [prueba_moral], [prueba_rehen], [prueba_depuracion], [prueba_correr], [prueba_mapa_pestanas], [prueba_papeles], [prueba_jefatura], [prueba_final_mar], [prueba_final_incendio], [prueba_final_seneca], [prueba_final_ninive], [prueba_final_rota],
-            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor], [prueba_humano], [prueba_interfaz], [prueba_prologo], [prueba_prologo_mision], [prueba_variedad], [prueba_mus], [prueba_bulto], [prueba_musica_temas]]
+            [prueba_sueno], [prueba_codec_vivo], [prueba_pistas], [prueba_clamor], [prueba_humano], [prueba_caracter], [prueba_interfaz], [prueba_prologo], [prueba_prologo_mision], [prueba_variedad], [prueba_mus], [prueba_bulto], [prueba_musica_temas]]
 PRUEBAS = []
 
 
@@ -8392,7 +8784,12 @@ def _limpieza(siguiente):
         d.set_editor_property('clamor_rule', siguiente is prueba_clamor)
         # «Persona real» 4: el guardia que reacciona como una persona (sobresalto, alto del centinela, parte por radio,
         # segundo aviso, registro), solo en su prueba: las de antes miden el alto al instante y los refuerzos a los 5 s
-        d.set_editor_property('human_rule', siguiente is prueba_humano)
+        d.set_editor_property('human_rule', siguiente in (prueba_humano, prueba_caracter))
+        # tanda «IA de guardias más humana»: el carácter (la duda, el «sin novedad», el miedo, las parejas), solo en su
+        # prueba: las de antes miden a un guardia que en cuanto sospecha echa a andar
+        d.set_editor_property('char_rule', siguiente is prueba_caracter)
+        d.set_editor_property('extra_dark_spots', [])
+        d.set_editor_property('ask_radius', 3000.0)
         d.set_editor_property('hostile', False)
         # «Persona real» 5: la interfaz clara (la rosa de rumbos, «AHORA» y «LA RADIO» delante en el mapa, los rótulos
         # cortos), solo en su prueba: las de antes cuentan las pestañas del mapa y leen los rótulos largos
@@ -8403,7 +8800,7 @@ def _limpieza(siguiente):
         d.set_editor_property('teach_waits', False)
         # tanda «Charlas y moral»: la moral y lo que abren las charlas nuevas, solo en sus pruebas (las demás derriban,
         # disparan y cortan la antena para medir otra cosa: con la moral rota los guardias irían en pareja y se quedarían helados)
-        d.set_editor_property('morale_rule', siguiente in (prueba_moral,))
+        d.set_editor_property('morale_rule', siguiente in (prueba_moral, prueba_caracter))
         d.set_editor_property('charlas_rule', siguiente in (prueba_charlas2, prueba_depuracion, prueba_papeles, prueba_jefatura))
         # tanda «Que tus actos cuenten»: la revisión de papeles, solo en su prueba (las demás se ponen el uniforme para medir otra cosa)
         d.set_editor_property('papers_rule', siguiente in (prueba_papeles,))
@@ -8429,7 +8826,7 @@ def _limpieza(siguiente):
         d.set_editor_property('cell_puzzle', siguiente in (prueba_calabozo, prueba_equipo, prueba_prologo_mision))
         # tanda 37: guardias armados (alto, cobertura, disparos), solo en su prueba: las demás se escribieron con
         # guardias que corren a cogerte y miden otra cosa
-        d.set_editor_property('armed_rule', siguiente in (prueba_armados, prueba_humano))
+        d.set_editor_property('armed_rule', siguiente in (prueba_armados, prueba_humano, prueba_caracter))
         # tanda 40: el control de entrada y la parada del camión ante el hangar, solo en su prueba (las del camión miden
         # tiempos de la pasada de antes); y la caja de cartón, quitada
         # tanda 41: las charlas sacan a los guardias de su ronda: solo en su prueba
