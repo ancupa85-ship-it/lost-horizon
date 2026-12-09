@@ -143,3 +143,45 @@ esté en el margen: poder pasar la batería con tres sombras, o con cuatro, sin 
 una suposición, no una medida.
 
     py tools/unreal/remoto/memoria.py C:/LostHorizon/registros/memoria.csv     (para al crear memoria.csv.fin)
+
+## Las mismas medidas después del reinicio (09-12-2026)
+
+Reiniciado el 09-12-2026 a las 05:53. El archivo de paginación ya es fijo (16384 MB de mínimo, 32768 de máximo) y
+Windows deja comprometer 47,3 GB (antes 45,8), con margen para crecer hasta unos 64. Medido con las mismas órdenes
+(registros `memoria_tras.csv`, `memoria_tras_fases.txt`, `build_tras*.txt`, `repaso_tras.txt`, `empaquetar_tras*.txt`).
+
+| Qué | Antes | Después |
+|---|---|---|
+| Compilar tras tocar `TarsisDirector.h` | 31 a 39 s | 38 s |
+| Compilar tras tocar un solo `.cpp` | 8 y 11 s | 5 s |
+| Abrir el editor con ventana, recién arrancado el PC | (sin medir) | 57 s |
+| Abrir el editor con ventana, ya abierto antes | 21 a 31 s | 22, 23 y 24 s |
+| Batería completa, tres sombras | 1831 en 379 y 386 s | 1831 de 1831 en 416 s |
+| Empaquetado entero | 82 a 113 s | 80 s |
+| Empaquetado con las tres sombras aún abiertas | (nunca se hizo) | 284 s, termina bien |
+
+| Momento | Física (pico) antes | después | Comprometida (pico) antes | después |
+|---|---|---|---|---|
+| Sin Unreal abierto | 12,0 GB | 11,5 GB | 21,0 GB | 18,9 GB |
+| Editor con ventana jugando | 24,4 GB | 24,0 GB | 38,5 GB | 37,7 GB |
+| Batería completa con tres sombras | 31,0 GB | 31,3 GB | 41,7 de 45,8 GB (91 %) | 42,6 de 47,3 GB (90 %) |
+| Empaquetado | 22,0 GB | 21,0 GB | 38,8 GB | 30,5 GB |
+| Empaquetado con tres sombras abiertas | — | 31,1 GB | — | **50,2 GB** (el límite subió solo de 47,3 a 51,3) |
+| Batería entera en el editor con ventana | — | 25,2 GB | — | 39,9 GB |
+
+- **Los tiempos no cambian.** Las diferencias caben en lo que varía de una vez a otra (la batería tardó 30 s más, pero
+  mientras tanto se estaba trabajando en otra cosa en el mismo PC).
+- **Lo que se gana es margen.** El empaquetado con las tres sombras abiertas llegó a 50,2 GB comprometidos: más que el
+  límite de antes (45,8). Con la paginación fija el archivo creció solo hasta unos 20 GB, el límite subió a 51,3 y
+  todo acabó bien (con 74 avisos del cocinado de que iba justo de memoria); luego volvió a sus 16 GB. Antes eso habría
+  dependido de que Windows ampliara a tiempo un archivo de 13,8 GB.
+- Del archivo de paginación se ha usado como mucho 0,4 GB (antes 1,2).
+- **Cuelgues y errores de memoria: ninguno** desde el reinicio. Ni «out of memory» en los registros, ni informes nuevos
+  en `Saved/Crashes`, ni el editor que no contesta al abrir, ni la comprobación inestable de `humano`.
+- La batería pasada en el editor con ventana (25 min; se cortó a media lista, con 719 comprobaciones hechas) dio tres
+  fallos, los tres de `fisicas` (las patadas a los objetos no suenan). No es de memoria: con las sombras pasa. Queda
+  apuntado para mirarlo.
+
+**Veredicto: ha merecido la pena, y se queda.** No va más deprisa; va más holgado. La batería con tres sombras sigue
+rozando la memoria física (31,3 de 32 GB): eso solo lo arregla más memoria, o pasar la batería con dos sombras. No hay
+razón para una cuarta sombra.
