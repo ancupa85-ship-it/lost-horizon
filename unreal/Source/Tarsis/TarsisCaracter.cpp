@@ -107,6 +107,7 @@ void ATarsisGuard::DoubtGo()
 		DoubtStage = 5;
 		DoubtT = 0.0f;
 		DoubtGiven = 4.5f;
+		DarkWaitT = AskBuddy.IsValid() ? 40.0f : 0.0f;
 		if (!HasFlashlightOn()) { SetFlashlight(true); bDarkTorch = true; }
 		return;
 	}
@@ -211,6 +212,22 @@ bool ATarsisGuard::DoubtTick(float DeltaSeconds, APawn* Player, float V)
 		// en el sitio (o en el borde de lo oscuro): mira a un lado y a otro antes de dejarlo
 		DoubtT += DeltaSeconds;
 		if (AI && AI->GetMoveStatus() != EPathFollowingStatus::Idle) AI->StopMovement();
+		if (ATarsisGuard* Bd = DarkWaitT > 0.0f ? AskBuddy.Get() : nullptr)
+		{
+			// en el borde de lo oscuro, esperando al que ha llamado: le alumbra el sitio mientras el otro entra y mira
+			DarkWaitT -= DeltaSeconds;
+			if (Bd->State == ETarsisGuardState::Suspicious && DarkWaitT > 0.0f)
+			{
+				FaceTowards(LastSeen, DeltaSeconds, 160.0f);
+				Meter = FMath::Max(Meter, 0.31f);
+				return true;
+			}
+			AskBuddy = nullptr;
+			DarkWaitT = 0.0f;
+			// al otro le ha salido alguien: va con el, no se da la vuelta diciendo que no hay nada
+			if (Bd->State == ETarsisGuardState::Alert) { Alarm(Bd->LastSeen); return true; }
+			DoubtT = FMath::Max(DoubtT, DoubtGiven - 1.2f);   // el otro ya ha mirado (o le ha salido alguien): lo deja enseguida
+		}
 		AddActorWorldRotation(FRotator(0.0f, FMath::Sin(DoubtT * 1.6f) * 80.0f * DeltaSeconds, 0.0f));
 		Meter = FMath::Max(Meter, 0.31f);
 		if (DoubtT < DoubtGiven) return true;
@@ -231,6 +248,7 @@ void ATarsisGuard::StartRetreat(int32 Mode, const FVector& Where, ATarsisGuard* 
 	RetreatTo = Where;
 	RetreatBuddy = Toward;
 	RetreatT = 0.0f;
+	RetreatStuckT = 0.0f;
 	bRetreatThere = false;
 	bHasCover = false;
 	AimT = 0.0f;
@@ -289,6 +307,9 @@ bool ATarsisGuard::RetreatTick(float DeltaSeconds, APawn* Player, float V)
 	RetreatT += DeltaSeconds;
 	const FVector PL = Player->GetActorLocation();
 	ATarsisGuard* B = RetreatBuddy.Get();
+	// no hay por donde llegar (una valla, una puerta cerrada): no se queda corriendo contra ella
+	RetreatStuckT = (!bRetreatThere && RetreatT > 1.0f && GetVelocity().Size2D() < 25.0f) ? RetreatStuckT + DeltaSeconds : 0.0f;
+	if (RetreatStuckT > 2.5f && RetreatMode != 3) { EndRetreat(); return false; }
 	if (RetreatMode == 1)
 	{
 		// hacia el companero, a ponerse detras de el visto desde ti
@@ -570,6 +591,7 @@ bool ATarsisDirector::DarkEntry(ATarsisGuard* G, const FVector& P)
 	{
 		// el otro viene y entra el: una orden, no una duda
 		Best->HearNoise(P);
+		G->AskBuddy = Best;   // y el le espera en el borde, alumbrando, hasta que el otro acabe de mirar
 		TWeakObjectPtr<ATarsisGuard> W(Best);
 		FTimerHandle H;
 		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, W]() { if (W.IsValid()) GuardSay(W.Get(), TEXT("voy"), true); }), 2.4f, false);

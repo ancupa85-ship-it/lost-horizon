@@ -717,6 +717,7 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Tarsis|Caracter")
 	int32 DarkRefusals = 0;
 	float DarkWaitT = 0.0f;
+	float RetreatStuckT = 0.0f;
 
 	/** Nombre para los avisos («Ibarra»...). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tarsis")

@@ -16,6 +16,7 @@
 #include "Components/LightComponent.h"
 #include "Engine/Light.h"
 #include "TimerManager.h"
+#include "NavigationSystem.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -705,7 +706,13 @@ bool ATarsisDirector::DebugScene(FName Scene)
 		{
 			G->Recover();
 			if (G->State != ETarsisGuardState::Patrol) G->SetState(ETarsisGuardState::Patrol);
-			const FVector To = DebugGround(Pl + Off);
+			FVector To = DebugGround(Pl + Off);
+			// a un sitio por donde se pueda andar: lejos de ti puede caer dentro de un contenedor
+			if (UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+			{
+				FNavLocation On;
+				if (Nav->ProjectPointToNavigation(To, On, FVector(600.0f, 600.0f, 300.0f))) To = FVector(On.Location.X, On.Location.Y, On.Location.Z - 20.0f);
+			}
 			const float H = G->GetCapsuleComponent() ? G->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
 			G->TeleportTo(To + FVector(0.0f, 0.0f, H + 5.0f), FRotator(0.0f, Yaw, 0.0f), false, true);
 			if (AController* AI = G->GetController()) AI->SetControlRotation(FRotator(0.0f, Yaw, 0.0f));
@@ -717,12 +724,26 @@ bool ATarsisDirector::DebugScene(FName Scene)
 			ShowMessage(FString::Printf(TEXT("PRUEBAS: no esta %s (o esta derribado)"), Name), 3.0f);
 			return nullptr;
 		};
+		// los demas, quietos un rato donde esten: que nadie se cruce mientras miras lo que hacen los de la escena
+		auto Rest = [this, W](std::initializer_list<ATarsisGuard*> Keep, float Seconds)
+		{
+			for (TActorIterator<ATarsisGuard> It(W); It; ++It)
+			{
+				ATarsisGuard* O = *It;
+				if (O->bTowerSentry || O->bAlly || O == Hostage || (O->State != ETarsisGuardState::Patrol && O->State != ETarsisGuardState::Return)) continue;
+				bool bKeep = false;
+				for (ATarsisGuard* K : Keep) if (K == O) bKeep = true;
+				if (!bKeep) O->Hold(Seconds);
+			}
+		};
 		const FVector Spot = DebugGround(Pl + FVector(1700.0f, 250.0f, 0.0f));   // lo que «ven»: diez metros mas alla, de espaldas a ti
 		if (S == TEXT("ia_duda"))
 		{
 			ATarsisGuard* G = Need(TEXT("Lobato"));
 			if (!G) return false;
+			Rest({ G }, 30.0f);
 			Put(G, FVector(700.0f, 0.0f, 0.0f), 0.0f);
+			G->ShrugMemoT = 0.0f;
 			G->DebugDoubt(Spot, 0.5f);
 			return Done(TEXT("LA DUDA: EL PEREZOSO\nLobato ha visto algo delante (esta de espaldas a ti). Mira, y se encoge de hombros. La segunda vez ya no se conforma."));
 		}
@@ -730,6 +751,7 @@ bool ATarsisDirector::DebugScene(FName Scene)
 		{
 			ATarsisGuard* G = Need(TEXT("Ibarra"));
 			if (!G) return false;
+			Rest({ G }, 30.0f);
 			Put(G, FVector(700.0f, 0.0f, 0.0f), 0.0f);
 			G->DebugDoubt(Spot, 0.6f);
 			return Done(TEXT("LA DUDA: EL QUE CUMPLE\nIbarra mira, avisa a la central y va a comprobarlo. Al volver da el sin novedad. Si lo tumbas antes, la central pregunta por el y manda a otro."));
@@ -739,8 +761,10 @@ bool ATarsisDirector::DebugScene(FName Scene)
 			ATarsisGuard* G = Need(TEXT("Peris"));
 			ATarsisGuard* B = Need(TEXT("Vega"));
 			if (!G || !B) return false;
+			Rest({ G, B }, 30.0f);
 			Put(G, FVector(700.0f, 0.0f, 0.0f), 0.0f);
 			Put(B, FVector(650.0f, 550.0f, 0.0f), -60.0f);
+			G->ShrugMemoT = 0.0f;
 			G->DebugDoubt(Spot, 0.72f);
 			return Done(TEXT("LA DUDA: EL QUE PREGUNTA\nPeris no va solo: se lo pregunta a Vega, que mira y contesta. Si te pones donde miran, Vega lo confirma y van los dos."));
 		}
@@ -748,7 +772,8 @@ bool ATarsisDirector::DebugScene(FName Scene)
 		{
 			// la farola rompible mas cercana, rota; y Sanz, que no entra solo en lo oscuro, a nueve metros del charco de sombra
 			ATarsisGuard* G = Need(TEXT("Sanz"));
-			if (!G) return false;
+			ATarsisGuard* B = Need(TEXT("Moya"));
+			if (!G || !B) return false;
 			ALight* Lamp = nullptr;
 			float BestD = TNumericLimits<float>::Max();
 			for (TActorIterator<ALight> It(W); It; ++It)
@@ -763,14 +788,29 @@ bool ATarsisDirector::DebugScene(FName Scene)
 			FVector Dir = (Here - Under).GetSafeNormal2D();
 			if (Dir.IsNearlyZero()) Dir = FVector(-1.0f, 0.0f, 0.0f);
 			if (!DebugTeleport(Under + Dir * 1700.0f, (-Dir).Rotation().Yaw)) return false;
-			G->Recover();
-			if (G->State != ETarsisGuardState::Patrol) G->SetState(ETarsisGuardState::Patrol);
-			const FVector To = DebugGround(Under + Dir * 1000.0f + FVector(-Dir.Y, Dir.X, 0.0f) * 250.0f);
-			G->TeleportTo(To + FVector(0.0f, 0.0f, 95.0f), (-Dir).Rotation(), false, true);
-			if (AController* AI = G->GetController()) AI->SetControlRotation((-Dir).Rotation());
+			// la farola, rota sin que nadie oiga los cristales: aqui se ensena al que ve algo, no al que oye un ruido
 			ShootLamp(LP - FVector(0.0f, 0.0f, 150.0f), FVector::UpVector, 300.0f);
+			if (ATarsisGuard* Heard = LampChecker.Get()) Heard->Recover();
+			LampChecker = nullptr;
+			Rest({ G, B }, 30.0f);
+			const FVector Side(-Dir.Y, Dir.X, 0.0f);
+			auto Place = [this](ATarsisGuard* X, const FVector& At, const FRotator& Rot)
+			{
+				X->Recover();
+				if (X->State != ETarsisGuardState::Patrol) X->SetState(ETarsisGuardState::Patrol);
+				FVector To = DebugGround(At);
+				if (UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+				{
+					FNavLocation On;
+					if (Nav->ProjectPointToNavigation(To, On, FVector(600.0f, 600.0f, 300.0f))) To = FVector(On.Location.X, On.Location.Y, On.Location.Z - 20.0f);
+				}
+				X->TeleportTo(To + FVector(0.0f, 0.0f, 95.0f), Rot, false, true);
+				if (AController* AI = X->GetController()) AI->SetControlRotation(Rot);
+			};
+			Place(G, Under + Dir * 1000.0f + Side * 250.0f, (-Dir).Rotation());
+			Place(B, Under - Dir * 1100.0f - Side * 300.0f, Dir.Rotation());   // Moya, al otro lado de la sombra: es a quien llama, y el si entra
 			G->DebugDoubt(Under, 0.8f);
-			return Done(TEXT("NO ENTRA SOLO\nLa farola esta rota y Sanz ha visto algo debajo. A lo oscuro no entra solo: se planta en el borde con la linterna y llama a otro. Ibarra, Moya o Vega habrian entrado."));
+			return Done(TEXT("NO ENTRA SOLO\nLa farola esta rota y Sanz ha visto algo debajo. A lo oscuro no entra solo: se planta en el borde con la linterna y llama a Moya, que si entra."));
 		}
 		if (S == TEXT("ia_mensajero"))
 		{
@@ -778,18 +818,22 @@ bool ATarsisDirector::DebugScene(FName Scene)
 			ATarsisGuard* B = Need(TEXT("Carmona"));
 			if (!A || !B) return false;
 			SetFlag(FName(TEXT("emisora_muda")));
+			Rest({ A, B }, 40.0f);
 			Put(A, FVector(750.0f, -200.0f, 0.0f), 180.0f);
-			Put(B, FVector(900.0f, 250.0f, 0.0f), 180.0f);
+			Put(B, FVector(2900.0f, -400.0f, 0.0f), 0.0f);   // Carmona, a veinte metros de el y a lo suyo: es a quien va a buscar
 			A->DebugRecognize();
-			B->DebugRecognize();
-			return Done(TEXT("SIN RADIO, EL MENSAJERO\nLa emisora esta muda. Te dan el alto, la radio no da senal y uno sale corriendo a buscar a los demas. Si lo paras por el camino, nadie se entera."));
+			return Done(TEXT("SIN RADIO, EL MENSAJERO\nLa emisora esta muda. Vega te da el alto, la radio no da senal y sale corriendo a buscar a Carmona. Si lo paras por el camino, nadie se entera."));
 		}
 		if (S == TEXT("ia_retirada"))
 		{
 			ATarsisGuard* G = Need(TEXT("Lobato"));
-			if (!G) return false;
+			ATarsisGuard* B = Need(TEXT("Vega"));
+			if (!G || !B) return false;
+			Rest({ G, B }, 40.0f);
 			Put(G, FVector(750.0f, 0.0f, 0.0f), 180.0f);
+			Put(B, FVector(2900.0f, -400.0f, 0.0f), 0.0f);   // Vega, a veinte metros de el: los suyos
 			G->Hurts = 2;
+			G->RetreatCoolT = 0.0f;
 			MarkHostile();
 			G->DebugRecognize();
 			TWeakObjectPtr<ATarsisGuard> WG(G);
@@ -801,13 +845,14 @@ bool ATarsisDirector::DebugScene(FName Scene)
 				if (L->State != ETarsisGuardState::Alert) L->Alarm(L->LastSeen);
 				DebugRetreat(L);
 			}), 3.0f, false);
-			return Done(TEXT("EL MIEDO\nLobato esta solo, golpeado y la cosa va en serio: no carga contra ti. Retrocede hacia los suyos y vuelve acompanado; sin nadie a quien ir, se esconde y, acorralado, se rinde."));
+			return Done(TEXT("EL MIEDO\nLobato esta solo, golpeado y la cosa va en serio: no carga contra ti. Retrocede hacia Vega y vuelve con el. Sin nadie a quien ir se esconderia y, acorralado, se rendiria."));
 		}
 		if (S == TEXT("ia_parejas"))
 		{
 			ATarsisGuard* A = Need(TEXT("Moya"));
 			ATarsisGuard* B = Need(TEXT("Carmona"));
 			if (!A || !B) return false;
+			Rest({ A, B }, 30.0f);
 			Put(A, FVector(800.0f, -100.0f, 0.0f), 0.0f);
 			Put(B, FVector(650.0f, 150.0f, 0.0f), 0.0f);
 			if (!DebugPair(A, B)) { ShowMessage(TEXT("PRUEBAS: no han podido emparejarse"), 3.0f); return false; }

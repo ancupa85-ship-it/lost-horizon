@@ -72,7 +72,8 @@ Con un **ruido tuyo** (una piedra, tus pasos) van todos tras pararse un segundo 
 - El compañero **contesta** al que pregunta (arriba).
 - **A lo oscuro no se entra solo** si no se tiene valor para ello. Oscuro es: donde falta una farola (lo de la tanda
   28), un interior sin luz, o un sitio marcado a mano (`ExtraDarkSpots`). El que no entra se planta en el borde con la
-  linterna («Ahí dentro no entro yo solo») y llama al libre más cercano, que entra él. Ibarra, Moya y Vega entran solos
+  linterna («Ahí dentro no entro yo solo») y llama al libre más cercano, que entra él; le alumbra el sitio hasta que
+  el otro acaba de mirar, y si al otro le sale alguien, va con él. Ibarra, Moya y Vega entran solos
   (también con un ruido donde falta la farola, que antes esperaban todos).
 - **Tras un susto, de dos en dos** un rato (`PairMemorySeconds`, 240 s): el que te vio y te perdió se junta con el
   libre que tenga más a mano; el de menos galones va detrás del otro, a un paso y a un lado. Si el de delante va a
@@ -96,7 +97,8 @@ Con 0,70 o más (`FearRetreat`), en alerta, y solo cuando la cosa va en serio (h
 desarmado o tiene la moral baja), **no carga contra ti**:
 
 - **retrocede hacia el compañero más cercano** («¡Yo me voy! ¡Que venga otro!»). Al llegar, si el otro no sabía nada,
-  se lo dice y vuelven los dos. No vuelve a retirarse en 40 s;
+  se lo dice y vuelven los dos. No vuelve a retirarse en 40 s. Si no hay por dónde llegar (una valla), lo deja y hace
+  frente;
 - **sin nadie a quien ir, se esconde** donde no se le vea desde donde estabas. Aguanta 25 s y sale a mirar;
 - **si lo acorralas allí** (a menos de 4,5 m y sin nada por medio, aunque le llegues por la espalda), **se rinde** (los que se rinden: Lobato, Carmona, Peris) o
   sale a por ti, que es lo que le queda.
@@ -137,10 +139,15 @@ En ESCENAS DE UN CLIC, las siete que empiezan por «GUARDIAS»:
 | LA DUDA: Lobato mira y se encoge de hombros | El perezoso. Repítela enseguida y la segunda vez va. |
 | LA DUDA: Ibarra avisa a la central y va a comprobarlo | El parte de ida y el «sin novedad». Túmbalo antes de que vuelva y la central pregunta por él. |
 | LA DUDA: Peris se lo pregunta a Vega | El compañero mira y contesta. Ponte donde miran y lo confirma. |
-| NO ENTRA SOLO: Sanz ante una farola rota | Se planta en el borde con la linterna y llama a otro. |
-| SIN RADIO: el alto, y uno corre a dar el aviso | El mensajero. Si lo paras, nadie se entera. |
-| EL MIEDO: Lobato, solo y golpeado, se retira | Retrocede hacia los suyos y vuelve acompañado. |
+| NO ENTRA SOLO: Sanz ante una farola rota | Se planta en el borde con la linterna y llama a Moya, que entra por el otro lado. |
+| SIN RADIO: el alto, y uno corre a dar el aviso | Vega te da el alto, no le da señal y corre a por Carmona (a veinte metros). Si lo paras, nadie se entera. |
+| EL MIEDO: Lobato, solo y golpeado, se retira | Retrocede hacia Vega y vuelve con él. |
 | DE DOS EN DOS: Moya y Carmona tras un susto | La pareja, el fusil a la cadera y las miradas atrás. |
+
+En cada escena los guardias que no salen en ella se quedan quietos medio minuto donde estén, para que nadie se cruce
+mientras miras. Tú apareces a siete metros, a la espalda del guardia y al descubierto: si te quedas ahí, al darse la
+vuelta te ve (es lo suyo). Las siete se han pasado una a una en el editor (`registros/escenas_ia.json` apunta lo que
+hace y dice cada guardia segundo a segundo).
 
 ## Prueba
 
