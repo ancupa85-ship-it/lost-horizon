@@ -185,3 +185,21 @@ Windows deja comprometer 47,3 GB (antes 45,8), con margen para crecer hasta unos
 **Veredicto: ha merecido la pena, y se queda.** No va más deprisa; va más holgado. La batería con tres sombras sigue
 rozando la memoria física (31,3 de 32 GB): eso solo lo arregla más memoria, o pasar la batería con dos sombras. No hay
 razón para una cuarta sombra.
+
+## clangd: entender el C++ sin compilar (10-12-2026)
+
+Con el plugin clangd de Claude Code y LLVM instalado en el PC, la sesión tiene «ir a la definición», «quién usa esto»,
+el tipo al pasar por encima y los errores de un fuente sin lanzar la compilación. Para que entienda Unreal necesita la
+base de compilación, que hace `py tools/unreal/clangd_base.py` (con el editor cerrado). Queda en
+`C:\LostHorizon\compile_commands.json`, fuera de git, y vale para todos los árboles de trabajo de esa carpeta.
+
+- UnrealBuildTool, al generar la base, pisa las opciones de compilación guardadas del proyecto: la siguiente
+  compilación recompila el módulo entero (76 s). Por eso el guion guarda aparte lo que necesita clangd y hay que
+  compilar una vez después.
+- Se repite al añadir un `.cpp` o tocar el `.Build.cs`. Los `.generated.h` son los de la última compilación.
+- La primera vez clangd indexa los 51 fuentes: unos cinco minutos y hasta 14 GB de memoria; luego se queda en unos
+  10 GB mientras la sesión lo tiene abierto. Con el editor y tres sombras la memoria física ya va justa (31 de 32 GB):
+  si se nota, se cierra el proceso `clangd.exe`, que vuelve a arrancar solo cuando se le pregunta.
+- Probado: definición de `ATarsisDirector` desde `TarsisCaracter.cpp`, tipos de plantilla de Unreal
+  (`TActorIterator<ATarsisDirector>`) y los 19 usos de `ATarsisGuard::IsHeld` en nueve fuentes, los mismos que da grep.
+- Los avisos que da son de clang; el juego se compila con MSVC, así que lo que manda sigue siendo la compilación.
